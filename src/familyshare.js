@@ -557,6 +557,79 @@ export function parseSyncShareMessage(text, options = {}) {
   }
 }
 
+
+/* ------------------------------------------- fastest import shortcuts */
+
+/** True when text contains both GlycoBalance share markers. */
+export function hasSyncShareBlock(text) {
+  return (
+    typeof text === 'string' &&
+    text.includes(SHARE_BLOCK_START) &&
+    text.includes(SHARE_BLOCK_END)
+  );
+}
+
+/**
+ * Decide what a clipboard read should do. Pure: the UI only calls
+ * navigator.clipboard.readText() on an explicit button tap, then
+ * follows this. Nothing merges here — 'check' only opens the preview.
+ */
+export function clipboardImportAction(text) {
+  if (typeof text !== 'string' || !text.trim()) {
+    return {
+      action: 'error',
+      error:
+        'Your clipboard is empty. Copy the whole family-sync message in ' +
+        'WhatsApp first, then tap Paste from clipboard again.'
+    };
+  }
+  if (!hasSyncShareBlock(text)) {
+    return {
+      action: 'error',
+      error:
+        'No GlycoBalance sync block found on your clipboard. Copy the whole ' +
+        'family-sync message (including the GLYCOBALANCE SHARE lines), then ' +
+        'try again. Nothing was merged.'
+    };
+  }
+  return { action: 'check', text };
+}
+
+/**
+ * Extract text shared into the installed PWA (Android Web Share
+ * Target, GET params title/text/url). Returns null when this load
+ * was not a share. iOS Safari does not support PWA share targets,
+ * so iPhone uses copy + Paste from clipboard instead.
+ */
+export function extractShareTargetText(search) {
+  const params = new URLSearchParams(
+    typeof search === 'string' ? search.replace(/^\?/, '') : ''
+  );
+  if (!params.has('text') && !params.has('title') && !params.has('url')) return null;
+  const parts = [params.get('title'), params.get('text'), params.get('url')]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean);
+  return parts.join('\n');
+}
+
+/**
+ * Remove share-target params from a URL so the health payload does
+ * not linger in the address bar or browser history. Other params
+ * and the hash are preserved. Pure string logic, unit-tested.
+ */
+export function stripShareTargetParams(url) {
+  const hashAt = url.indexOf('#');
+  const hash = hashAt >= 0 ? url.slice(hashAt) : '';
+  const beforeHash = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const queryAt = beforeHash.indexOf('?');
+  if (queryAt < 0) return url;
+  const path = beforeHash.slice(0, queryAt);
+  const params = new URLSearchParams(beforeHash.slice(queryAt + 1));
+  for (const key of ['title', 'text', 'url']) params.delete(key);
+  const query = params.toString();
+  return path + (query ? `?${query}` : '') + hash;
+}
+
 /* ------------------------------------------------------------ merge plan */
 
 function canonical(entry) {

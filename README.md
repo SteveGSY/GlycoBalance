@@ -79,10 +79,19 @@ export a JSON backup (Settings → Data) and import it there.
   for family" sends only entries not yet shared from this device
   (plus deletions/updates, so they propagate), as a WhatsApp-ready
   message: a readable summary on top and a compact importable block
-  underneath. Family copy the whole message, open GlycoBalance →
-  Logbook → Import shared message, paste it, check the merge
-  preview (new / updated-deleted / already-present counts, date
-  range, shared time) and tap Merge. Entries merge into the one
+  underneath. Fastest import: on iPhone, copy the whole message in
+  WhatsApp, open GlycoBalance → Logbook and tap "Paste from
+  clipboard" — the merge preview opens straight away. On Android,
+  share the message to the installed GlycoBalance app (Web Share
+  Target) and the preview opens; the shared text is stripped from
+  the URL immediately so it does not linger in history. iOS Safari
+  does not support PWA share targets, so iPhone uses the clipboard
+  route. The app cannot intercept WhatsApp messages — they are
+  end-to-end encrypted and apps are sandboxed — and it only reads
+  the clipboard on that explicit tap, never automatically. Check
+  the merge preview (new / updated-deleted / already-present
+  counts, date range, shared time) and tap Merge; health data is
+  never merged automatically. Entries merge into the one
   main logbook — active insulin, statistics and the logbook all
   reflect the merged log. After every dose/ketone/decline log a
   non-blocking reminder offers "Share update" / "Not now" (queued
@@ -209,7 +218,7 @@ or pay for.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.17.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.18.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

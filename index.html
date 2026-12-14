@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.17.0
+          <span class="local-pill" id="appVersion" title="App version">v4.18.0
           </span>
         </div>
       </div>
@@ -190,7 +190,7 @@
         <p class="share-note" id="syncStatus" role="status"></p>
         <div class="share-log">
           <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
-          <p class="share-note">Sends only entries not yet shared (plus deletions/updates), as a message — pick WhatsApp in the share sheet. Family then: copy the whole message → open GlycoBalance → Logbook → Import shared message → paste it → check the preview → Merge. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp does not import it automatically — pasting and merging is the sync step.</p>
+          <p class="share-note">Sends only entries not yet shared (plus deletions/updates), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Logbook → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
           <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
           <p class="share-note">Sends the whole history in one message — use for a first sync or if family may be missing earlier entries. If the log is too large for one message, the app will say so and point you to the backup file instead of truncating sync data.</p>
           <button type="button" class="btn-secondary" id="shareSummaryBtn">Share readable summary only</button>
@@ -204,8 +204,11 @@
           <textarea id="sharedImportText" rows="5" placeholder="Paste the whole family-sync message here" autocomplete="off" aria-describedby="sharedImportError"></textarea>
           <span class="field-error" id="sharedImportError" role="alert"></span>
         </div>
-        <button type="button" class="btn-secondary" id="importSharedBtn">Check shared message</button>
-        <p class="share-note">Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
+        <div class="grid-2">
+          <button type="button" class="btn-primary" id="pasteClipboardBtn">Paste from clipboard</button>
+          <button type="button" class="btn-secondary" id="importSharedBtn" style="margin-top:0;">Check shared message</button>
+        </div>
+        <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open GlycoBalance, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed GlycoBalance app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
 
         <div class="sync-preview" id="syncPreview" hidden>
           <div class="card-title card-title--spaced"><span id="syncPreviewTitle" tabindex="-1">Merge preview</span></div>

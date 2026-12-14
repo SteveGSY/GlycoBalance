@@ -32,7 +32,10 @@ import {
 } from './ketone.js';
 import {
   buildSyncShareMessage,
+  clipboardImportAction,
+  extractShareTargetText,
   parseSyncShareMessage,
+  stripShareTargetParams,
   planSyncMerge,
   shareReminderAction,
   unsyncedEntries,
@@ -1568,6 +1571,72 @@ function checkSharedMessage() {
   $('syncPreviewTitle')?.focus({ preventScroll: true });
 }
 
+
+/**
+ * One-tap import: read the clipboard ONLY on this explicit tap
+ * (never automatically), fill the paste box and open the preview.
+ * WhatsApp cannot be intercepted — messages are end-to-end
+ * encrypted and apps are sandboxed — so copy + this tap is the
+ * fastest legitimate iPhone flow.
+ */
+async function pasteFromClipboard() {
+  const input = $('sharedImportText');
+  if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+    const message =
+      'Clipboard reading is not available here. Long-press the box above and tap Paste instead.';
+    setText('sharedImportError', message);
+    toast(message, 'error');
+    input?.focus({ preventScroll: true });
+    return;
+  }
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    const message =
+      'Clipboard access was not allowed. Long-press the box above and tap Paste instead.';
+    setText('sharedImportError', message);
+    toast(message, 'error');
+    input?.focus({ preventScroll: true });
+    return;
+  }
+  const decision = clipboardImportAction(text);
+  if (decision.action !== 'check') {
+    hideSyncPreview();
+    setText('sharedImportError', decision.error);
+    toast(decision.error, 'error');
+    return;
+  }
+  if (input) input.value = decision.text;
+  checkSharedMessage();
+}
+
+/**
+ * Android Web Share Target: text shared into the installed PWA
+ * arrives as URL params. Clean the URL first so the payload does
+ * not linger in the address bar/history, then open the Logbook
+ * preview. Still requires a Merge tap — never auto-merges.
+ * iOS Safari has no PWA share target; iPhone uses clipboard paste.
+ */
+function handleShareTargetOnLoad() {
+  const sharedText = extractShareTargetText(location.search);
+  if (sharedText === null) return false;
+  try {
+    history.replaceState(
+      null,
+      '',
+      stripShareTargetParams(location.pathname + location.search + location.hash)
+    );
+  } catch {
+    // Cleaning the URL is best-effort; import still proceeds.
+  }
+  switchTab('log');
+  const input = $('sharedImportText');
+  if (input) input.value = sharedText;
+  checkSharedMessage();
+  return true;
+}
+
 /** Apply the previewed merge into the one continuous logbook. */
 function mergePendingSync() {
   if (!pendingSyncImport) return;
@@ -1794,6 +1863,7 @@ function bindSettings() {
   $('shareSummaryBtn').addEventListener('click', shareLogSummary);
   $('shareBackupBtn').addEventListener('click', shareBackupFile);
   $('importSharedBtn').addEventListener('click', checkSharedMessage);
+  $('pasteClipboardBtn').addEventListener('click', pasteFromClipboard);
   $('sharedImportText').addEventListener('input', () => setText('sharedImportError', ''));
   $('syncMergeBtn').addEventListener('click', mergePendingSync);
   $('syncCancelBtn').addEventListener('click', hideSyncPreview);
@@ -1879,6 +1949,9 @@ function init() {
 
   const initial = location.hash.slice(1);
   switchTab(TABS.includes(initial) ? initial : 'calc');
+  // A message shared into the app (Android share target) opens the
+  // merge preview; it never merges without the Merge tap.
+  handleShareTargetOnLoad();
 
   window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
   document.addEventListener('visibilitychange', () => {
