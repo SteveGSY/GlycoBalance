@@ -1496,3 +1496,35 @@ html.guidance-open, body.guidance-open {
 @media print {
   .share-reminder, .sync-preview, .log-sync-reminder { display: none !important; }
 }
+
+/* First-ever-use setup. Above install guidance (3500), below ketone
+   guidance (4000): setup comes first, install welcome after, urgent
+   advice is never covered. */
+.setup-overlay { z-index: 3600; place-items: start center; }
+.setup-card { margin: auto 0; }
+.setup-choice { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; }
+.setup-choice legend { font-weight: 750; padding: 0 6px; }
+.setup-choice-option {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 10px; border-radius: 11px; cursor: pointer; min-height: 44px;
+}
+.setup-choice-option:has(input:checked) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.setup-choice-option input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 2px; }
+.setup-help { margin: 0 0 12px; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
+.setup-subtitle { margin: 18px 0 8px; font-size: 1rem; }
+.setup-confirm {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 16px 0 8px; padding: 12px 10px; min-height: 44px;
+  border: 1px solid var(--border-strong); border-radius: 11px; cursor: pointer;
+  font-size: 0.92rem; line-height: 1.45;
+}
+.setup-confirm input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; }
+.setup-error { white-space: pre-line; }
+@media print {
+  .setup-overlay { display: none !important; }
+}
+
+.setup-step { margin: 0 0 10px; font-weight: 800; color: var(--accent); }

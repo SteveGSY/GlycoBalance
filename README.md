@@ -225,6 +225,7 @@ src/ketone.js       NHS ketone bands + guidance wording      (no DOM)
 src/share.js        plain-text log summary for sharing       (no DOM)
 src/familyshare.js  family sync messages + merge checking    (no DOM)
 src/install.js      install guidance, reminder + update logic (no DOM)
+src/setup.js        first-use setup detection + validation (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
@@ -249,6 +250,37 @@ sending a sync message (WhatsApp etc.) needs connectivity, and
 unsynced entries wait locally until then. There is no server to run
 or pay for.
 
+## First-use setup
+The first time the app is ever used on a device — nothing stored at
+all — it asks for insulin ratios before calculating or logging a
+dose. Existing users upgrading (saved state, history, a previous
+first-run, or a family sync) are never forced through it; setup is
+recorded silently for them.
+
+- **All day — same ratios all day**: one carb ratio (ICR, grams per
+  unit) and one correction factor (ISF, mmol/L lowered per unit);
+  meal times are skipped entirely.
+- **Meal times — different ratios through the day**: the app walks
+  through each meal one at a time (Breakfast, Lunch, Evening meal,
+  Supper / night), prefilled with the app's current default meal
+  times and values. Each meal's name, start/end times, carb ratio
+  and correction factor are confirmed or changed before moving to
+  the next meal; meal times can be added or removed.
+- Both paths then ask for target glucose, insulin action time, and
+  meal carb values (the quick-carb presets, editable).
+- Values shown are examples to replace with the ratios agreed with
+  your diabetes team, and finishing requires ticking a confirmation
+  that they are your own values. Invalid values are rejected with an
+  explanation, never silently clamped. Everything can be changed
+  later in Settings, including switching between all-day and
+  meal-times without losing the other set of values.
+- A new phone importing a family share instead can skip setup from
+  the setup screen: settings arrive with the share (all ticked in
+  the preview) and merging completes setup. Setup values sync like
+  other settings, and count as not yet shared until first shared.
+- Setup comes before the install welcome; the two never stack, and
+  neither covers ketone guidance.
+
 ## Installing and updates
 First open in a browser shows install guidance for that phone (see
 above); the monthly reminder and Settings → Install as an app cover
@@ -258,7 +290,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.22.0`). The app also checks for a newer version itself: on
+(e.g. `v4.23.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

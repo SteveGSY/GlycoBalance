@@ -237,6 +237,7 @@ test('install state normalises and round-trips through storage', () => {
   };
   const flags = {
     firstRunSeenAt: NOW,
+    setupCompletedAt: NOW,
     lastRemindedAt: NOW,
     updateSnoozedUntil: NOW + DAY,
     lastUpdateCheckedAt: NOW

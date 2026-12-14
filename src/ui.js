@@ -61,12 +61,19 @@ import {
 } from './install.js';
 import { APP_VERSION } from './version.js';
 import {
+  buildSetupSettings,
+  needsFirstSetup,
+  setupDefaults,
+  validateSetupMeal
+} from './setup.js';
+import {
   DEFAULT_QUICK_CARBS,
   buildExport,
   clearInstallState,
   clearSyncState,
   defaultInstallState,
   defaultSyncState,
+  hasStoredState,
   loadInstallState,
   loadState,
   loadSyncState,
@@ -95,6 +102,10 @@ const el = (tag, props = {}, children = []) => {
   return node;
 };
 
+// Captured before loadState()/init's re-save: distinguishes a
+// genuinely new device (first-use setup) from an existing user
+// upgrading (never forced through setup). See src/setup.js.
+const hadStoredStateAtLoad = hasStoredState();
 let state = loadState();
 let draftSlots = [];
 let draftCarbs = [];
@@ -125,6 +136,15 @@ let shareReminderTimer = null;
 // Install guidance / monthly reminder / update-banner snooze flags.
 // Local to this browser, never exported (see state.js).
 let installState = loadInstallState();
+// First-use setup: pending only on a genuinely new device; deferred
+// while the user imports a family share instead (settings arrive
+// with the share, which completes setup).
+let setupPending = false;
+let setupDeferredForImport = false;
+let setupSlots = [];
+let setupMealIndex = 0;
+let setupMealsDone = false;
+let setupQuickCarbs = [];
 // Service worker registration, kept so the update banner can ask it
 // to check for a new worker before reloading.
 let swRegistration = null;
@@ -272,6 +292,13 @@ const TABS = ['calc', 'log', 'sync', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
+  // First-use setup deferred for a family import: Sync/Settings stay
+  // reachable (import routes), but the calculator waits for setup.
+  if (tab === 'calc' && setupPending && setupDeferredForImport) {
+    setupDeferredForImport = false;
+    showSetupOverlay();
+    return;
+  }
   // Leaving Settings auto-saves — but invalid clinical settings are
   // rejected with an explanation and the user stays on Settings to fix
   // them, rather than the values being silently clamped or lost.
@@ -495,7 +522,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -509,7 +536,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -611,7 +638,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -625,7 +652,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -850,6 +877,11 @@ function undoLog() {
 }
 
 function logDose() {
+  if (setupPending) {
+    setupDeferredForImport = false;
+    showSetupOverlay();
+    return;
+  }
   // Double-tap guard: buttons disable briefly, and an identical dose
   // logged moments ago is refused rather than double-counting IOB.
   if (Date.now() < logGuardUntil) return;
@@ -1780,6 +1812,13 @@ function mergePendingSync() {
       syncState.lastSharedSettingsHash = share.settingsHash;
     }
   }
+  // A new phone importing a family share before setup gets its
+  // settings from the share (all ticked by default) and is not
+  // forced through setup afterwards. If every setting was unticked,
+  // setup is still owed and reopens after the merge toast below.
+  const setupSatisfiedByShare =
+    share.settings &&
+    sharedSettingsHash(state.settings, state.quickCarbs) === share.settingsHash;
   syncState.lastSync = {
     at: Date.now(),
     added: fresh.added,
@@ -1807,6 +1846,13 @@ function mergePendingSync() {
         ? `, ${settingsApplied} setting${settingsApplied === 1 ? '' : 's'} applied`
         : '')
   );
+  if (setupPending && setupSatisfiedByShare) {
+    markSetupCompleted();
+    switchTab('calc');
+  } else if (setupPending) {
+    setupDeferredForImport = false;
+    showSetupOverlay();
+  }
 }
 
 async function importData(file) {
@@ -1859,12 +1905,16 @@ async function importData(file) {
   renderHistory();
   recalculate();
   toast('Backup imported');
+  if (setupPending) {
+    markSetupCompleted();
+    switchTab('calc');
+  }
 }
 
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so the first-run install guidance will show again. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so first-use setup and the install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -1890,6 +1940,14 @@ async function clearAll() {
   renderHistory();
   recalculate();
   toast('All local data cleared');
+  // Back to a genuinely new device: ask for ratios again.
+  setupPending = true;
+  setupDeferredForImport = false;
+  setupSlots = [];
+  setupQuickCarbs = [];
+  setupMealIndex = 0;
+  setupMealsDone = false;
+  showSetupOverlay();
 }
 
 /** True when the settings form differs from what is stored. */
@@ -2038,6 +2096,382 @@ function bindSettings() {
 }
 
 
+/* ------------------------------------------------------- first-use setup */
+
+/**
+ * First-ever use only. Existing users (saved state, history, a
+ * previous first-run, or a family sync) are grandfathered silently
+ * and never see this. A genuinely new device is asked for insulin
+ * ratios before calculating/logging: all-day (one ratio, meal times
+ * skipped) or meal-times, walked through meal by meal with the
+ * app's current defaults prefilled to confirm or change.
+ */
+function setupIsNeeded() {
+  return needsFirstSetup({
+    setupCompletedAt: installState.setupCompletedAt,
+    hadStoredState: hadStoredStateAtLoad,
+    historyCount: state.history.length,
+    firstRunSeenAt: installState.firstRunSeenAt,
+    lastSyncAt: syncState.lastSync ? syncState.lastSync.at : null,
+    lastShareAt: syncState.lastShareAt
+  });
+}
+
+function setupIsOpen() {
+  const overlay = $('setupOverlay');
+  return Boolean(overlay && !overlay.hidden);
+}
+
+function markSetupCompleted() {
+  setupPending = false;
+  setupDeferredForImport = false;
+  if (!installState.setupCompletedAt) {
+    installState.setupCompletedAt = Date.now();
+    persistInstallState();
+  }
+  const overlay = $('setupOverlay');
+  if (overlay && !overlay.hidden) hideSetupOverlay();
+}
+
+function setupMode() {
+  return $('setupModeMealTimes')?.checked ? 'meal-times' : 'all-day';
+}
+
+function renderSetupMealEditor() {
+  const container = $('setupMealEditor');
+  if (!container) return;
+  const slot = setupSlots[setupMealIndex];
+  if (!slot) return;
+  setText(
+    'setupMealStepLabel',
+    `Meal ${setupMealIndex + 1} of ${setupSlots.length}: ${slot.name}`
+  );
+  const field = (label, input) =>
+    el('div', { className: 'field' }, [el('label', { textContent: label }), input]);
+  const nameInput = el('input', {
+    type: 'text',
+    className: 'slot-name-input js-setup-slot-name',
+    value: slot.name,
+    placeholder: 'e.g. Breakfast'
+  });
+  nameInput.setAttribute('aria-label', 'Meal name');
+  const timeInput = (cls, value, label) => {
+    const input = el('input', { type: 'time', className: cls, value });
+    input.setAttribute('aria-label', label);
+    return input;
+  };
+  const numberInput = (cls, value, attrs, label) => {
+    const input = el('input', {
+      type: 'number',
+      className: cls,
+      value: String(value),
+      inputmode: 'decimal',
+      ...attrs
+    });
+    input.setAttribute('aria-label', label);
+    return input;
+  };
+  container.replaceChildren(
+    el('div', { className: 'slot-box' }, [
+      el('div', { className: 'slot-top' }, [nameInput]),
+      el('div', { className: 'grid-2' }, [
+        field('Starts', timeInput('js-setup-slot-start', slot.start, `${slot.name} start time`)),
+        field('Ends', timeInput('js-setup-slot-end', slot.end, `${slot.name} end time`))
+      ]),
+      el('div', { className: 'grid-2' }, [
+        field(
+          'Carb ratio (ICR) — 1 unit per … g of carbs',
+          numberInput('js-setup-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `${slot.name} carb ratio`)
+        ),
+        field(
+          'Correction factor (ISF) — 1 unit lowers glucose by … mmol/L',
+          numberInput('js-setup-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `${slot.name} correction factor`)
+        )
+      ]),
+      el('p', {
+        className: 'setup-help',
+        textContent:
+          `Check the carb calculation for ${slot.name}: at 1 unit per ${slot.icr} g, ` +
+          `a 60 g meal would be ${(60 / slot.icr).toFixed(2)} units before any correction. ` +
+          'Change the values if they are not yours, then tap Next meal.'
+      })
+    ])
+  );
+  const back = $('setupMealBackBtn');
+  if (back) back.disabled = setupMealIndex === 0;
+  const next = $('setupMealNextBtn');
+  if (next) {
+    next.textContent =
+      setupMealIndex >= setupSlots.length - 1 ? 'These meal times are right — continue' : 'Next meal';
+  }
+  const remove = $('setupRemoveSlotBtn');
+  if (remove) remove.disabled = setupSlots.length <= 1;
+}
+
+function readSetupMealFromInputs() {
+  const container = $('setupMealEditor');
+  const current = setupSlots[setupMealIndex];
+  if (!container || !current) return current;
+  const value = (cls) => container.querySelector(cls)?.value ?? '';
+  const slot = {
+    id: current.id,
+    name: value('.js-setup-slot-name').trim(),
+    start: value('.js-setup-slot-start'),
+    end: value('.js-setup-slot-end'),
+    icr: num(value('.js-setup-slot-icr')),
+    isf: num(value('.js-setup-slot-isf'))
+  };
+  setupSlots[setupMealIndex] = slot;
+  return slot;
+}
+
+function renderSetupQuickCarbs() {
+  const container = $('setupQuickCarbsList');
+  if (!container) return;
+  container.replaceChildren();
+  setupQuickCarbs.forEach((preset, i) => {
+    const label = el('input', {
+      type: 'text',
+      className: 'js-setup-carb-label',
+      value: preset.label,
+      placeholder: 'Label'
+    });
+    label.setAttribute('aria-label', `Preset ${i + 1} label`);
+    const value = el('input', {
+      type: 'number',
+      className: 'js-setup-carb-value',
+      value: String(preset.carbs),
+      step: '1',
+      min: '1',
+      max: '300',
+      inputmode: 'numeric'
+    });
+    value.setAttribute('aria-label', `Preset ${i + 1} grams of carbs`);
+    const remove = el('button', { type: 'button', className: 'btn-danger', textContent: 'Remove' });
+    remove.addEventListener('click', () => {
+      readSetupQuickCarbsFromInputs();
+      setupQuickCarbs.splice(i, 1);
+      if (!setupQuickCarbs.length) {
+        setupQuickCarbs = setupDefaults().quickCarbs;
+      }
+      renderSetupQuickCarbs();
+    });
+    container.append(
+      el('div', { className: 'slot-box' }, [
+        el('div', { className: 'grid-2' }, [
+          el('div', { className: 'field' }, [el('label', { textContent: 'Label' }), label]),
+          el('div', { className: 'field' }, [
+            el('label', { textContent: 'Carbs (g)' }),
+            el('div', { style: 'display:flex;gap:6px;align-items:center;' }, [value, remove])
+          ])
+        ])
+      ])
+    );
+  });
+}
+
+function readSetupQuickCarbsFromInputs() {
+  const rows = document.querySelectorAll('#setupQuickCarbsList .slot-box');
+  if (!rows.length) return;
+  setupQuickCarbs = [...rows].map((row, i) => ({
+    label: row.querySelector('.js-setup-carb-label').value.trim() || `Preset ${i + 1}`,
+    carbs: num(row.querySelector('.js-setup-carb-value').value)
+  }));
+}
+
+/** Show/hide setup sections for the chosen mode and meal-step state. */
+function renderSetupMode() {
+  const mealTimes = setupMode() === 'meal-times';
+  const allDay = $('setupAllDayPanel');
+  const meals = $('setupMealTimesPanel');
+  const finalPanel = $('setupFinalPanel');
+  const finish = $('setupFinishBtn');
+  if (allDay) allDay.hidden = mealTimes;
+  if (meals) meals.hidden = !mealTimes || setupMealsDone;
+  // Meal-times users walk each meal first; target/DIA, quick carbs
+  // and confirmation come after the last meal is confirmed.
+  if (finalPanel) finalPanel.hidden = mealTimes && !setupMealsDone;
+  if (finish) finish.hidden = mealTimes && !setupMealsDone;
+  if (mealTimes && !setupMealsDone) renderSetupMealEditor();
+}
+
+function showSetupOverlay() {
+  const overlay = $('setupOverlay');
+  if (!overlay) return;
+  if (!setupSlots.length) {
+    const defaults = setupDefaults();
+    setupSlots = defaults.slots;
+    setupQuickCarbs = defaults.quickCarbs;
+    setupMealIndex = 0;
+    setupMealsDone = false;
+    $('setupFlatIcr').value = String(defaults.flatIcr);
+    $('setupFlatIsf').value = String(defaults.flatIsf);
+    $('setupTargetBg').value = String(defaults.targetBg);
+    $('setupDia').value = String(defaults.dia);
+    renderSetupQuickCarbs();
+  }
+  renderSetupMode();
+  overlay.hidden = false;
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay'
+  )) {
+    node.inert = true;
+  }
+  $('setupTitle')?.focus({ preventScroll: true });
+}
+
+function hideSetupOverlay() {
+  const overlay = $('setupOverlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay'
+  )) {
+    node.inert = false;
+  }
+  flushPendingUpdateBanner();
+}
+
+function finishSetup() {
+  readSetupQuickCarbsFromInputs();
+  if (setupMode() === 'meal-times') readSetupMealFromInputs();
+  const { errors, settings, quickCarbs } = buildSetupSettings(
+    {
+      mode: setupMode(),
+      targetBg: num($('setupTargetBg').value),
+      dia: num($('setupDia').value),
+      flatIcr: num($('setupFlatIcr').value),
+      flatIsf: num($('setupFlatIsf').value),
+      slots: setupSlots,
+      quickCarbs: setupQuickCarbs,
+      confirmed: $('setupConfirm').checked
+    },
+    state.settings
+  );
+  if (errors.length) {
+    setText('setupError', errors.join('\n'));
+    $('setupError')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  setText('setupError', '');
+  state.settings = settings;
+  state.quickCarbs = quickCarbs;
+  // Settings are unsynced until shared: lastSharedSettingsHash stays
+  // null, so settingsSharePending() reports them waiting to share.
+  persist();
+  markSetupCompleted();
+  renderSettings();
+  renderSlotOptions();
+  renderQuickCarbs();
+  switchTab('calc');
+  recalculate();
+  toast('Setup saved — check every dose against your own plan');
+  // Setup first, install welcome after (never stacked).
+  maybeShowFirstRunInstall();
+  maybeShowInstallReminder();
+}
+
+function bindSetup() {
+  for (const id of ['setupModeAllDay', 'setupModeMealTimes']) {
+    $(id)?.addEventListener('change', () => {
+      if (setupMode() === 'meal-times') {
+        setupMealsDone = false;
+        setupMealIndex = 0;
+      }
+      setText('setupMealError', '');
+      setText('setupError', '');
+      renderSetupMode();
+    });
+  }
+  $('setupMealNextBtn')?.addEventListener('click', () => {
+    const slot = readSetupMealFromInputs();
+    const errors = validateSetupMeal(slot, setupMealIndex);
+    if (errors.length) {
+      setText('setupMealError', errors.join('\n'));
+      return;
+    }
+    setText('setupMealError', '');
+    if (setupMealIndex >= setupSlots.length - 1) {
+      setupMealsDone = true;
+      renderSetupMode();
+      $('setupTargetBg')?.focus({ preventScroll: true });
+    } else {
+      setupMealIndex += 1;
+      renderSetupMealEditor();
+      $('setupMealStepLabel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+  $('setupMealBackBtn')?.addEventListener('click', () => {
+    readSetupMealFromInputs();
+    setText('setupMealError', '');
+    if (setupMealIndex > 0) setupMealIndex -= 1;
+    renderSetupMealEditor();
+  });
+  $('setupAddSlotBtn')?.addEventListener('click', () => {
+    const slot = readSetupMealFromInputs();
+    const errors = validateSetupMeal(slot, setupMealIndex);
+    if (errors.length) {
+      setText('setupMealError', errors.join('\n'));
+      return;
+    }
+    const window = newSlotWindow(slot ? slot.end : '08:00');
+    setupSlots.push({
+      id: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: `Meal time ${setupSlots.length + 1}`,
+      start: window.start,
+      end: window.end,
+      icr: slot ? slot.icr : 10,
+      isf: slot ? slot.isf : 2.5
+    });
+    setupMealIndex = setupSlots.length - 1;
+    renderSetupMealEditor();
+  });
+  $('setupRemoveSlotBtn')?.addEventListener('click', () => {
+    if (setupSlots.length <= 1) return;
+    setupSlots.splice(setupMealIndex, 1);
+    setupMealIndex = Math.min(setupMealIndex, setupSlots.length - 1);
+    setText('setupMealError', '');
+    renderSetupMealEditor();
+  });
+  $('setupAddCarbsBtn')?.addEventListener('click', () => {
+    readSetupQuickCarbsFromInputs();
+    setupQuickCarbs.push({ label: `Preset ${setupQuickCarbs.length + 1}`, carbs: 15 });
+    renderSetupQuickCarbs();
+  });
+  $('setupFinishBtn')?.addEventListener('click', finishSetup);
+  $('setupImportBtn')?.addEventListener('click', () => {
+    // Family share carries settings (all ticked in the preview);
+    // merging it completes setup. Until then the calculator waits.
+    setupDeferredForImport = true;
+    hideSetupOverlay();
+    switchTab('sync');
+    toast('Paste the family message, check the preview, then Merge — settings come with it');
+  });
+  document.addEventListener('keydown', (event) => {
+    const overlay = $('setupOverlay');
+    if (!overlay || overlay.hidden) return;
+    if (event.key !== 'Tab') return;
+    const focusables = [
+      ...overlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')
+    ].filter((node) => !node.hidden && node.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('setupTitle'))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+
 /* ------------------------------------------- install + version updates */
 
 /** True when running as an installed app (home-screen / standalone). */
@@ -2110,7 +2544,7 @@ function showInstallOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -2124,7 +2558,7 @@ function hideInstallOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -2281,7 +2715,7 @@ async function checkForVersionUpdate({ manual = false } = {}) {
       remoteVersion: result.remoteVersion,
       snoozedUntil: installState.updateSnoozedUntil,
       now: Date.now(),
-      guidanceOpen: guidanceIsOpen() || ketonePromptIsOpen(),
+      guidanceOpen: guidanceIsOpen() || ketonePromptIsOpen() || setupIsOpen(),
       manual
     });
     if (decision === 'show') showUpdateBanner(result.remoteVersion);
@@ -2307,7 +2741,7 @@ function showUpdateBanner(remoteVersion) {
 
 function flushPendingUpdateBanner() {
   if (!pendingUpdateVersion) return;
-  if (guidanceIsOpen() || ketonePromptIsOpen()) return;
+  if (guidanceIsOpen() || ketonePromptIsOpen() || setupIsOpen()) return;
   const version = pendingUpdateVersion;
   pendingUpdateVersion = null;
   // Re-check the snooze at flush time in case it was set meanwhile.
@@ -2457,6 +2891,7 @@ function init() {
   bindTabs();
   bindCalculator();
   bindSettings();
+  bindSetup();
   bindPwa();
 
   renderSlotOptions();
@@ -2471,12 +2906,28 @@ function init() {
   // merge preview; it never merges without the Merge tap.
   const sharedImport = handleShareTargetOnLoad();
   renderInstallSettings();
-  // First-ever open: install guidance, unless already running
-  // installed or a shared-message preview needs attention first
-  // (then it waits until the next open). Otherwise the monthly
-  // install reminder, at most once every 30 days when not installed.
-  if (!sharedImport) maybeShowFirstRunInstall();
-  maybeShowInstallReminder();
+  // First-ever use: ratio setup first, install welcome after it
+  // (never stacked). Existing users are grandfathered silently.
+  // A shared-message preview takes precedence — merging it brings
+  // settings and completes setup; cancelling leaves setup owed,
+  // shown next time the calculator is opened.
+  setupPending = setupIsNeeded();
+  if (setupPending && sharedImport) {
+    setupDeferredForImport = true;
+  } else if (setupPending) {
+    showSetupOverlay();
+  } else {
+    if (!installState.setupCompletedAt) {
+      installState.setupCompletedAt = Date.now();
+      persistInstallState();
+    }
+    // First-ever open: install guidance, unless already running
+    // installed or a shared-message preview needs attention first
+    // (then it waits until the next open). Otherwise the monthly
+    // install reminder, at most once every 30 days when not installed.
+    if (!sharedImport) maybeShowFirstRunInstall();
+    maybeShowInstallReminder();
+  }
 
   window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
   document.addEventListener('visibilitychange', () => {

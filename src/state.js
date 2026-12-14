@@ -281,6 +281,25 @@ function legacySlots(rs) {
 }
 
 /** Read state from localStorage, falling back to older keys, then defaults. */
+/**
+ * True when a previous version of the app has already saved state on
+ * this device. Must be checked BEFORE loadState()/saveState() run on
+ * first load: init re-saves migrated state immediately, after which
+ * a brand-new install is indistinguishable from an existing user.
+ * First-use setup uses this so existing users are never forced
+ * through it on upgrade.
+ */
+export function hasStoredState(storage = globalThis.localStorage) {
+  try {
+    return [STORAGE_KEY, ...LEGACY_KEYS].some((key) => {
+      const raw = storage && storage.getItem(key);
+      return typeof raw === 'string' && raw.length > 0;
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function loadState(storage = globalThis.localStorage) {
   const read = (key) => {
     try {
@@ -466,8 +485,10 @@ export function saveTheme(theme, storage = globalThis.localStorage) {
 }
 
 /**
- * Install / update bookkeeping for this device: when the first-run
- * install guidance was seen, when the monthly install reminder last
+ * Install / setup / update bookkeeping for this device: when the
+ * first-run install guidance was seen, when first-use ratio setup
+ * was completed (or silently grandfathered for existing users),
+ * when the monthly install reminder last
  * showed, and until when the update banner is snoozed. Separate from
  * the main state on purpose — these flags are local to this browser,
  * never travel in a backup export, and carry no health data.
@@ -477,6 +498,7 @@ export const INSTALL_STORAGE_KEY = 'glycobalance_install_v1';
 export function defaultInstallState() {
   return {
     firstRunSeenAt: null,
+    setupCompletedAt: null,
     lastRemindedAt: null,
     updateSnoozedUntil: null,
     lastUpdateCheckedAt: null
@@ -492,6 +514,7 @@ export function normalizeInstallState(raw) {
   };
   return {
     firstRunSeenAt: time(raw.firstRunSeenAt),
+    setupCompletedAt: time(raw.setupCompletedAt),
     lastRemindedAt: time(raw.lastRemindedAt),
     updateSnoozedUntil: time(raw.updateSnoozedUntil),
     lastUpdateCheckedAt: time(raw.lastUpdateCheckedAt)

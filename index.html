@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.22.0
+          <span class="local-pill" id="appVersion" title="App version">v4.23.0
           </span>
         </div>
       </div>
@@ -361,7 +361,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.22.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.23.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" style="margin:0 0 8px;">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -462,6 +462,95 @@
       <button type="button" class="ketone-guidance-dismiss" id="ketonePromptLog">Log ketones</button>
       <button type="button" class="ketone-guidance-undo ketone-prompt-decline" id="ketonePromptDecline">I understand — I don’t want to do a ketone test</button>
       <button type="button" class="ketone-guidance-undo" id="ketonePromptBack">Not now — back to calculator</button>
+    </div>
+  </div>
+
+
+  <!-- First-ever-use setup: only for a genuinely new device (no saved
+       state/history/sync). Existing users upgrading are never shown
+       it. Asks for insulin ratios before calculating/logging, with an
+       all-day option that skips meal times entirely. Sits below
+       ketone guidance (z-index 4000) and above install guidance;
+       setup comes first, install welcome after. -->
+  <div class="install-overlay setup-overlay" id="setupOverlay" role="dialog" aria-modal="true"
+       aria-labelledby="setupTitle" aria-describedby="setupIntro" hidden>
+    <div class="install-card setup-card">
+      <p class="install-eyebrow">Welcome to GlycoBalance</p>
+      <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
+      <p class="install-intro" id="setupIntro">Before your first calculation, enter the insulin ratios agreed with your diabetes team. The values shown are examples to replace with your own. You can change everything later in Settings.</p>
+
+      <fieldset class="setup-choice">
+        <legend>Do your ratios change through the day?</legend>
+        <label class="setup-choice-option">
+          <input type="radio" name="setupMode" id="setupModeAllDay" value="all-day" checked />
+          <span><strong>All day — same ratios all day</strong><br />
+          <span class="muted">One carb ratio and one correction factor. No meal times to set up.</span></span>
+        </label>
+        <label class="setup-choice-option">
+          <input type="radio" name="setupMode" id="setupModeMealTimes" value="meal-times" />
+          <span><strong>Meal times — different ratios through the day</strong><br />
+          <span class="muted">Separate carb ratio and correction factor for each meal time.</span></span>
+        </label>
+      </fieldset>
+
+      <div id="setupAllDayPanel">
+        <div class="grid-2">
+          <div class="field">
+            <label for="setupFlatIcr">Carb ratio (ICR) — 1 unit per … g of carbs</label>
+            <input type="number" id="setupFlatIcr" inputmode="decimal" step="0.5" min="1" max="50" value="10" />
+          </div>
+          <div class="field">
+            <label for="setupFlatIsf">Correction factor (ISF) — 1 unit lowers glucose by … mmol/L</label>
+            <input type="number" id="setupFlatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" value="2.5" />
+          </div>
+        </div>
+      </div>
+
+      <div id="setupMealTimesPanel" hidden>
+        <p class="setup-help">We will go through each meal one at a time. The meal times and values are the app’s current defaults — check the carb calculation for each meal, change anything that is not yours, then tap Next meal.</p>
+        <p class="setup-step" id="setupMealStepLabel" role="status"></p>
+        <div id="setupMealEditor"></div>
+        <p class="field-error setup-error" id="setupMealError" role="alert"></p>
+        <div class="grid-2">
+          <button type="button" class="btn-secondary" id="setupMealBackBtn" style="margin-top:0;">Back</button>
+          <button type="button" class="btn-primary" id="setupMealNextBtn">Next meal</button>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="btn-secondary" id="setupAddSlotBtn">+ Add meal time</button>
+          <button type="button" class="btn-secondary" id="setupRemoveSlotBtn">Remove this meal</button>
+        </div>
+      </div>
+
+      <div id="setupFinalPanel">
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="setupTargetBg">Target glucose (mmol/L)</label>
+          <input type="number" id="setupTargetBg" inputmode="decimal" step="0.1" min="4" max="10" value="5.5" />
+        </div>
+        <div class="field">
+          <label for="setupDia">Insulin action time (hours)</label>
+          <input type="number" id="setupDia" inputmode="decimal" step="0.5" min="2" max="8" value="4" />
+        </div>
+      </div>
+      <p class="setup-help">Insulin action time is how long a dose keeps working — it is used to work out insulin still on board.</p>
+
+      <h3 class="setup-subtitle">Meal carb values (quick presets)</h3>
+      <p class="setup-help">One-tap carb amounts for common meals and snacks. Edit the labels and gram values to suit you, or leave the examples and change them later in Settings.</p>
+      <div id="setupQuickCarbsList"></div>
+      <button type="button" class="btn-secondary" id="setupAddCarbsBtn">+ Add preset</button>
+
+      <label class="setup-confirm">
+        <input type="checkbox" id="setupConfirm" />
+        <span>These are my own values, agreed with my diabetes team. I understand the example values must be replaced if they are not mine.</span>
+      </label>
+      <p class="field-error setup-error" id="setupError" role="alert"></p>
+      </div>
+      <div class="install-actions">
+        <button type="button" class="btn-primary" id="setupFinishBtn">Finish setup</button>
+        <button type="button" class="btn-secondary" id="setupImportBtn">I’m importing a family share instead</button>
+      </div>
+      <p class="install-note">Importing a family share brings the settings with it, so you can skip this setup. Nothing is sent anywhere — your settings and log stay on this device, and the app works offline.</p>
     </div>
   </div>
 
