@@ -7,11 +7,15 @@ import {
   LIMITS,
   calculateBolus,
   findOverlappingSlots,
+  findSlotGaps,
+  isRecentDuplicateDose,
+  minutesToTime,
+  newSlotWindow,
   normalizeSlots,
   num,
-  resolveActiveSlot,
+  stepInputValue,
   summarize,
-  timeToMinutes
+  validateClinicalSettings
 } from './calc.js';
 import { alertForResult } from './alert.js';
 import {
@@ -20,6 +24,7 @@ import {
   loadState,
   loadTheme,
   normalizeQuickCarbs,
+  removeHistoryEntry,
   saveState,
   saveTheme
 } from './state.js';
@@ -41,6 +46,10 @@ let toastTimer = null;
 let deferredInstall = null;
 let lastSuggestion = '';
 let lastToast = { message: '', kind: 'info' };
+let currentTab = 'calc';
+let undoTimer = null;
+let lastLoggedId = null;
+let logGuardUntil = 0;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -119,6 +128,19 @@ const TABS = ['calc', 'log', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
+  // Leaving Settings auto-saves — but invalid clinical settings are
+  // rejected with an explanation and the user stays on Settings to fix
+  // them, rather than the values being silently clamped or lost.
+  if (currentTab === 'settings' && tab !== 'settings' && settingsDirty()) {
+    if (!saveSettings()) {
+      history.replaceState(null, '', '#settings');
+      $('tab-settings')?.focus();
+      return;
+    }
+  }
+  currentTab = tab;
+  const sticky = $('stickyDoseBar');
+  if (sticky) sticky.hidden = tab !== 'calc';
   for (const name of TABS) {
     const view = $('view-' + name);
     const btn = $('tab-' + name);
@@ -248,6 +270,7 @@ function recalculate() {
   setText('correctionUnitsCell', `${result.correctionUnits > 0 ? '+' : ''}${result.correctionUnits.toFixed(2)} U`);
   setText('iobCell', `−${result.iob.toFixed(2)} U`);
   setText('totalCell', `${result.total.toFixed(2)} U`);
+  setText('stickyDose', `${result.total.toFixed(2)} U`);
 
   showFieldError('bgError', result.errors.bg);
   showFieldError('carbsError', result.errors.carbs);
@@ -283,7 +306,43 @@ function updateIOBDisplay() {
   setText('liveClock', now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
 }
 
+function setLogButtonsDisabled(disabled) {
+  for (const id of ['logDoseBtn', 'stickyLogBtn']) {
+    const btn = $(id);
+    if (btn) btn.disabled = disabled;
+  }
+}
+
+function hideUndo() {
+  clearTimeout(undoTimer);
+  lastLoggedId = null;
+  const bar = $('undoBar');
+  if (bar) bar.hidden = true;
+}
+
+function showUndo(entry) {
+  lastLoggedId = entry.id;
+  setText('undoText', `Logged ${entry.units.toFixed(2)} U`);
+  const bar = $('undoBar');
+  if (bar) bar.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 8000);
+}
+
+function undoLog() {
+  if (!lastLoggedId) return;
+  state.history = removeHistoryEntry(state.history, lastLoggedId);
+  hideUndo();
+  persist();
+  renderHistory();
+  recalculate();
+  toast('Dose log undone');
+}
+
 function logDose() {
+  // Double-tap guard: buttons disable briefly, and an identical dose
+  // logged moments ago is refused rather than double-counting IOB.
+  if (Date.now() < logGuardUntil) return;
   const result = recalculate();
   const units = num($('actualDoseInput').value);
 
@@ -300,20 +359,35 @@ function logDose() {
   const bg = num($('bgInput').value);
   const carbs = num($('carbsInput').value);
   const now = Date.now();
-
-  state.history.unshift({
+  const entry = {
     id: `dose_${now}_${Math.random().toString(36).slice(2, 8)}`,
     timestamp: now,
     units: Number(units.toFixed(2)),
     bg: bg === null ? null : Number(bg.toFixed(1)),
     carbs: carbs === null ? 0 : carbs,
     window: result.slot.name
-  });
+  };
+  if (isRecentDuplicateDose(state.history, entry)) {
+    toast('That dose was just logged', 'error');
+    return;
+  }
 
+  logGuardUntil = now + 2500;
+  setLogButtonsDisabled(true);
+  setTimeout(() => setLogButtonsDisabled(false), 2500);
+
+  state.history.unshift(entry);
   persist();
   renderHistory();
+
+  // Clear the meal inputs so the same meal cannot be logged twice by
+  // accident; the entry itself is in the logbook (and Undo is offered).
+  $('bgInput').value = '';
+  $('carbsInput').value = '';
+  $('actualDoseInput').value = '';
+  lastSuggestion = '';
   recalculate();
-  toast(`Logged ${units.toFixed(2)} U`);
+  showUndo(entry);
 }
 
 async function deleteEntry(id) {
@@ -331,7 +405,7 @@ async function deleteEntry(id) {
   });
   if (!ok) return;
 
-  state.history = state.history.filter((h) => h.id !== id);
+  state.history = removeHistoryEntry(state.history, id);
   persist();
   renderHistory();
   recalculate();
@@ -468,41 +542,55 @@ function renderSlotsEditor() {
       top.append(el('span', { className: 'muted', style: 'font-size:0.72rem;white-space:nowrap;', textContent: 'Min 1 slot' }));
     }
 
-    container.append(
-      el('div', { className: 'slot-box', 'data-slot-id': slot.id }, [
-        top,
-        el('div', { className: 'grid-2' }, [
-          field('Start', timeInput('js-slot-start', slot.start, `Slot ${i + 1} start time`)),
-          field('End', timeInput('js-slot-end', slot.end, `Slot ${i + 1} end time`))
-        ]),
-        el('div', { className: 'grid-2' }, [
-          field('ICR — 1 U per … g', numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio`)),
-          field('ISF — 1 U lowers …', numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction factor`))
-        ])
+    const card = el('div', { className: 'slot-box' }, [
+      top,
+      el('div', { className: 'grid-2' }, [
+        field('Start', timeInput('js-slot-start', slot.start, `Slot ${i + 1} start time`)),
+        field('End', timeInput('js-slot-end', slot.end, `Slot ${i + 1} end time`))
+      ]),
+      el('div', { className: 'grid-2' }, [
+        field('ICR — 1 U per … g', numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio`)),
+        field('ISF — 1 U lowers …', numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction factor`))
       ])
-    );
+    ]);
+    // Object.assign cannot set data-* attributes, so set the id properly:
+    // otherwise slot ids churn on every save and a manually chosen dose
+    // window resets to Auto.
+    card.dataset.slotId = slot.id;
+    container.append(card);
   });
-  warnOverlaps();
+  warnSlotIssues();
 }
 
-function warnOverlaps() {
+function warnSlotIssues() {
   readSlotsFromInputs();
-  const overlapping = findOverlappingSlots(draftSlots);
   const warning = $('slotWarning');
   if (!warning) return;
-  warning.textContent = overlapping.length
-    ? `Slots ${overlapping.map((i) => i + 1).join(', ')} overlap an earlier slot — the earliest one wins.`
-    : '';
+  const messages = [];
+  const overlapping = findOverlappingSlots(draftSlots);
+  if (overlapping.length) {
+    messages.push(
+      `Slots ${overlapping.map((i) => i + 1).join(', ')} overlap an earlier slot — the earliest one wins.`
+    );
+  }
+  for (const gap of findSlotGaps(draftSlots)) {
+    messages.push(
+      `No slot covers ${minutesToTime(gap.start)}–${minutesToTime(gap.end)} — ` +
+        'the first slot in the list will be used then. Add a slot or stretch one to cover it.'
+    );
+  }
+  warning.textContent = messages.join(' ');
 }
 
 function addSlot() {
   readSlotsFromInputs();
   const last = draftSlots[draftSlots.length - 1];
+  const window = newSlotWindow(last ? last.end : '08:00');
   draftSlots.push({
     id: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: `Slot ${draftSlots.length + 1}`,
-    start: last ? last.end : '08:00',
-    end: last ? last.end : '12:00',
+    start: window.start,
+    end: window.end,
     icr: last ? last.icr : 10,
     isf: last ? last.isf : 2.5
   });
@@ -570,25 +658,35 @@ function saveSettings() {
   readSlotsFromInputs();
   readCarbsFromInputs();
 
-  const target = num($('setTargetBg').value);
-  const dia = num($('setDia').value);
-  if (target === null || target < LIMITS.targetBg.min || target > LIMITS.targetBg.max) {
-    toast(`Target glucose must be ${LIMITS.targetBg.min}–${LIMITS.targetBg.max} mmol/L`, 'error');
+  const mode = $('panel24h').hidden ? 'slots' : '24h';
+  const candidate = {
+    targetBg: num($('setTargetBg').value),
+    dia: num($('setDia').value),
+    scheduleMode: mode,
+    flatIcr: num($('flatIcr').value),
+    flatIsf: num($('flatIsf').value),
+    slots: draftSlots
+  };
+  // Reject and explain rather than silently clamp dose-critical numbers.
+  // (migrate() still clamps old/imported data so it can load.)
+  const errors = validateClinicalSettings(candidate);
+  const errorBox = $('settingsError');
+  if (errors.length) {
+    const message = `Settings not saved: ${errors.map((e) => e.message).join('; ')}.`;
+    if (errorBox) errorBox.textContent = message;
+    toast(message, 'error');
     return false;
   }
-  if (dia === null || dia < LIMITS.dia.min || dia > LIMITS.dia.max) {
-    toast(`Insulin action must be ${LIMITS.dia.min}–${LIMITS.dia.max} hours`, 'error');
-    return false;
-  }
+  if (errorBox) errorBox.textContent = '';
 
   state.settings = {
     ...state.settings,
-    targetBg: target,
-    dia,
+    targetBg: candidate.targetBg,
+    dia: candidate.dia,
     roundStep: num($('setRoundStep').value) ?? 0.05,
-    scheduleMode: $('panel24h').hidden ? 'slots' : '24h',
-    flatIcr: num($('flatIcr').value) ?? 10,
-    flatIsf: num($('flatIsf').value) ?? 2.5,
+    scheduleMode: mode,
+    flatIcr: candidate.flatIcr ?? state.settings.flatIcr,
+    flatIsf: candidate.flatIsf ?? state.settings.flatIsf,
     slots: normalizeSlots(draftSlots)
   };
   state.quickCarbs = normalizeQuickCarbs(draftCarbs);
@@ -675,6 +773,8 @@ async function clearAll() {
 
 /** True when the settings form differs from what is stored. */
 function settingsDirty() {
+  readSlotsFromInputs();
+  readCarbsFromInputs();
   const snapshot = {
     targetBg: num($('setTargetBg').value),
     dia: num($('setDia').value),
@@ -698,12 +798,34 @@ function settingsDirty() {
 
 /* ------------------------------------------------------------------- init */
 
+function stepField(inputId, direction, options) {
+  const input = $(inputId);
+  if (!input) return;
+  input.value = String(stepInputValue(input.value, direction, options));
+  recalculate();
+}
+
 function bindCalculator() {
   for (const id of ['bgInput', 'carbsInput']) {
     $(id).addEventListener('input', recalculate);
   }
+  // Blank glucose steps from target; blank carbs step from 0.
+  const bgStep = () => ({
+    step: 0.1,
+    min: LIMITS.bg.min,
+    max: LIMITS.bg.max,
+    blankStart: state.settings.targetBg,
+    decimals: 1
+  });
+  const carbsStep = { step: 5, min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 };
+  $('bgStepDown').addEventListener('click', () => stepField('bgInput', -1, bgStep()));
+  $('bgStepUp').addEventListener('click', () => stepField('bgInput', 1, bgStep()));
+  $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
+  $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
   $('slotSelect').addEventListener('change', recalculate);
   $('logDoseBtn').addEventListener('click', logDose);
+  $('stickyLogBtn').addEventListener('click', logDose);
+  $('undoLogBtn').addEventListener('click', undoLog);
   $('refreshIobBtn').addEventListener('click', () => {
     recalculate();
     toast('Insulin on board refreshed');
@@ -724,8 +846,8 @@ function bindSettings() {
     renderCarbsEditor();
     toast('Defaults restored — remember to save');
   });
-  $('slotsEditorList').addEventListener('input', warnOverlaps);
-  $('slotsEditorList').addEventListener('change', warnOverlaps);
+  $('slotsEditorList').addEventListener('input', warnSlotIssues);
+  $('slotsEditorList').addEventListener('change', warnSlotIssues);
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', (e) => {
@@ -785,19 +907,14 @@ function init() {
       recalculate();
     }
   });
+  // Live refresh: recalculate (not just the IOB clock) so the recommended
+  // dose and active time slot stay current as IOB decays or a slot
+  // boundary passes. recalculate() never rewrites glucose/carbs, and only
+  // writes the actual-dose field while it is untouched, so typing is safe.
   setInterval(() => {
-    if (document.visibilityState === 'visible') updateIOBDisplay();
+    if (document.visibilityState === 'visible' && currentTab === 'calc') recalculate();
   }, 30000);
 
-  // Save settings when the user leaves the settings tab, so edits are not lost.
-  // Registered after bindTabs() so it runs after the tab has switched, which is
-  // what makes "the settings view is now hidden" mean "the user just left it".
-  for (const tab of ['calc', 'log']) {
-    $('tab-' + tab).addEventListener('click', () => {
-      if ($('view-settings').hidden) return;
-      if (settingsDirty()) saveSettings();
-    });
-  }
 }
 
 if (document.readyState === 'loading') {

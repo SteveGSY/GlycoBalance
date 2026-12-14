@@ -94,6 +94,11 @@ export function buildExport(state, exportedAt = new Date().toISOString()) {
   return { ...rest, exportedAt };
 }
 
+/** History without one entry (undo / delete). Returns a new array. */
+export function removeHistoryEntry(history, id) {
+  return (Array.isArray(history) ? history : []).filter((h) => h && h.id !== id);
+}
+
 /** Coerce anything loaded from disk into a valid state object. */
 export function migrate(raw) {
   const base = defaultState();

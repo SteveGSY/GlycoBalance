@@ -760,3 +760,99 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 @media print {
   .top-nav, .toast, .theme-toggle, .install-bar { display: none !important; }
 }
+
+/* 11. Quick wins: steppers, sticky dose, undo ------------------------------ */
+.grid-calc-inputs { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 12px; }
+.stepper { display: flex; align-items: stretch; gap: 6px; }
+.stepper input { flex: 1 1 auto; min-width: 0; text-align: center; }
+.stepper-btn {
+  appearance: none;
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 750;
+  line-height: 1;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.stepper-btn:hover { border-color: var(--border-strong); color: var(--accent); }
+.stepper-btn:active { transform: scale(0.97); }
+.stepper-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* Room so the fixed dose bar never covers the last card. */
+#view-calc { padding-bottom: 104px; }
+
+.sticky-dose {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: min(calc(100vw - 24px), calc(var(--max-width) - 32px));
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 10px 12px 10px 16px;
+}
+.sticky-dose[hidden] { display: none; }
+.sticky-dose-main { display: flex; flex-direction: column; min-width: 0; }
+.sticky-dose-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sticky-dose-value { font-size: 1.45rem; font-weight: 800; color: var(--accent); line-height: 1.15; white-space: nowrap; }
+.sticky-log-btn { width: auto; flex: 0 0 auto; min-height: 44px; padding: 11px 18px; }
+
+.undo-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 92px);
+  width: min(calc(100vw - 24px), calc(var(--max-width) - 32px));
+  z-index: 1501;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 10px 12px 10px 16px;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.undo-bar[hidden] { display: none; }
+.undo-bar .btn-mini { min-height: 44px; padding: 8px 16px; }
+
+.settings-error {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin: 0 0 14px;
+}
+.settings-error:empty { display: none; }
+
+@media print {
+  .sticky-dose, .undo-bar, .stepper-btn { display: none !important; }
+}

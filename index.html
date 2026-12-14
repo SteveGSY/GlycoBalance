@@ -96,10 +96,14 @@
           <span id="activeWindowBadge" class="muted" style="text-transform:none;letter-spacing:0;">—</span>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-calc-inputs">
           <div class="field">
             <label for="bgInput">Blood glucose (mmol/L)</label>
-            <input type="number" id="bgInput" inputmode="decimal" step="0.1" min="1" max="40" placeholder="e.g. 6.4" autocomplete="off" aria-describedby="bgError" />
+            <div class="stepper">
+              <button type="button" class="stepper-btn" id="bgStepDown" aria-label="Decrease glucose by 0.1 mmol/L">−</button>
+              <input type="number" id="bgInput" inputmode="decimal" step="0.1" min="1" max="40" placeholder="e.g. 6.4" autocomplete="off" aria-describedby="bgError" />
+              <button type="button" class="stepper-btn" id="bgStepUp" aria-label="Increase glucose by 0.1 mmol/L">+</button>
+            </div>
             <span class="field-error" id="bgError" role="alert"></span>
           </div>
           <div class="field">
@@ -110,7 +114,11 @@
 
         <div class="field">
           <label for="carbsInput">Carbohydrates (g)</label>
-          <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="0" autocomplete="off" aria-describedby="carbsError" />
+          <div class="stepper">
+            <button type="button" class="stepper-btn" id="carbsStepDown" aria-label="Decrease carbs by 5 grams">−</button>
+            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="0" autocomplete="off" aria-describedby="carbsError" />
+            <button type="button" class="stepper-btn" id="carbsStepUp" aria-label="Increase carbs by 5 grams">+</button>
+          </div>
           <span class="field-error" id="carbsError" role="alert"></span>
           <div class="quick-carbs" id="quickCarbsRow"></div>
         </div>
@@ -163,6 +171,7 @@
 
     <!-- Settings --------------------------------------------------------- -->
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
+      <p class="settings-error" id="settingsError" role="alert"></p>
       <div class="card">
         <div class="card-title"><span>Clinical targets &amp; rounding</span></div>
 
@@ -250,6 +259,19 @@
     </section>
 
   </main>
+
+  <div class="undo-bar" id="undoBar" role="status" hidden>
+    <span id="undoText"></span>
+    <button type="button" class="btn-mini" id="undoLogBtn">Undo</button>
+  </div>
+
+  <div class="sticky-dose" id="stickyDoseBar">
+    <div class="sticky-dose-main">
+      <span class="sticky-dose-label">Recommended dose</span>
+      <span class="sticky-dose-value" id="stickyDose" aria-live="polite" aria-atomic="true">0.00 U</span>
+    </div>
+    <button type="button" class="btn-primary sticky-log-btn" id="stickyLogBtn">Log dose</button>
+  </div>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle">Are you sure?</h2>

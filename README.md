@@ -17,7 +17,12 @@ JSON backup (Settings → Data) and import it there.
   calculate, a below-target warning, and any recommendation above 30 U
   capped and flagged. mmol/L throughout — there is no mg/dL conversion
   anywhere to get wrong.
-- Dose logbook with today / 7-day summaries.
+- Dose logbook with today / 7-day summaries, an undo option after logging,
+  and a guard against double-tap double-logging.
+- Phone-friendly calculator: glucose/carbs steppers, a sticky recommended-
+  dose bar, and a live refresh every 30 seconds as insulin on board decays.
+  Out-of-range clinical settings are rejected with an explanation when
+  saving (never silently clamped), and time-slot gaps are warned about.
 - Quick-carb presets, light/dark themes, installable and fully usable
   offline.
 - Data management: export a JSON backup, import with merge-not-replace

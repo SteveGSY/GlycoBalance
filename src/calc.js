@@ -240,6 +240,117 @@ export function calculateBolus(input, settings, now = new Date()) {
   return { ...base, status, mealUnits, correctionUnits, rawTotal, total, capped, warnings };
 }
 
+/**
+ * Stepper arithmetic for the glucose/carbs − / + buttons.
+ * A blank field steps from `blankStart` (target glucose, or 0 g carbs),
+ * so the first tap lands one step away from that sensible starting point.
+ * The result is clamped to the same limits typing enforces.
+ */
+export function stepInputValue(value, direction, { step, min, max, blankStart = 0, decimals = 0 }) {
+  const current = num(value) ?? blankStart;
+  const next = current + (direction < 0 ? -step : step);
+  return Number(clamp(next, min, max).toFixed(decimals));
+}
+
+/** Minutes past midnight -> 'HH:MM'. */
+export function minutesToTime(mins) {
+  const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Window for a newly added slot: one hour starting where the previous
+ * slot ends. (Start === end means "all day" in isMinuteInSlot, so a new
+ * slot must never default to that.)
+ */
+export function newSlotWindow(previousEnd) {
+  const start = timeToMinutes(previousEnd, 8 * 60);
+  return { start: minutesToTime(start), end: minutesToTime(start + 60) };
+}
+
+/**
+ * Parts of the day no slot covers, as [{start, end}] in minutes past
+ * midnight (end may be 1440). Empty when the slots cover the whole day.
+ * A slot with start === end covers everything, matching isMinuteInSlot.
+ */
+export function findSlotGaps(slots) {
+  const covered = new Array(1440).fill(false);
+  for (const slot of slots || []) {
+    const start = timeToMinutes(slot && slot.start, 0);
+    const end = timeToMinutes(slot && slot.end, 0);
+    for (let m = 0; m < 1440; m++) {
+      if (isMinuteInSlot(m, start, end)) covered[m] = true;
+    }
+  }
+  const gaps = [];
+  let gapStart = null;
+  for (let m = 0; m < 1440; m++) {
+    if (!covered[m] && gapStart === null) gapStart = m;
+    if (covered[m] && gapStart !== null) {
+      gaps.push({ start: gapStart, end: m });
+      gapStart = null;
+    }
+  }
+  if (gapStart !== null) gaps.push({ start: gapStart, end: 1440 });
+  return gaps;
+}
+
+/**
+ * Validate clinical settings the user is about to save. Unlike migrate(),
+ * which clamps old/imported data so it can load, saving must reject and
+ * explain: silently changing a dose-critical number is not acceptable.
+ * Only the ratio fields in use are checked (flat vs slots).
+ * @returns {{field:string, message:string}[]} empty when valid.
+ */
+export function validateClinicalSettings(input) {
+  const s = input || {};
+  const errors = [];
+  const check = (field, label, value, limits, unit) => {
+    const n = num(value);
+    if (n === null || n < limits.min || n > limits.max) {
+      errors.push({
+        field,
+        message: `${label} must be between ${limits.min} and ${limits.max}${unit ? ' ' + unit : ''}`
+      });
+    }
+  };
+
+  check('targetBg', 'Target glucose', s.targetBg, LIMITS.targetBg, 'mmol/L');
+  check('dia', 'Insulin action', s.dia, LIMITS.dia, 'hours');
+  if (s.scheduleMode === '24h') {
+    check('flatIcr', 'Carb ratio (ICR)', s.flatIcr, LIMITS.icr, 'g per unit');
+    check('flatIsf', 'Correction factor (ISF)', s.flatIsf, LIMITS.isf, 'mmol/L per unit');
+  } else {
+    (Array.isArray(s.slots) ? s.slots : []).forEach((slot, i) => {
+      const name = (slot && slot.name) || `Slot ${i + 1}`;
+      check(`slot-${i}-icr`, `${name} carb ratio (ICR)`, slot && slot.icr, LIMITS.icr, 'g per unit');
+      check(`slot-${i}-isf`, `${name} correction factor (ISF)`, slot && slot.isf, LIMITS.isf, 'mmol/L per unit');
+    });
+  }
+  return errors;
+}
+
+/**
+ * True when an identical dose was logged moments ago — the double-tap
+ * guard. Same units, glucose and carbs within the window counts as the
+ * same tap, not a second dose.
+ */
+export function isRecentDuplicateDose(history, candidate, windowMs = 3000) {
+  if (!candidate) return false;
+  return (Array.isArray(history) ? history : []).some((h) => {
+    if (!h) return false;
+    const age = num(candidate.timestamp) - num(h.timestamp);
+    return (
+      age !== null &&
+      age >= 0 &&
+      age <= windowMs &&
+      num(h.units) === num(candidate.units) &&
+      (num(h.bg) ?? null) === (num(candidate.bg) ?? null) &&
+      (num(h.carbs) ?? 0) === (num(candidate.carbs) ?? 0)
+    );
+  });
+}
+
 /** Aggregate history for the logbook summary. */
 export function summarize(history, now = new Date()) {
   const list = (Array.isArray(history) ? history : []).filter(
