@@ -36,3 +36,55 @@ test('at target still says in target', () => {
   assert.equal(alert.cls, 'in-range');
   assert.match(alert.title, /^In target — 5\.5 mmol\/L$/);
 });
+
+test('over target says over target and how far over', () => {
+  const result = calculateBolus({ bg: 9.0, carbs: 60 }, settings);
+  const alert = alertForResult(result, 9.0, settings.dia);
+  assert.equal(alert.cls, 'high');
+  assert.match(alert.title, /^Over target — 9\.0 mmol\/L$/);
+  assert.match(alert.sub, /\+3\.5 mmol\/L over your 5\.5 target/);
+  assert.match(alert.sub, /correction included, minus insulin on board/);
+  assert.doesNotMatch(alert.title + alert.sub, /ketone/i);
+});
+
+test('14.0 exactly does not prompt a ketone check', () => {
+  for (const carbs of [0, 60]) {
+    const result = calculateBolus({ bg: 14.0, carbs }, settings);
+    const alert = alertForResult(result, 14.0, settings.dia);
+    assert.equal(alert.cls, 'high');
+    assert.doesNotMatch(alert.title + alert.sub, /ketone/i);
+  }
+});
+
+test('over 14 prompts a ketone check, with and without carbs, dose unchanged', () => {
+  for (const carbs of [0, 60]) {
+    const result = calculateBolus({ bg: 14.1, carbs }, settings);
+    const alert = alertForResult(result, 14.1, settings.dia);
+    assert.equal(result.status, 'high');
+    assert.equal(alert.cls, 'ketone');
+    assert.match(alert.title, /^Over target — 14\.1 mmol\/L · Check ketones$/);
+    assert.match(alert.sub, /Check ketones now/);
+    assert.match(alert.sub, /sick-day plan/);
+    assert.match(alert.sub, /medical advice promptly/);
+    // Correction maths untouched: (14.1 - 5.5) / 2.5 = 3.44, meal 60/10 = 6.
+    assert.equal(result.correctionUnits, 3.44);
+    assert.equal(result.total, carbs ? 9.45 : 3.45);
+  }
+});
+
+test('ketone prompt does not affect hypo, below, in-range, meal-only or blocked', () => {
+  const cases = [
+    [{ bg: 3.5, carbs: 60 }, 3.5, 'hypo'],
+    [{ bg: 4.5, carbs: 60 }, 4.5, 'below-target'],
+    [{ bg: 5.5, carbs: 60 }, 5.5, 'in-range'],
+    [{ bg: null, carbs: 60 }, null, 'meal-only'],
+    [{ bg: 99, carbs: 60 }, 99, 'blocked']
+  ];
+  for (const [input, bg, status] of cases) {
+    const result = calculateBolus(input, settings);
+    const alert = alertForResult(result, bg, settings.dia);
+    assert.equal(result.status, status);
+    assert.notEqual(alert.cls, 'ketone');
+    assert.doesNotMatch(alert.title, /Check ketones/);
+  }
+});

@@ -14,7 +14,8 @@ JSON backup (Settings → Data) and import it there.
   configured insulin-action time), time-of-day ratio slots or a 24-hour
   flat ratio, and rounding to your pen/pump dose step.
 - Safety guardrails: hard input limits, a hypo state that refuses to
-  calculate, a below-target warning, and any recommendation above 30 U
+  calculate, a below-target warning, an over-target banner (with a
+  check-ketones prompt above 14 mmol/L), and any recommendation above 30 U
   capped and flagged. mmol/L throughout — there is no mg/dL conversion
   anywhere to get wrong.
 - Dose logbook with today / 7-day summaries, an undo option after logging,

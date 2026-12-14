@@ -65,6 +65,12 @@
   --status-hypo-icon-bg: #ffffff;
   --status-hypo-icon: #dc2626;
   --status-hypo-text: #f87171;
+  --status-ketone-bg: #7c3aed;
+  --status-ketone-ink: #ffffff;
+  --status-ketone-edge: #5b21b6;
+  --status-ketone-icon-bg: #ffffff;
+  --status-ketone-icon: #7c3aed;
+  --status-ketone-text: #c4b5fd;
   --status-neutral-bg: #1e293b;
   --status-neutral-ink: #f8fafc;
   --status-neutral-sub: #cbd5e1;
@@ -109,6 +115,7 @@
     --status-below-target-text: #b45309;
     --status-high-text: #2563eb;
     --status-hypo-text: #dc2626;
+    --status-ketone-text: #7c3aed;
     --status-neutral-bg: #e2e8f0;
     --status-neutral-ink: #0b1220;
     --status-neutral-sub: #334155;
@@ -142,6 +149,7 @@
   --status-below-target-text: #b45309;
   --status-high-text: #2563eb;
   --status-hypo-text: #dc2626;
+  --status-ketone-text: #7c3aed;
   --status-neutral-bg: #e2e8f0;
   --status-neutral-ink: #0b1220;
   --status-neutral-sub: #334155;
@@ -419,6 +427,15 @@ body {
   --banner-edge: var(--status-hypo-edge);
   --banner-icon-bg: var(--status-hypo-icon-bg);
   --banner-icon: var(--status-hypo-icon);
+}
+
+.alert-banner.ketone {
+  --banner-bg: var(--status-ketone-bg);
+  --banner-ink: var(--status-ketone-ink);
+  --banner-sub: var(--status-ketone-ink);
+  --banner-edge: var(--status-ketone-edge);
+  --banner-icon-bg: var(--status-ketone-icon-bg);
+  --banner-icon: var(--status-ketone-icon);
 }
 
 .alert-icon {
@@ -712,6 +729,8 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .dose-hero.high .dose-hero-label, .dose-hero.high .dose-hero-value { color: var(--status-high-ink); }
 .dose-hero.hypo { background: var(--status-hypo-bg); border: 3px solid var(--status-hypo-edge); border-left-width: 12px; }
 .dose-hero.hypo .dose-hero-label, .dose-hero.hypo .dose-hero-value { color: var(--status-hypo-ink); }
+.dose-hero.ketone { background: var(--status-ketone-bg); border: 3px solid var(--status-ketone-edge); border-left-width: 12px; }
+.dose-hero.ketone .dose-hero-label, .dose-hero.ketone .dose-hero-value { color: var(--status-ketone-ink); }
 .dose-hero-value {
   font-size: 2.6rem;
   font-weight: 850;
@@ -947,6 +966,8 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .sticky-dose.high .sticky-dose-value { color: var(--status-high-text); }
 .sticky-dose.hypo { border-top: 6px solid var(--status-hypo-bg); }
 .sticky-dose.hypo .sticky-dose-value { color: var(--status-hypo-text); }
+.sticky-dose.ketone { border-top: 6px solid var(--status-ketone-bg); }
+.sticky-dose.ketone .sticky-dose-value { color: var(--status-ketone-text); }
 .sticky-dose-main { display: flex; flex-direction: column; min-width: 0; }
 .sticky-dose-label {
   font-size: 0.68rem;

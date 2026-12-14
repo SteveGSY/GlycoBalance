@@ -4,6 +4,9 @@
  * is unit-tested in test/alert.test.js. ui.js only paints what this returns.
  */
 
+/** Glucose strictly above this (mmol/L) prompts a ketone check. */
+export const KETONE_THRESHOLD = 14;
+
 /**
  * @param {object} result  from calculateBolus()
  * @param {number|null} bg  glucose in mmol/L, or null when not entered
@@ -23,12 +26,27 @@ export function alertForResult(result, bg, dia) {
         title: `Low glucose — ${reading}`,
         sub: 'Treat with 15–20 g fast carbs, re-test in 15 minutes. No bolus is calculated while you are low.'
       };
-    case 'high':
+    case 'high': {
+      const over = (bg - result.targetBg).toFixed(1);
+      // Over 14 mmol/L the banner becomes a ketone-check prompt. This is
+      // wording/colour only — the calculated correction is unchanged.
+      if (bg > KETONE_THRESHOLD) {
+        return {
+          cls: 'ketone',
+          title: `Over target — ${reading} · Check ketones`,
+          sub:
+            `+${over} mmol/L over your ${target} target. Check ketones now and follow ` +
+            'your diabetes team / sick-day plan. Correction included below, minus insulin ' +
+            'on board. Get medical advice promptly if ketones are present, you feel unwell, ' +
+            'are vomiting, have abdominal pain or rapid breathing, or glucose stays high.'
+        };
+      }
       return {
         cls: 'high',
-        title: `Above target — ${reading}`,
-        sub: `Correction included, working toward ${target} mmol/L, minus insulin on board.`
+        title: `Over target — ${reading}`,
+        sub: `+${over} mmol/L over your ${target} target · correction included, minus insulin on board.`
       };
+    }
     case 'below-target':
       return {
         cls: 'below-target',
