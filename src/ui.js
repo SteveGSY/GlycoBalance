@@ -9,6 +9,7 @@ import {
   findOverlappingSlots,
   findSlotGaps,
   isRecentDuplicateDose,
+  mealWindowDisplay,
   minutesToTime,
   newSlotWindow,
   normalizeSlots,
@@ -780,7 +781,19 @@ function recalculate() {
   renderAlert(result);
   setText('targetBgLabel', result.targetBg.toFixed(1));
   setText('diaLabel', Number(state.settings.dia).toFixed(1));
-  setText('activeWindowBadge', result.slot.name);
+  // Meal window in force, prominent in the hero panel (and named in
+  // the card title + sticky bar). Derived from the calculation result
+  // itself, refreshed on every recalculation incl. the 30s tick, so it
+  // follows window boundaries and settings changes automatically.
+  const mealWindow = mealWindowDisplay(result);
+  setText('activeWindowBadge', mealWindow.title);
+  setText('mealWindowTitle', mealWindow.title);
+  setText('mealWindowDetail', mealWindow.detail);
+  setText('stickyWindow', mealWindow.sticky);
+  const hero = $('doseHero');
+  if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
+    hero.setAttribute('aria-label', mealWindow.ariaLabel);
+  }
   setText('icrUsed', `1 U : ${result.icr} g`);
   setText('isfUsed', `1 U : ${result.isf} mmol/L`);
   setText('mealUnitsCell', `${result.mealUnits.toFixed(2)} U`);

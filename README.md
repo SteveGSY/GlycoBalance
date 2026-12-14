@@ -69,6 +69,14 @@ export a JSON backup (Settings → Data) and import it there.
   it removes the just-logged entry entirely.
 - Phone-friendly calculator: glucose/carbs steppers, a sticky recommended-
   dose bar, and a live refresh every 30 seconds as insulin on board decays.
+  The bolus calculation shows the meal window in force in large text in
+  the recommended-dose panel — e.g. "Lunch", "Tea" or "Supper" with its
+  time range and the carb ratio, correction factor and target the dose
+  was calculated with — and names it in the sticky dose bar too.
+  All-day (24-hour flat) mode shows "All day"; if no meal window covers
+  the current time it says so and names the fallback window being used.
+  The label follows window boundaries and settings changes on the live
+  refresh.
   Out-of-range clinical settings are rejected with an explanation when
   saving (never silently clamped), and time-slot gaps are warned about.
 - Quick-carb presets, light/dark themes, installable and fully usable
@@ -290,7 +298,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.23.0`). The app also checks for a newer version itself: on
+(e.g. `v4.24.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.23.0
+          <span class="local-pill" id="appVersion" title="App version">v4.24.0
           </span>
         </div>
       </div>
@@ -134,7 +134,7 @@
       <div class="card">
         <div class="card-title">
           <span>Bolus calculator</span>
-          <span id="activeWindowBadge" class="muted" style="text-transform:none;letter-spacing:0;">—</span>
+          <span id="activeWindowBadge" class="active-window-badge">—</span>
         </div>
 
         <div class="grid-calc-inputs">
@@ -183,7 +183,11 @@
         </table>
 
         <div class="dose-hero" id="doseHero">
-          <span class="dose-hero-label">Recommended dose</span>
+          <div class="dose-hero-main">
+            <span class="dose-hero-label">Recommended dose</span>
+            <span class="meal-window-title" id="mealWindowTitle">—</span>
+            <span class="meal-window-detail" id="mealWindowDetail">—</span>
+          </div>
           <span class="dose-hero-value" id="totalCell">0.00 U</span>
         </div>
 
@@ -361,7 +365,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.23.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.24.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" style="margin:0 0 8px;">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -390,7 +394,7 @@
 
   <div class="sticky-dose" id="stickyDoseBar">
     <div class="sticky-dose-main">
-      <span class="sticky-dose-label">Recommended dose</span>
+      <span class="sticky-dose-label"><span id="stickyWindow">—</span> · Recommended dose</span>
       <span class="sticky-dose-value" id="stickyDose" aria-live="polite" aria-atomic="true">0.00 U</span>
     </div>
     <button type="button" class="btn-primary sticky-log-btn" id="stickyLogBtn">Log dose</button>

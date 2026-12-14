@@ -113,13 +113,25 @@ export function findOverlappingSlots(slots) {
   return [...bad].sort((a, b) => a - b);
 }
 
-/** Pick the slot in force at `date`, or the explicit slot id when given. */
+/**
+ * Pick the slot in force at `date`, or the explicit slot id when given.
+ * The returned copy carries `selection` metadata describing *why* this
+ * window is in force, so the UI can label the exact slot the dose maths
+ * used instead of re-deriving it (and possibly disagreeing):
+ *   'all-day'      24-hour flat ratios, no meal times
+ *   'manual'       user explicitly chose this dose window
+ *   'auto'         the meal window covering the current time
+ *   'gap-fallback' no meal window covers now, first slot used
+ */
 export function resolveActiveSlot(settings, date = new Date(), selectedId = 'auto') {
   const s = settings || {};
   if (s.scheduleMode === '24h') {
     return {
       id: '24h',
       name: '24-hour flat',
+      start: '00:00',
+      end: '00:00',
+      selection: 'all-day',
       icr: clamp(num(s.flatIcr) ?? 10, LIMITS.icr.min, LIMITS.icr.max),
       isf: clamp(num(s.flatIsf) ?? 2.5, LIMITS.isf.min, LIMITS.isf.max)
     };
@@ -127,10 +139,73 @@ export function resolveActiveSlot(settings, date = new Date(), selectedId = 'aut
   const slots = normalizeSlots(s.slots);
   if (selectedId && selectedId !== 'auto') {
     const chosen = slots.find((slot) => slot.id === selectedId);
-    if (chosen) return chosen;
+    if (chosen) return { ...chosen, selection: 'manual' };
   }
   const mins = date.getHours() * 60 + date.getMinutes();
-  return slots.find((slot) => isMinuteInSlot(mins, timeToMinutes(slot.start), timeToMinutes(slot.end))) || slots[0];
+  const covering = slots.find((slot) =>
+    isMinuteInSlot(mins, timeToMinutes(slot.start), timeToMinutes(slot.end))
+  );
+  if (covering) return { ...covering, selection: 'auto' };
+  return { ...slots[0], selection: 'gap-fallback' };
+}
+
+const formatRatio = (value) => {
+  const n = num(value);
+  return n === null ? '—' : String(Number(n.toFixed(2)));
+};
+
+/**
+ * Prominent meal-window wording for the bolus calculation display.
+ * Pure and derived only from the calculation result, so the label can
+ * never name a different window or ratios from the ones the dose used.
+ * @returns {{kind:string, title:string, detail:string, sticky:string,
+ *            ariaLabel:string}}
+ */
+export function mealWindowDisplay(result) {
+  const slot = (result && result.slot) || {};
+  const icr = formatRatio(result && result.icr);
+  const isf = formatRatio(result && result.isf);
+  const target = num(result && result.targetBg);
+  const ratios =
+    `Carb ratio 1 U per ${icr} g · Correction 1 U per ${isf} mmol/L` +
+    (target === null ? '' : ` · Target ${target.toFixed(1)} mmol/L`);
+  const name = String(slot.name || 'Meal time').trim() || 'Meal time';
+  const range =
+    slot.start && slot.end
+      ? slot.start === slot.end
+        ? 'Covers all day'
+        : `${slot.start}–${slot.end}`
+      : '';
+
+  let kind = slot.selection || 'auto';
+  let title;
+  let detail;
+  if (kind === 'all-day' || slot.id === '24h') {
+    kind = 'all-day';
+    title = 'All day';
+    detail = `Same ratios all day · ${ratios}`;
+  } else if (kind === 'gap-fallback') {
+    title = `No meal time covers now — using ${name}`;
+    detail = [range, ratios].filter(Boolean).join(' · ');
+  } else if (kind === 'manual') {
+    title = `${name} (chosen)`;
+    detail = [range, ratios].filter(Boolean).join(' · ');
+  } else {
+    kind = 'auto';
+    title = name;
+    detail = [range, ratios].filter(Boolean).join(' · ');
+  }
+
+  return {
+    kind,
+    title,
+    detail,
+    // Sticky bar has room for the window name beside the dose; the
+    // gap-fallback wording is too long there, so it keeps the slot name
+    // and the hero panel carries the full explanation.
+    sticky: kind === 'all-day' ? 'All day' : name,
+    ariaLabel: `Dose window: ${title}. ${detail}.`
+  };
 }
 
 /**

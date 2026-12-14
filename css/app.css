@@ -701,10 +701,30 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .dose-table td:last-child { text-align: right; font-weight: 700; color: var(--text); }
 .dose-table tr:last-child th, .dose-table tr:last-child td { border-bottom: none; }
 
-/* Hero recommended dose: the number that matters, breakdown stays small. */
+/* Active meal window in the calculator card title: a clear pill, not
+   small grey text, so Lunch / Tea / Supper is obvious at a glance. */
+.active-window-badge {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 4px 12px;
+  white-space: nowrap;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hero recommended dose: the number that matters, breakdown stays small.
+   The meal window in force sits large beside it, with its time range
+   and the ratios this calculation used. */
 .dose-hero {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: var(--space-3);
@@ -713,6 +733,12 @@ input[aria-invalid="true"] { border-color: var(--red); }
   border: 1px solid var(--border-strong);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
+.dose-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
 .dose-hero-label {
   font-size: 0.74rem;
   text-transform: uppercase;
@@ -720,18 +746,38 @@ input[aria-invalid="true"] { border-color: var(--red); }
   font-weight: 750;
   color: var(--text-secondary);
 }
+.meal-window-title {
+  font-size: 1.45rem;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.meal-window-detail {
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .dose-hero { align-items: flex-start; }
+  .meal-window-title { font-size: 1.3rem; }
+  .dose-hero-value { font-size: 2.25rem; }
+}
 /* Hero panel takes the same saturated status colour as the banner, so the
    status is visible next to the dose even when the banner is scrolled off. */
 .dose-hero.in-range { background: var(--status-in-range-bg); border: 3px solid var(--status-in-range-edge); border-left-width: 12px; }
-.dose-hero.in-range .dose-hero-label, .dose-hero.in-range .dose-hero-value { color: var(--status-in-range-ink); }
+.dose-hero.in-range .dose-hero-label, .dose-hero.in-range .dose-hero-value, .dose-hero.in-range .meal-window-title, .dose-hero.in-range .meal-window-detail { color: var(--status-in-range-ink); }
 .dose-hero.below-target { background: var(--status-below-target-bg); border: 3px solid var(--status-below-target-edge); border-left-width: 12px; }
-.dose-hero.below-target .dose-hero-label, .dose-hero.below-target .dose-hero-value { color: var(--status-below-target-ink); }
+.dose-hero.below-target .dose-hero-label, .dose-hero.below-target .dose-hero-value, .dose-hero.below-target .meal-window-title, .dose-hero.below-target .meal-window-detail { color: var(--status-below-target-ink); }
 .dose-hero.high { background: var(--status-high-bg); border: 3px solid var(--status-high-edge); border-left-width: 12px; }
-.dose-hero.high .dose-hero-label, .dose-hero.high .dose-hero-value { color: var(--status-high-ink); }
+.dose-hero.high .dose-hero-label, .dose-hero.high .dose-hero-value, .dose-hero.high .meal-window-title, .dose-hero.high .meal-window-detail { color: var(--status-high-ink); }
 .dose-hero.hypo { background: var(--status-hypo-bg); border: 3px solid var(--status-hypo-edge); border-left-width: 12px; }
-.dose-hero.hypo .dose-hero-label, .dose-hero.hypo .dose-hero-value { color: var(--status-hypo-ink); }
+.dose-hero.hypo .dose-hero-label, .dose-hero.hypo .dose-hero-value, .dose-hero.hypo .meal-window-title, .dose-hero.hypo .meal-window-detail { color: var(--status-hypo-ink); }
 .dose-hero.ketone { background: var(--status-ketone-bg); border: 3px solid var(--status-ketone-edge); border-left-width: 12px; }
-.dose-hero.ketone .dose-hero-label, .dose-hero.ketone .dose-hero-value { color: var(--status-ketone-ink); }
+.dose-hero.ketone .dose-hero-label, .dose-hero.ketone .dose-hero-value, .dose-hero.ketone .meal-window-title, .dose-hero.ketone .meal-window-detail { color: var(--status-ketone-ink); }
 .dose-hero-value {
   font-size: 2.6rem;
   font-weight: 850;
@@ -1037,12 +1083,22 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .sticky-dose.ketone .sticky-dose-value { color: var(--status-ketone-text); }
 .sticky-dose-main { display: flex; flex-direction: column; min-width: 0; }
 .sticky-dose-label {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
   font-weight: 700;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#stickyWindow {
+  font-size: 0.95rem;
+  font-weight: 850;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--text);
 }
 .sticky-dose-value { font-size: 1.65rem; font-weight: 800; color: var(--accent); line-height: 1.15; white-space: nowrap; }
 .sticky-log-btn { width: auto; flex: 0 0 auto; min-height: 48px; padding: 12px 20px; }
