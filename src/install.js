@@ -16,7 +16,7 @@ export const INSTALL_REMINDER_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
 export const UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 
 /** How often an open app re-checks version.json. */
-export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+export const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * True when running as an installed app: the standard
@@ -142,6 +142,64 @@ export function isNewerVersion(remoteVersion, currentVersion) {
 }
 
 /**
+ * Build the update-check URL from the UI module's own URL.
+ *
+ * Resolving `../version.json` against `.../src/ui.js` lands beside
+ * index.html whether the page was opened as `/GlycoBalance`,
+ * `/GlycoBalance/`, `/GlycoBalance/index.html`, or with a hash/query.
+ * Resolving plain `version.json` against the page URL does not: with
+ * no trailing slash it points one directory too high and 404s.
+ * The timestamp query also stops GitHub Pages/CDN or browser HTTP
+ * caches answering with a stale copy; the service worker recognises
+ * the pathname, so its network-only rule still applies.
+ */
+export function buildVersionCheckUrl(moduleUrl, now = Date.now()) {
+  const url = new URL('../version.json', moduleUrl);
+  const at = validTime(now);
+  if (at !== null) url.searchParams.set('t', String(Math.trunc(at)));
+  return url.href;
+}
+
+/**
+ * The visible result of a manual "Check for updates" tap. Unlike the
+ * automatic check, a manual check is never silent and ignores the
+ * banner snooze: the user asked, so they always get an answer.
+ */
+export function manualUpdateCheckResult({
+  currentVersion,
+  remoteVersion = null,
+  online = true,
+  fetchFailed = false
+} = {}) {
+  if (!online) {
+    return {
+      state: 'offline',
+      remoteVersion: null,
+      message: "Couldn't check — you appear to be offline."
+    };
+  }
+  if (fetchFailed || parseVersion(remoteVersion) === null) {
+    return {
+      state: 'error',
+      remoteVersion: null,
+      message: "Couldn't check for updates just now. Try again when you're online."
+    };
+  }
+  if (isNewerVersion(remoteVersion, currentVersion)) {
+    return {
+      state: 'update-available',
+      remoteVersion,
+      message: `Update available (v${remoteVersion}).`
+    };
+  }
+  return {
+    state: 'up-to-date',
+    remoteVersion,
+    message: `You're up to date (v${currentVersion}).`
+  };
+}
+
+/**
  * What to do with a version-check result:
  *  - 'none'    no newer version (or malformed response)
  *  - 'snoozed' newer version exists but the banner was dismissed
@@ -149,18 +207,23 @@ export function isNewerVersion(remoteVersion, currentVersion) {
  *  - 'queue'   newer version, but urgent ketone guidance/prompt is
  *              open — show the banner only once it is dismissed
  *  - 'show'    show the update banner now
+ *
+ * A manual check (manual: true) bypasses the snooze — dismissing the
+ * banner must not hide an update from someone who goes looking for it
+ * in Settings — but it still queues behind urgent ketone guidance.
  */
 export function updateBannerDecision({
   currentVersion,
   remoteVersion,
   snoozedUntil = null,
   now = Date.now(),
-  guidanceOpen = false
+  guidanceOpen = false,
+  manual = false
 } = {}) {
   if (!isNewerVersion(remoteVersion, currentVersion)) return 'none';
   const snooze = validTime(snoozedUntil);
   const at = validTime(now);
-  if (snooze !== null && at !== null && at < snooze) return 'snoozed';
+  if (!manual && snooze !== null && at !== null && at < snooze) return 'snoozed';
   if (guidanceOpen) return 'queue';
   return 'show';
 }

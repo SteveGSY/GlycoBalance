@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   INSTALL_REMINDER_INTERVAL_MS,
+  UPDATE_CHECK_INTERVAL_MS,
+  buildVersionCheckUrl,
   compareVersions,
   detectInstallPlatform,
   installInstructions,
   isNewerVersion,
   isStandaloneDisplay,
+  manualUpdateCheckResult,
   parseVersion,
   shouldShowFirstRunInstall,
   shouldShowInstallReminder,
@@ -153,6 +156,74 @@ test('update banner decision: show, queue behind guidance, snooze, none', () => 
   assert.equal(updateBannerDecision({ ...base, remoteVersion: '4.18.0' }), 'none');
   assert.equal(updateBannerDecision({ ...base, remoteVersion: 'junk' }), 'none');
   assert.equal(updateBannerDecision({ ...base, remoteVersion: null }), 'none');
+  // A manual check bypasses the snooze but still queues behind guidance.
+  assert.equal(
+    updateBannerDecision({ ...base, remoteVersion: '4.20.0', snoozedUntil: NOW + DAY, manual: true }),
+    'show'
+  );
+  assert.equal(
+    updateBannerDecision({
+      ...base,
+      remoteVersion: '4.20.0',
+      snoozedUntil: NOW + DAY,
+      manual: true,
+      guidanceOpen: true
+    }),
+    'queue'
+  );
+});
+
+test('version check URL is robust to entry path and cache-busted', () => {
+  // The module always lives at <app>/src/ui.js, however the page was
+  // opened (/GlycoBalance, /GlycoBalance/, index.html, hash, query).
+  for (const moduleUrl of [
+    'https://stevegsy.github.io/GlycoBalance/src/ui.js',
+    'https://example.test/src/ui.js',
+    'http://localhost:8080/GlycoBalance/src/ui.js?v=1#sync'
+  ]) {
+    const url = new URL(buildVersionCheckUrl(moduleUrl, NOW));
+    assert.equal(url.pathname.endsWith('/version.json'), true, moduleUrl);
+    assert.equal(url.pathname.includes('/src/'), false, moduleUrl);
+    assert.equal(url.searchParams.get('t'), String(NOW));
+  }
+  assert.equal(
+    new URL(buildVersionCheckUrl('https://stevegsy.github.io/GlycoBalance/src/ui.js', NOW)).pathname,
+    '/GlycoBalance/version.json'
+  );
+  // Demonstrate the old bug: plain relative resolution against a
+  // no-trailing-slash page URL points one directory too high.
+  assert.equal(new URL('version.json', 'https://stevegsy.github.io/GlycoBalance').pathname, '/version.json');
+  assert.equal(UPDATE_CHECK_INTERVAL_MS, 15 * 60 * 1000);
+});
+
+test('manual update check always reports a visible result', () => {
+  assert.deepEqual(
+    manualUpdateCheckResult({ currentVersion: '4.22.0', remoteVersion: '4.22.0' }),
+    { state: 'up-to-date', remoteVersion: '4.22.0', message: "You're up to date (v4.22.0)." }
+  );
+  assert.deepEqual(
+    manualUpdateCheckResult({ currentVersion: '4.21.0', remoteVersion: '4.22.0' }),
+    { state: 'update-available', remoteVersion: '4.22.0', message: 'Update available (v4.22.0).' }
+  );
+  // Older remote (stale cache/host) is still "up to date", never a downgrade prompt.
+  assert.equal(
+    manualUpdateCheckResult({ currentVersion: '4.22.0', remoteVersion: '4.21.0' }).state,
+    'up-to-date'
+  );
+  assert.deepEqual(manualUpdateCheckResult({ currentVersion: '4.22.0', online: false }), {
+    state: 'offline',
+    remoteVersion: null,
+    message: "Couldn't check — you appear to be offline."
+  });
+  for (const input of [
+    { currentVersion: '4.22.0', fetchFailed: true },
+    { currentVersion: '4.22.0', remoteVersion: 'junk' },
+    { currentVersion: '4.22.0', remoteVersion: null }
+  ]) {
+    const result = manualUpdateCheckResult(input);
+    assert.equal(result.state, 'error');
+    assert.match(result.message, /Couldn't check/);
+  }
 });
 
 test('install state normalises and round-trips through storage', () => {
@@ -164,7 +235,12 @@ test('install state normalises and round-trips through storage', () => {
     setItem: (k, v) => store.set(k, v),
     removeItem: (k) => store.delete(k)
   };
-  const flags = { firstRunSeenAt: NOW, lastRemindedAt: NOW, updateSnoozedUntil: NOW + DAY };
+  const flags = {
+    firstRunSeenAt: NOW,
+    lastRemindedAt: NOW,
+    updateSnoozedUntil: NOW + DAY,
+    lastUpdateCheckedAt: NOW
+  };
   assert.equal(saveInstallState(flags, storage), true);
   assert.deepEqual(loadInstallState(storage), flags);
   // Install flags never travel in a backup export.
@@ -181,12 +257,30 @@ test('version.json is in sync and the update check is wired safely', () => {
   assert.match(sw, /cache: 'no-store'/);
   assert.match(sw, /src\/install\.js/);
   const ui = read('src/ui.js');
-  assert.match(ui, /fetch\('version\.json', \{ cache: 'no-store' \}\)/);
+  // Robust module-relative, cache-busted URL — never plain relative
+  // 'version.json', which 404s when opened without a trailing slash.
+  assert.match(ui, /fetch\(buildVersionCheckUrl\(import\.meta\.url\), \{ cache: 'no-store' \}\)/);
+  assert.doesNotMatch(ui, /fetch\('version\.json'/);
   assert.match(ui, /UPDATE_CHECK_INTERVAL_MS/);
+  assert.match(ui, /checkForVersionUpdate\(\{ manual: true \}\)/);
+  assert.match(ui, /lastUpdateCheckedAt/);
   assert.match(ui, /registration\.update\(\)|swRegistration\.update\(\)/);
-  // First-run + monthly reminder + update banner markup exists.
+  // First-run + monthly reminder + update banner + manual check markup.
   const html = read('index.html');
-  for (const id of ['installOverlay', 'installBar', 'updateBar', 'installShowBtn', 'updateNowBtn']) {
+  for (const id of [
+    'installOverlay',
+    'installBar',
+    'updateBar',
+    'installShowBtn',
+    'updateNowBtn',
+    'settingsCurrentVersion',
+    'updateCheckStatus',
+    'updateLastChecked',
+    'checkUpdatesBtn',
+    'settingsUpdateNowBtn'
+  ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
+  assert.match(html, /Check for updates/);
+  assert.match(html, /every 15 minutes/);
 });

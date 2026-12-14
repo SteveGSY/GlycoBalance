@@ -50,9 +50,11 @@ import { buildLogSummary } from './share.js';
 import {
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_SNOOZE_MS,
+  buildVersionCheckUrl,
   detectInstallPlatform,
   installInstructions,
   isStandaloneDisplay,
+  manualUpdateCheckResult,
   shouldShowFirstRunInstall,
   shouldShowInstallReminder,
   updateBannerDecision
@@ -130,6 +132,11 @@ let swRegistration = null;
 // waits until the guidance is dismissed, never covering it.
 let pendingUpdateVersion = null;
 let installReturnFocus = null;
+// Last manual/automatic update-check outcome, shown in Settings so a
+// check is never a silent no-op. The timestamp persists in install
+// state; the outcome itself is session-only.
+let lastUpdateCheck = null;
+let updateCheckInFlight = false;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -1869,6 +1876,9 @@ async function clearAll() {
   installState = defaultInstallState();
   clearInstallState();
   pendingUpdateVersion = null;
+  lastUpdateCheck = null;
+  setText('updateCheckStatus', 'Tap Check for updates to check now.');
+  renderUpdateSettings();
   hideSyncPreview();
   hideShareReminder();
   pendingShareReminderEntryId = null;
@@ -2188,32 +2198,101 @@ function renderInstallSettings() {
   if (button) button.hidden = !deferredInstall;
 }
 
+function formatCheckedAt(timestamp) {
+  if (!timestamp) return 'never on this device';
+  const when = new Date(timestamp);
+  return `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** Paint the Settings → App updates card from the latest check. */
+function renderUpdateSettings() {
+  setText('settingsCurrentVersion', `v${APP_VERSION}`);
+  setText('updateLastChecked', `Last checked: ${formatCheckedAt(installState.lastUpdateCheckedAt)}.`);
+  const checkButton = $('checkUpdatesBtn');
+  if (checkButton) {
+    checkButton.disabled = updateCheckInFlight;
+    checkButton.textContent = updateCheckInFlight ? 'Checking…' : 'Check for updates';
+  }
+  const updateButton = $('settingsUpdateNowBtn');
+  if (lastUpdateCheck) {
+    setText('updateCheckStatus', lastUpdateCheck.message);
+    if (updateButton) {
+      updateButton.hidden = lastUpdateCheck.state !== 'update-available';
+      if (lastUpdateCheck.state === 'update-available') {
+        updateButton.textContent = `Update now to v${lastUpdateCheck.remoteVersion}`;
+      }
+    }
+  } else if (updateButton) {
+    updateButton.hidden = true;
+  }
+}
+
 /**
  * Version update check: fetch the static version.json from the same
- * origin (GitHub Pages — no server, no cost) with cache:'no-store'.
- * Offline or any failure is silent. A newer version shows the update
- * banner, queued behind ketone guidance/prompt if either is open.
+ * origin (GitHub Pages — no server, no cost), resolved against this
+ * module's URL so it works with or without a trailing slash on the
+ * page URL, cache-busted and no-store so no cache can answer stale.
+ *
+ * Automatic checks (load / foreground / every 15 minutes) stay silent
+ * offline; a newer version shows the banner unless snoozed, queued
+ * behind ketone guidance/prompt. A manual check from Settings always
+ * reports its result and bypasses the snooze.
  */
-async function checkForVersionUpdate() {
-  if (navigator.onLine === false) return;
-  let remoteVersion = null;
-  try {
-    const response = await fetch('version.json', { cache: 'no-store' });
-    if (!response.ok) return;
-    const data = await response.json();
-    remoteVersion = data && typeof data.version === 'string' ? data.version : null;
-  } catch {
-    return; // offline / not hosted with version.json: stay silent
+async function checkForVersionUpdate({ manual = false } = {}) {
+  if (updateCheckInFlight) return lastUpdateCheck;
+  updateCheckInFlight = true;
+  if (manual) {
+    lastUpdateCheck = { state: 'checking', remoteVersion: null, message: 'Checking for updates…' };
   }
-  const decision = updateBannerDecision({
-    currentVersion: APP_VERSION,
-    remoteVersion,
-    snoozedUntil: installState.updateSnoozedUntil,
-    now: Date.now(),
-    guidanceOpen: guidanceIsOpen() || ketonePromptIsOpen()
-  });
-  if (decision === 'show') showUpdateBanner(remoteVersion);
-  else if (decision === 'queue') pendingUpdateVersion = remoteVersion;
+  renderUpdateSettings();
+
+  let result;
+  if (navigator.onLine === false) {
+    result = manualUpdateCheckResult({ currentVersion: APP_VERSION, online: false });
+  } else {
+    let remoteVersion = null;
+    let fetchFailed = false;
+    try {
+      const response = await fetch(buildVersionCheckUrl(import.meta.url), { cache: 'no-store' });
+      if (!response.ok) throw new Error(`version check HTTP ${response.status}`);
+      const data = await response.json();
+      remoteVersion = data && typeof data.version === 'string' ? data.version : null;
+      if (remoteVersion === null) fetchFailed = true;
+    } catch {
+      fetchFailed = true;
+    }
+    result = manualUpdateCheckResult({
+      currentVersion: APP_VERSION,
+      remoteVersion,
+      online: true,
+      fetchFailed
+    });
+  }
+
+  updateCheckInFlight = false;
+  installState.lastUpdateCheckedAt = Date.now();
+  persistInstallState();
+  lastUpdateCheck = result;
+  renderUpdateSettings();
+
+  if (result.state === 'update-available') {
+    const decision = updateBannerDecision({
+      currentVersion: APP_VERSION,
+      remoteVersion: result.remoteVersion,
+      snoozedUntil: installState.updateSnoozedUntil,
+      now: Date.now(),
+      guidanceOpen: guidanceIsOpen() || ketonePromptIsOpen(),
+      manual
+    });
+    if (decision === 'show') showUpdateBanner(result.remoteVersion);
+    else if (decision === 'queue') pendingUpdateVersion = result.remoteVersion;
+  } else if (result.state === 'up-to-date') {
+    // A stale banner/queue from an earlier check no longer applies.
+    pendingUpdateVersion = null;
+    const bar = $('updateBar');
+    if (bar) bar.hidden = true;
+  }
+  return result;
 }
 
 function showUpdateBanner(remoteVersion) {
@@ -2278,6 +2357,8 @@ function bindInstallAndUpdates() {
     await promptInstall();
     maybeShowInstallReminder();
   });
+  $('checkUpdatesBtn')?.addEventListener('click', () => checkForVersionUpdate({ manual: true }));
+  $('settingsUpdateNowBtn')?.addEventListener('click', applyVersionUpdate);
   $('updateNowBtn')?.addEventListener('click', applyVersionUpdate);
   $('updateDismissBtn')?.addEventListener('click', () => {
     installState.updateSnoozedUntil = Date.now() + UPDATE_SNOOZE_MS;
@@ -2325,7 +2406,9 @@ function bindInstallAndUpdates() {
     if (bar) bar.hidden = true;
     renderInstallSettings();
   });
-  // Check on load, on return to foreground, and hourly while open.
+  // Check on load, on return to foreground, and every 15 minutes
+  // while open (see visibilitychange in init()).
+  renderUpdateSettings();
   checkForVersionUpdate();
   setInterval(checkForVersionUpdate, UPDATE_CHECK_INTERVAL_MS);
 }

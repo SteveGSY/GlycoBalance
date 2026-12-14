@@ -258,15 +258,22 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.21.0`). The app also checks for a newer version itself: on
-load, when it returns to the foreground, and hourly while open, it
-fetches the static `version.json` from the same site that served it
-(no server, no cost, nothing sent). The service worker treats
+(e.g. `v4.22.0`). The app also checks for a newer version itself: on
+load, when it returns to the foreground, and every 15 minutes while
+open, it fetches the static `version.json` from the same site that
+served it (no server, no cost, nothing sent). The address is resolved
+from the app's own code location and cache-busted, so it works
+whether the page was opened with or without a trailing slash and no
+cache can answer with a stale version. The service worker treats
 `version.json` as network-only so it can never be served stale;
-offline, the check simply stays silent. If a newer version exists, a
-banner offers "Update now" (checks the service worker, then reloads);
-"Not now" snoozes the banner for a day, and the banner never covers
-ketone guidance — it waits until that is dismissed. If an update ever
+offline, automatic checks simply stay silent. If a newer version
+exists, a banner offers "Update now" (checks the service worker, then
+reloads); "Not now" snoozes the banner for a day, and the banner never
+covers ketone guidance — it waits until that is dismissed.
+Settings → App updates shows the current version and when it last
+checked, and its "Check for updates" button always reports the result
+— up to date, update available (with an Update now button), or
+couldn't check while offline — even if the banner was snoozed. If an update ever
 seems stuck, close the app fully and reopen it while online; as a last
 resort, clear the site's cached data (export a backup first — clearing
 site data can delete local history).

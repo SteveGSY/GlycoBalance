@@ -475,7 +475,12 @@ export function saveTheme(theme, storage = globalThis.localStorage) {
 export const INSTALL_STORAGE_KEY = 'glycobalance_install_v1';
 
 export function defaultInstallState() {
-  return { firstRunSeenAt: null, lastRemindedAt: null, updateSnoozedUntil: null };
+  return {
+    firstRunSeenAt: null,
+    lastRemindedAt: null,
+    updateSnoozedUntil: null,
+    lastUpdateCheckedAt: null
+  };
 }
 
 export function normalizeInstallState(raw) {
@@ -488,7 +493,8 @@ export function normalizeInstallState(raw) {
   return {
     firstRunSeenAt: time(raw.firstRunSeenAt),
     lastRemindedAt: time(raw.lastRemindedAt),
-    updateSnoozedUntil: time(raw.updateSnoozedUntil)
+    updateSnoozedUntil: time(raw.updateSnoozedUntil),
+    lastUpdateCheckedAt: time(raw.lastUpdateCheckedAt)
   };
 }
 

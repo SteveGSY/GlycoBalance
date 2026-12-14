@@ -1,6 +1,6 @@
 /* GlycoBalance service worker.
  *
- * Update strategy (v4.21.0): app code must never lag a deploy.
+ * Update strategy (v4.22.0): app code must never lag a deploy.
  * HTML, JS, CSS and the manifest are NETWORK-FIRST with cache fallback,
  * so an online load always runs the newest code as one consistent set,
  * and the cache only serves when offline. Icons are cache-first with a
@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.21.0';
+const VERSION = 'glycobalance-v4.22.0';
 const SHELL = [
   './',
   './index.html',
@@ -63,8 +63,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // version.json is the update check: NETWORK-ONLY, never cached and
-  // never served stale. Offline it simply fails and the app stays
-  // silent — a cached copy would defeat the whole check.
+  // never served stale. The check adds a cache-busting ?t= query;
+  // url.pathname excludes the query, so this rule still matches.
+  // Offline it simply fails and automatic checks stay silent — a
+  // cached copy would defeat the whole check.
   if (url.pathname.endsWith('/version.json')) {
     event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
