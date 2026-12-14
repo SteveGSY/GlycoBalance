@@ -41,6 +41,77 @@ export function shouldShowKetoneLog(bg, status) {
   return status === 'high' && typeof bg === 'number' && Number.isFinite(bg) && bg > KETONE_THRESHOLD;
 }
 
+/* ------------------------------------------------------------------ *
+ * Forced ketone check before dose logging (glucose over 14).
+ *
+ * Requirement state is a small pure value held by the UI:
+ *   null                                  -> not satisfied
+ *   { bg, entryId, kind }                 -> satisfied for that exact
+ *     glucose reading by logging ketones ('ketone') or by explicitly
+ *     declining ('ketone-declined'); entryId is the logbook entry.
+ * Changing the glucose value (even to another value over 14) resets it:
+ * a new reading needs its own check or decline. At or below 14, blank,
+ * or in a blocked/hypo state there is no requirement at all. Undoing
+ * or deleting the satisfying entry reinstates the requirement.
+ * ------------------------------------------------------------------ */
+
+const roundedBg = (bg) =>
+  typeof bg === 'number' && Number.isFinite(bg) ? Number(bg.toFixed(1)) : null;
+
+/** True when dose logging must wait for a ketone log or a decline. */
+export function ketoneCheckRequired(bg, status, requirement) {
+  if (!shouldShowKetoneLog(bg, status)) return false;
+  return !(
+    requirement &&
+    requirement.entryId &&
+    requirement.bg === roundedBg(bg) &&
+    (requirement.kind === 'ketone' || requirement.kind === 'ketone-declined')
+  );
+}
+
+/** Mark the requirement satisfied for this glucose reading. */
+export function satisfyKetoneCheck(bg, status, entryId, kind) {
+  if (!shouldShowKetoneLog(bg, status) || !entryId) return null;
+  if (kind !== 'ketone' && kind !== 'ketone-declined') return null;
+  return { bg: roundedBg(bg), entryId, kind };
+}
+
+/**
+ * Keep the requirement only while the glucose reading it was satisfied
+ * for is still on screen. Any change — a different value over 14, at or
+ * below 14, blank, blocked — clears it.
+ */
+export function syncKetoneRequirement(requirement, bg, status) {
+  if (!requirement || !shouldShowKetoneLog(bg, status)) return null;
+  return requirement.bg === roundedBg(bg) ? requirement : null;
+}
+
+/** Undo/delete of the satisfying entry reinstates the requirement. */
+export function clearKetoneRequirementForEntry(requirement, entryId) {
+  return requirement && requirement.entryId === entryId ? null : requirement;
+}
+
+/**
+ * Wording for the full-screen forced-check prompt shown when the user
+ * tries to log a dose with glucose over 14 and no ketone log/decline
+ * yet for that reading. Honest, non-coercive, no dose instructions.
+ */
+export function ketoneCheckPrompt(bg) {
+  const reading = `${Number(bg).toFixed(1)} mmol/L`;
+  return {
+    title: `Check ketones — glucose ${reading}`,
+    body:
+      `Your glucose is over 14 mmol/L. NHS guidance recommends checking ` +
+      `your blood ketones when your glucose is high, so this dose cannot ` +
+      `be logged until you log a ketone reading for this glucose, or ` +
+      `confirm below that you do not want to do a ketone test. Without a ` +
+      `ketone result the app cannot show you ketone guidance. ${SYMPTOMS} ${GUIDE}`,
+    logLabel: 'Log ketones',
+    declineLabel: "I understand — I don't want to do a ketone test",
+    backLabel: 'Not now — back to calculator'
+  };
+}
+
 /** Validate a typed ketone reading. Returns {value} or {error}. */
 export function validateKetoneInput(raw) {
   if (raw === null || raw === undefined || String(raw).trim() === '') {

@@ -1211,7 +1211,54 @@ html.guidance-open, body.guidance-open {
 }
 
 .log-item-ketone .log-main { color: var(--status-ketone-text); }
+.log-item-ketone-declined .log-main { color: var(--status-ketone-text); }
+
+/* Forced ketone-check prompt: reuses the full-screen guidance overlay
+   (purple ketone colour); only the entry field is new. Input/steppers
+   use inverse ink-on-purple pairing already AA-verified for the band. */
+.ketone-prompt-field { margin-top: 22px; }
+.ketone-prompt-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 850;
+}
+.ketone-prompt-field .stepper { max-width: 420px; }
+.ketone-prompt-field input {
+  min-height: 60px;
+  background: var(--guidance-ink);
+  color: var(--guidance-bg);
+  border: 3px solid var(--guidance-ink);
+  font-size: 1.3rem;
+  font-weight: 850;
+  text-align: center;
+}
+.ketone-prompt-field .stepper-btn {
+  flex: 0 0 60px;
+  width: 60px;
+  border-radius: var(--radius-sm);
+  min-height: 60px;
+  background: transparent;
+  color: var(--guidance-ink);
+  border: 3px solid var(--guidance-ink);
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+.ketone-prompt-field input::placeholder { color: var(--guidance-bg); opacity: 0.65; }
+.ketone-prompt-error {
+  display: block;
+  margin-top: 8px;
+  color: var(--guidance-ink);
+  font-size: 1rem;
+  font-weight: 800;
+}
+.ketone-prompt-decline { min-height: 60px; font-size: 1.05rem; }
+.ketone-prompt-field input:focus-visible,
+.ketone-prompt-field .stepper-btn:focus-visible {
+  outline: 3px solid var(--guidance-ink);
+  outline-offset: 3px;
+}
 
 @media print {
-  .ketone-card, .ketone-guidance { display: none !important; }
+  .ketone-card, .ketone-guidance, .ketone-prompt { display: none !important; }
 }

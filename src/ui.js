@@ -21,8 +21,13 @@ import { alertForResult } from './alert.js';
 import {
   KETONE_BAND_LABELS,
   KETONE_MAX,
+  clearKetoneRequirementForEntry,
+  ketoneCheckPrompt,
+  ketoneCheckRequired,
   ketoneGuidance,
+  satisfyKetoneCheck,
   shouldShowKetoneLog,
+  syncKetoneRequirement,
   validateKetoneInput
 } from './ketone.js';
 import { APP_VERSION } from './version.js';
@@ -58,6 +63,10 @@ let currentTab = 'calc';
 let undoTimer = null;
 let lastLoggedId = null;
 let logGuardUntil = 0;
+// Forced ketone check (glucose over 14): null until ketones are logged
+// or the check is explicitly declined for the exact glucose reading on
+// screen. See the pure state machine in src/ketone.js.
+let ketoneRequirement = null;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -246,7 +255,9 @@ function showFieldError(id, message) {
         ? 'carbsInput'
         : id === 'ketoneError'
           ? 'ketoneInput'
-          : 'actualDoseInput'
+          : id === 'ketonePromptError'
+            ? 'ketonePromptInput'
+            : 'actualDoseInput'
   );
   if (input) {
     if (message) input.setAttribute('aria-invalid', 'true');
@@ -282,7 +293,19 @@ function renderAlert(result) {
 function renderKetoneCard(bg, status) {
   const card = $('ketoneCard');
   if (!card) return;
+  // Any glucose change resets a satisfied/declined check: a new reading
+  // over 14 needs its own ketone log or decline before a dose can log.
+  ketoneRequirement = syncKetoneRequirement(ketoneRequirement, bg, status);
   const show = shouldShowKetoneLog(bg, status);
+  const intro = $('ketoneIntro');
+  if (intro && show) {
+    intro.textContent = ketoneRequirement
+      ? ketoneRequirement.kind === 'ketone'
+        ? 'Ketones logged for this glucose reading — you can log your dose now.'
+        : 'Ketone check declined for this glucose reading — you can log your dose now.'
+      : 'Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here. ' +
+        'A dose cannot be logged for this reading until ketones are logged or the check is declined.';
+  }
   card.hidden = !show;
   for (const id of ['ketoneInput', 'ketoneStepDown', 'ketoneStepUp', 'logKetoneBtn']) {
     const node = $(id);
@@ -339,7 +362,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketonePrompt'
   )) {
     node.inert = true;
   }
@@ -353,7 +376,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketonePrompt'
   )) {
     node.inert = false;
   }
@@ -372,6 +395,31 @@ function hideKetoneGuidance() {
 }
 
 function onGuidanceKeydown(event) {
+  if (ketonePromptIsOpen()) {
+    if (event.key === 'Escape') {
+      // Escape is "not now", never a decline: the dose stays unlogged
+      // and no decline is recorded.
+      event.preventDefault();
+      hideKetonePrompt();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const panel = $('ketonePrompt');
+    const focusables = [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')].filter(
+      (node) => !node.hidden && node.getClientRects().length > 0
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('ketonePromptTitle'))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
   if (!guidanceIsOpen()) return;
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -395,21 +443,116 @@ function onGuidanceKeydown(event) {
   }
 }
 
+
+let ketonePromptReturnFocus = null;
+
+function ketonePromptIsOpen() {
+  const panel = $('ketonePrompt');
+  return Boolean(panel && !panel.hidden);
+}
+
+/**
+ * Full-screen forced ketone-check prompt. Shown only when a dose log is
+ * attempted with glucose over 14 and no ketone log/decline yet for that
+ * exact reading — typing glucose never interrupts. Ketones can be
+ * entered and logged here, or the check explicitly declined (itself
+ * logged). "Not now" / Escape returns to the calculator with the dose
+ * still unlogged and nothing recorded.
+ */
+function showKetonePrompt(bg) {
+  const panel = $('ketonePrompt');
+  if (!panel) return;
+  const prompt = ketoneCheckPrompt(bg);
+  ketonePromptReturnFocus = document.activeElement;
+  setText('ketonePromptTitle', prompt.title);
+  setText('ketonePromptBody', prompt.body);
+  setText('ketonePromptLog', prompt.logLabel);
+  setText('ketonePromptDecline', prompt.declineLabel);
+  setText('ketonePromptBack', prompt.backLabel);
+  $('ketonePromptInput').value = $('ketoneInput').value || '';
+  showFieldError('ketonePromptError', '');
+  panel.hidden = false;
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+  )) {
+    node.inert = true;
+  }
+  $('ketonePromptTitle')?.focus({ preventScroll: true });
+}
+
+function hideKetonePrompt({ returnFocus = true } = {}) {
+  const panel = $('ketonePrompt');
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+  )) {
+    node.inert = false;
+  }
+  if (!returnFocus) return;
+  const back =
+    ketonePromptReturnFocus &&
+    document.contains(ketonePromptReturnFocus) &&
+    !ketonePromptReturnFocus.disabled
+      ? ketonePromptReturnFocus
+      : $('bgInput');
+  ketonePromptReturnFocus = null;
+  back?.focus({ preventScroll: true });
+}
+
+/**
+ * Explicit opt-out: record the decline in the logbook (no units, never
+ * affects IOB/stats), satisfy the requirement for this glucose reading,
+ * and hand back to the calculator. The dose is NOT logged automatically
+ * — the user taps Log dose again.
+ */
+function declineKetoneCheck() {
+  const bg = num($('bgInput').value);
+  const result = recalculate();
+  if (!ketoneCheckRequired(bg, result.status, ketoneRequirement)) {
+    hideKetonePrompt();
+    return;
+  }
+  const now = Date.now();
+  const entry = {
+    id: `ketone-declined_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    type: 'ketone-declined',
+    timestamp: now,
+    bg: Number(bg.toFixed(1))
+  };
+  state.history.unshift(entry);
+  ketoneRequirement = satisfyKetoneCheck(bg, result.status, entry.id, 'ketone-declined');
+  persist();
+  renderHistory();
+  hideKetonePrompt({ returnFocus: false });
+  recalculate();
+  showUndo(entry, `Ketone check declined · glucose ${entry.bg.toFixed(1)} mmol/L`);
+  toast('Decline logged — you can log your dose now');
+  $('logDoseBtn')?.focus({ preventScroll: true });
+}
+
 let ketoneGuardUntil = 0;
 
-function logKetone() {
+function logKetone(fromPrompt = false) {
   if (Date.now() < ketoneGuardUntil) return;
   const bg = num($('bgInput').value);
   // Only log while the app is actually requesting a check.
   const result = recalculate();
   if (!shouldShowKetoneLog(bg, result.status)) return;
 
-  const { value, error } = validateKetoneInput($('ketoneInput').value);
+  const inputId = fromPrompt ? 'ketonePromptInput' : 'ketoneInput';
+  const errorId = fromPrompt ? 'ketonePromptError' : 'ketoneError';
+  const { value, error } = validateKetoneInput($(inputId).value);
   if (error) {
-    showFieldError('ketoneError', error);
+    showFieldError(errorId, error);
+    $(inputId)?.focus({ preventScroll: true });
     return;
   }
-  showFieldError('ketoneError', '');
+  showFieldError(errorId, '');
 
   const now = Date.now();
   const guidance = ketoneGuidance(value, now);
@@ -431,9 +574,20 @@ function logKetone() {
   }, 2500);
 
   state.history.unshift(entry);
+  // Satisfies the forced check for this exact glucose reading, whether
+  // logged from the card or from the full-screen prompt.
+  ketoneRequirement = satisfyKetoneCheck(bg, result.status, entry.id, 'ketone');
   persist();
   renderHistory();
   $('ketoneInput').value = '';
+  $('ketonePromptInput').value = '';
+  if (fromPrompt) {
+    // Close the prompt first, then guidance takes over full-screen.
+    // The dose is not logged behind the guidance: after acknowledging
+    // it, the user taps Log dose again.
+    hideKetonePrompt({ returnFocus: false });
+    $('logDoseBtn')?.focus({ preventScroll: true });
+  }
   showKetoneGuidance(entry);
   showUndo(entry, `Logged ketones ${value.toFixed(1)} mmol/L`);
   // Dose/IOB are unaffected by a ketone entry; recalculate to prove it
@@ -515,7 +669,7 @@ function hideUndo() {
 
 function showUndo(entry, text) {
   lastLoggedId = entry.id;
-  setText('undoText', text || `Logged ${entry.units.toFixed(2)} U`);
+  setText('undoText', text || (entry.units ? `Logged ${entry.units.toFixed(2)} U` : 'Logged'));
   const bar = $('undoBar');
   if (bar) bar.hidden = false;
   clearTimeout(undoTimer);
@@ -530,6 +684,9 @@ function undoLog() {
   if (!lastLoggedId) return;
   const entry = state.history.find((h) => h.id === lastLoggedId);
   state.history = removeHistoryEntry(state.history, lastLoggedId);
+  // Undoing the ketone log/decline that satisfied the forced check
+  // reinstates the requirement for the glucose still on screen.
+  if (entry) ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, entry.id);
   hideUndo();
   // Undoing a ketone log also dismisses its guidance, since the reading
   // it was based on has been removed.
@@ -537,7 +694,13 @@ function undoLog() {
   persist();
   renderHistory();
   recalculate();
-  toast(entry && entry.type === 'ketone' ? 'Ketone log undone' : 'Dose log undone');
+  toast(
+    entry && entry.type === 'ketone'
+      ? 'Ketone log undone'
+      : entry && entry.type === 'ketone-declined'
+        ? 'Ketone decline undone'
+        : 'Dose log undone'
+  );
 }
 
 function logDose() {
@@ -558,6 +721,14 @@ function logDose() {
   }
 
   const bg = num($('bgInput').value);
+  // Forced ketone check: glucose over 14 cannot log a dose (either Log
+  // dose button, any carbs, actual-dose override included) until
+  // ketones are logged for this reading or the check is explicitly
+  // declined. Blocked/hypo states never reach here as 'high'.
+  if (ketoneCheckRequired(bg, result.status, ketoneRequirement)) {
+    showKetonePrompt(bg);
+    return;
+  }
   const carbs = num($('carbsInput').value);
   const now = Date.now();
   const entry = {
@@ -602,20 +773,35 @@ async function deleteEntry(id) {
     minute: '2-digit'
   });
   const isKetone = entry.type === 'ketone';
+  const isDeclined = entry.type === 'ketone-declined';
   const ok = await confirmAction({
-    title: isKetone ? 'Delete this ketone reading?' : 'Delete this dose?',
+    title: isKetone
+      ? 'Delete this ketone reading?'
+      : isDeclined
+        ? 'Delete this ketone decline?'
+        : 'Delete this dose?',
     body: isKetone
       ? `Ketones ${entry.ketones.toFixed(1)} mmol/L logged at ${when}.`
-      : `${entry.units.toFixed(2)} U logged at ${when}.`,
+      : isDeclined
+        ? `Ketone check declined at glucose ${entry.bg.toFixed(1)} mmol/L, logged at ${when}.`
+        : `${entry.units.toFixed(2)} U logged at ${when}.`,
     okLabel: 'Delete'
   });
   if (!ok) return;
 
   state.history = removeHistoryEntry(state.history, id);
+  // Deleting the entry that satisfied the forced check reinstates it.
+  ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, id);
   persist();
   renderHistory();
   recalculate();
-  toast(entry.type === 'ketone' ? 'Ketone reading deleted' : 'Dose deleted');
+  toast(
+    entry.type === 'ketone'
+      ? 'Ketone reading deleted'
+      : entry.type === 'ketone-declined'
+        ? 'Ketone decline deleted'
+        : 'Dose deleted'
+  );
 }
 
 /* ---------------------------------------------------------------- logbook */
@@ -655,8 +841,14 @@ function renderHistory() {
       when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     ];
     const isKetone = item.type === 'ketone';
+    const isDeclined = item.type === 'ketone-declined';
     let main;
-    if (isKetone) {
+    if (isDeclined) {
+      if (item.bg !== null && item.bg !== undefined) {
+        details.push(`glucose ${item.bg.toFixed(1)} mmol/L`);
+      }
+      main = el('div', { className: 'log-main' }, ['Ketone check declined']);
+    } else if (isKetone) {
       if (item.bg !== null && item.bg !== undefined) {
         details.push(`glucose ${item.bg.toFixed(1)} mmol/L`);
       }
@@ -674,12 +866,14 @@ function renderHistory() {
       'aria-label',
       isKetone
         ? `Delete ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
-        : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
+        : isDeclined
+          ? `Delete ketone check decline from ${details[0]}`
+          : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
     );
     del.addEventListener('click', () => deleteEntry(item.id));
 
     list.append(
-      el('div', { className: 'log-item' + (isKetone ? ' log-item-ketone' : '') }, [
+      el('div', { className: 'log-item' + (isKetone ? ' log-item-ketone' : isDeclined ? ' log-item-ketone-declined' : '') }, [
         el('div', {}, [main, el('div', { className: 'log-sub', textContent: details.join(' · ') })]),
         del
       ])
@@ -949,12 +1143,18 @@ async function importData(file) {
     return;
   }
   const incomingRows = Array.isArray(parsed?.history) ? parsed.history : [];
-  const incomingDoses = incomingRows.filter((h) => h && h.type !== 'ketone').length;
+  const incomingDoses = incomingRows.filter(
+    (h) => h && h.type !== 'ketone' && h.type !== 'ketone-declined'
+  ).length;
   const incomingKetones = incomingRows.filter((h) => h && h.type === 'ketone').length;
+  const incomingDeclined = incomingRows.filter((h) => h && h.type === 'ketone-declined').length;
   const incomingText =
     `${incomingDoses} dose${incomingDoses === 1 ? '' : 's'}` +
     (incomingKetones
-      ? ` and ${incomingKetones} ketone reading${incomingKetones === 1 ? '' : 's'}`
+      ? `, ${incomingKetones} ketone reading${incomingKetones === 1 ? '' : 's'}`
+      : '') +
+    (incomingDeclined
+      ? ` and ${incomingDeclined} ketone decline${incomingDeclined === 1 ? '' : 's'}`
       : '');
   const ok = await confirmAction({
     title: 'Import this backup?',
@@ -968,6 +1168,7 @@ async function importData(file) {
   const byId = new Map(state.history.map((h) => [h.id, h]));
   for (const h of next.history) byId.set(h.id, h);
   state.history = [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
+  ketoneRequirement = null;
   state.settings = next.settings;
   state.quickCarbs = next.quickCarbs;
 
@@ -989,6 +1190,7 @@ async function clearAll() {
   if (!ok) return;
   const { defaultState } = await import('./state.js');
   state = defaultState();
+  ketoneRequirement = null;
   persist();
   renderSlotOptions();
   renderQuickCarbs();
@@ -1062,7 +1264,21 @@ function bindCalculator() {
     showFieldError('ketoneError', '');
   });
   $('ketoneInput').addEventListener('input', () => showFieldError('ketoneError', ''));
-  $('logKetoneBtn').addEventListener('click', logKetone);
+  $('logKetoneBtn').addEventListener('click', () => logKetone(false));
+  $('ketonePromptStepDown').addEventListener('click', () => {
+    const input = $('ketonePromptInput');
+    input.value = String(stepInputValue(input.value, -1, ketoneStep));
+    showFieldError('ketonePromptError', '');
+  });
+  $('ketonePromptStepUp').addEventListener('click', () => {
+    const input = $('ketonePromptInput');
+    input.value = String(stepInputValue(input.value, 1, ketoneStep));
+    showFieldError('ketonePromptError', '');
+  });
+  $('ketonePromptInput').addEventListener('input', () => showFieldError('ketonePromptError', ''));
+  $('ketonePromptLog').addEventListener('click', () => logKetone(true));
+  $('ketonePromptDecline').addEventListener('click', declineKetoneCheck);
+  $('ketonePromptBack').addEventListener('click', () => hideKetonePrompt());
   $('ketoneGuidanceDismiss').addEventListener('click', hideKetoneGuidance);
   $('ketoneGuidanceUndo').addEventListener('click', undoLog);
   document.addEventListener('keydown', onGuidanceKeydown, true);

@@ -143,8 +143,9 @@ export function computeIOB(history, settings, nowMs = Date.now()) {
   const diaMs = diaHours * 3600 * 1000;
   let total = 0;
   for (const item of Array.isArray(history) ? history : []) {
-    // Ketone entries carry no insulin and must never count as IOB.
-    if (!item || item.type === 'ketone') continue;
+    // Ketone and ketone-declined entries carry no insulin and must
+    // never count as IOB.
+    if (!item || item.type === 'ketone' || item.type === 'ketone-declined') continue;
     const units = num(item.units);
     const ts = num(item && item.timestamp);
     if (!units || units <= 0 || !ts || ts <= 0) continue;
@@ -340,7 +341,7 @@ export function validateClinicalSettings(input) {
 export function isRecentDuplicateDose(history, candidate, windowMs = 3000) {
   if (!candidate) return false;
   return (Array.isArray(history) ? history : []).some((h) => {
-    if (!h || h.type === 'ketone') return false;
+    if (!h || h.type === 'ketone' || h.type === 'ketone-declined') return false;
     const age = num(candidate.timestamp) - num(h.timestamp);
     return (
       age !== null &&
@@ -356,7 +357,7 @@ export function isRecentDuplicateDose(history, candidate, windowMs = 3000) {
 /** Aggregate history for the logbook summary. */
 export function summarize(history, now = new Date()) {
   const list = (Array.isArray(history) ? history : []).filter(
-    (h) => h && h.type !== 'ketone' && num(h.units) > 0 && num(h.timestamp) > 0
+    (h) => h && h.type !== 'ketone' && h.type !== 'ketone-declined' && num(h.units) > 0 && num(h.timestamp) > 0
   );
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const weekStart = dayStart - 6 * 24 * 3600 * 1000;

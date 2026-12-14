@@ -4,7 +4,7 @@
  */
 
 import { DEFAULT_SLOTS, LIMITS, normalizeSlots, num } from './calc.js';
-import { KETONE_MAX, ketoneBand } from './ketone.js';
+import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 
 export const STORAGE_KEY = 'glycobalance_state_v4';
 const LEGACY_KEYS = ['glycobalance_state_v3', 'glycobalance_state_v2'];
@@ -66,7 +66,7 @@ function normalizeHistory(list) {
       const id =
         typeof h.id === 'string' && h.id
           ? h.id.slice(0, 64)
-          : `${h.type === 'ketone' ? 'ketone' : 'dose'}_${timestamp}_${Math.random().toString(36).slice(2, 8)}`;
+          : `${h.type === 'ketone' || h.type === 'ketone-declined' ? h.type : 'dose'}_${timestamp}_${Math.random().toString(36).slice(2, 8)}`;
 
       // Ketone entries are a separate type with no units, so they can
       // never feed the insulin-on-board maths. Out-of-range readings in
@@ -83,6 +83,19 @@ function normalizeHistory(list) {
           // Band is recomputed, never trusted from the file.
           band: ketoneBand(value),
           bg: bg === null ? null : Number(bg.toFixed(1))
+        };
+      }
+
+      // A declined ketone check is its own type with no units, so it can
+      // never feed the insulin-on-board maths. It only exists for a
+      // glucose over the ketone threshold; anything else is dropped.
+      if (h.type === 'ketone-declined') {
+        if (bg === null || bg <= KETONE_THRESHOLD || bg > LIMITS.bg.max) return null;
+        return {
+          id,
+          type: 'ketone-declined',
+          timestamp,
+          bg: Number(bg.toFixed(1))
         };
       }
 

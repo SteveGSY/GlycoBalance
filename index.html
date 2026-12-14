@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.13.0
+          <span class="local-pill" id="appVersion" title="App version">v4.14.0
           </span>
         </div>
       </div>
@@ -88,7 +88,7 @@
            is never an option at any other time. -->
       <div class="card ketone-card" id="ketoneCard" hidden>
         <div class="card-title"><span>Log ketones</span></div>
-        <p class="ketone-intro">Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here.</p>
+        <p class="ketone-intro" id="ketoneIntro">Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here. A dose cannot be logged for this reading until ketones are logged or the check is declined.</p>
         <div class="grid-2" style="align-items:end;">
           <div class="field">
             <label for="ketoneInput">Blood ketones (mmol/L)</label>
@@ -328,6 +328,40 @@
       <a class="ketone-guidance-call" id="ketoneGuidanceCall" href="tel:999" hidden>Call 999 now</a>
       <button type="button" class="ketone-guidance-dismiss" id="ketoneGuidanceDismiss">I’ve read this</button>
       <button type="button" class="ketone-guidance-undo" id="ketoneGuidanceUndo">Undo this log</button>
+    </div>
+  </div>
+
+  <!-- Forced ketone check: full-screen prompt shown when a dose log is
+       attempted with glucose over 14 mmol/L and no ketone log/decline
+       yet for that reading. Ketones can be entered and logged here, or
+       the check explicitly declined (which is itself logged). -->
+  <div class="ketone-guidance ketone-risk ketone-prompt" id="ketonePrompt" role="alertdialog" aria-modal="true"
+       aria-labelledby="ketonePromptTitle" aria-describedby="ketonePromptBody" hidden>
+    <div class="ketone-guidance-head">
+      <p class="ketone-guidance-eyebrow">Blood ketones</p>
+      <div class="ketone-guidance-title" id="ketonePromptTitle" tabindex="-1"></div>
+    </div>
+    <div class="ketone-guidance-scroll">
+      <p class="ketone-guidance-body" id="ketonePromptBody"></p>
+      <div class="ketone-prompt-field">
+        <label for="ketonePromptInput">Blood ketones (mmol/L)</label>
+        <div class="stepper">
+          <button type="button" class="stepper-btn" id="ketonePromptStepDown" aria-label="Decrease ketones by 0.1 mmol/L">−</button>
+          <input type="number" id="ketonePromptInput" inputmode="decimal" step="0.1" min="0" max="10" placeholder="e.g. 0.4" autocomplete="off" aria-describedby="ketonePromptError" />
+          <button type="button" class="stepper-btn" id="ketonePromptStepUp" aria-label="Increase ketones by 0.1 mmol/L">+</button>
+        </div>
+        <span class="field-error ketone-prompt-error" id="ketonePromptError" role="alert"></span>
+      </div>
+      <p class="ketone-guidance-source">
+        Ketone levels are a guide — see
+        <a href="https://www.nhs.uk/conditions/diabetic-ketoacidosis/" target="_blank" rel="noopener noreferrer">NHS guidance on diabetic ketoacidosis</a>
+        and follow your own diabetes care team’s plan.
+      </p>
+    </div>
+    <div class="ketone-guidance-footer">
+      <button type="button" class="ketone-guidance-dismiss" id="ketonePromptLog">Log ketones</button>
+      <button type="button" class="ketone-guidance-undo ketone-prompt-decline" id="ketonePromptDecline">I understand — I don’t want to do a ketone test</button>
+      <button type="button" class="ketone-guidance-undo" id="ketonePromptBack">Not now — back to calculator</button>
     </div>
   </div>
 

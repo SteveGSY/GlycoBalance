@@ -18,9 +18,24 @@ JSON backup (Settings → Data) and import it there.
   check-ketones prompt above 14 mmol/L), and any recommendation above 30 U
   capped and flagged. mmol/L throughout — there is no mg/dL conversion
   anywhere to get wrong.
-- Ketone logging only when the app asks for a check: the log-ketones card
-  appears only while glucose is over 14 mmol/L and disappears again at or
-  below 14 — there is no other way to open it. A logged reading is saved in
+- Forced ketone check over 14 mmol/L: the log-ketones card appears only
+  while glucose is over 14 and disappears again at or below 14 — there is
+  no other way to open it. A dose cannot be logged for a reading over 14
+  (either Log dose button, any carbs, dose override included) until
+  ketones are logged for that exact reading or the check is explicitly
+  declined via "I understand — I don't want to do a ketone test".
+  Attempting to log opens a full-screen prompt where ketones can be
+  entered and logged, the check declined, or backed out of ("Not now",
+  nothing recorded, dose still unlogged). Declining is itself saved in
+  the logbook ("Ketone check declined", with the glucose; it never
+  affects insulin on board or dose statistics). Changing the glucose
+  value resets the requirement — a new reading over 14 needs its own
+  check or decline — and undoing/deleting the ketone log or decline
+  reinstates it. After logging ketones the guidance screen still shows;
+  the dose is never logged automatically behind it, so Log dose is
+  tapped again after acknowledging the guidance (same after declining).
+  Typing glucose never interrupts; enforcement is only on logging a dose.
+  A logged ketone reading is saved in
   the logbook (it never affects insulin on board or dose calculations) and
   shows guidance based on NHS blood-ketone bands: under 0.6 mmol/L normal;
   0.6–1.5 slightly high, test again in 2 hours; over 1.5–3.0 at risk of
@@ -101,7 +116,7 @@ from a local server), and install it from the browser for offline use.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.13.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.14.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 
