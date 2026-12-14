@@ -1603,3 +1603,54 @@ html.guidance-open, body.guidance-open {
 }
 
 .setup-step { margin: 0 0 10px; font-weight: 800; color: var(--accent); }
+
+/* Insulin-stacking check. Reuses the full-screen guidance overlay
+   layout; amber for the confirm-or-cancel warning, red for the
+   30 U total-active hard block. Below ketone guidance/prompt
+   (z-index 4000) so urgent ketone advice is never covered, above
+   install/setup overlays (3500/3600). Ink pairings are the same
+   AA-verified status tokens as the ketone bands. */
+.stacking-prompt { z-index: 3900; }
+.stacking-prompt.stacking-warning {
+  --guidance-bg: var(--status-below-target-bg);
+  --guidance-ink: var(--status-below-target-ink);
+  --guidance-edge: var(--status-below-target-edge);
+}
+.stacking-prompt.stacking-block {
+  --guidance-bg: var(--status-hypo-bg);
+  --guidance-ink: var(--status-hypo-ink);
+  --guidance-edge: var(--status-hypo-edge);
+}
+.stacking-details {
+  margin: 20px 0 0;
+  padding: 16px 18px 16px 36px;
+  border: 3px solid var(--guidance-edge);
+  border-radius: 16px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.stacking-details li { margin-bottom: 6px; }
+.stacking-details li:last-child { margin-bottom: 0; }
+#stackingConfirmBtn[hidden] { display: none; }
+
+/* IOB card stacking status: amber tint + words when the warning
+   level is reached, so the log-time prompt is no surprise. */
+.iob-card.is-stacking-warning {
+  border-color: color-mix(in srgb, var(--amber) 65%, transparent);
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface));
+}
+.iob-stacking-warning {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--amber);
+}
+.iob-stacking-warning[hidden] { display: none; }
+.stacking-setting { margin-top: 14px; }
+.stacking-setting .share-note { margin-top: 2px; }
+
+@media print {
+  .stacking-prompt { display: none !important; }
+}

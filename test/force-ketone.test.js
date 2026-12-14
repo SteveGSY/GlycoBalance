@@ -159,8 +159,8 @@ test('forced prompt is a full-screen modal and dose logging is guarded', () => {
   // (main + sticky) are covered, and typing never opens the prompt.
   assert.match(ui, /ketoneCheckRequired\(bg, result\.status, ketoneRequirement\)/);
   assert.match(ui, /showKetonePrompt\(bg\)/);
-  assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', logDose\)/);
-  assert.match(ui, /\$\('stickyLogBtn'\)\.addEventListener\('click', logDose\)/);
+  assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
+  assert.match(ui, /\$\('stickyLogBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
   assert.match(ui, /syncKetoneRequirement\(ketoneRequirement, bg, status\)/);
   assert.match(ui, /satisfyKetoneCheck\(bg, result\.status, entry\.id, 'ketone'\)/);
   assert.match(ui, /satisfyKetoneCheck\(bg, result\.status, entry\.id, 'ketone-declined'\)/);

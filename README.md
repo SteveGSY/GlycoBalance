@@ -28,6 +28,47 @@ export a JSON backup (Settings → Data) and import it there.
   check-ketones prompt above 14 mmol/L), and any recommendation above 30 U
   capped and flagged. mmol/L throughout — there is no mg/dL conversion
   anywhere to get wrong.
+- Insulin-stacking check before a dose is logged (both Log dose
+  buttons, actual-dose override included; the recommended-dose
+  calculation itself is unchanged). Two parts:
+  - Stacking warning: if insulin on board is at or above your
+    stacking-warning level (Settings → Clinical; default 2 U, can be
+    set from 0.5 U to 10 U, "Always — any insulin on board", or Off),
+    logging first shows a full-screen confirmation: insulin on board,
+    how long active doses have left and when they finish, time since
+    the last dose, the dose about to be logged and the total active
+    after logging, with "Insulin is still active from earlier doses.
+    Adding more now can stack and cause low glucose. Only continue if
+    this is part of your agreed plan." "Cancel — don't log" (the safe,
+    primary button) logs nothing; "I understand — log dose anyway"
+    logs exactly once. Below the level — e.g. a meal dose with little
+    insulin left — it logs normally with no prompt. The
+    insulin-on-board card shows "Stacking warning level reached" in
+    amber whenever the level is reached, so the prompt is no surprise.
+    First-use setup leaves the default (2 U) and mentions it; change
+    it in Settings to a level agreed with your diabetes team.
+  - Hard cap: if insulin on board plus the dose to log would exceed
+    30 U total active insulin, logging is blocked outright — there is
+    no override — with a full-screen explanation showing insulin on
+    board, the new dose, the total, and when active insulin will have
+    fallen enough for the dose to fit (or, if the dose alone is over
+    30 U, that waiting will not make it fit). The 30 U figure is the
+    app's existing safety cap: before v4.26 it capped and flagged the
+    *recommendation* only, and an actual-dose override of up to 50 U
+    could still be logged; it now also caps total active insulin,
+    because stacking past the cap is exactly the risk this check
+    exists to stop. The hard cap applies even if the stacking warning
+    is set to Off.
+  Order of checks when logging: forced ketone check first (over
+  14 mmol/L, never bypassed), then the duplicate-dose guard, then the
+  stacking check. The stacking prompt sits below ketone guidance and
+  never covers it, and the family share reminder still only appears
+  after a dose has actually logged. Deleted and fully expired doses
+  never trigger the check. Honest limit: this is a prompt, not
+  protection — it cannot prevent a hypo, it only knows about doses
+  logged in this app, and insulin on board is a linear-decay estimate
+  over your configured action time, not a measurement. Follow your
+  diabetes team's plan.
 - Forced ketone check over 14 mmol/L: the log-ketones card appears only
   while glucose is over 14 and disappears again at or below 14 — there is
   no other way to open it. A dose cannot be logged for a reading over 14
@@ -155,8 +196,8 @@ export a JSON backup (Settings → Data) and import it there.
     integrity check and merges nothing.
   - Settings: ALL settings travel in every share — target glucose,
     insulin-action time (DIA), dose rounding step, schedule mode,
-    24-hour flat ICR/ISF, every time slot (name, times, ICR, ISF)
-    and quick-carb presets. (There are no credentials in settings;
+    24-hour flat ICR/ISF, the stacking-warning level, every time slot
+    (name, times, ICR, ISF) and quick-carb presets. (There are no credentials in settings;
     the light/dark theme is excluded as a per-device appearance
     choice, and the 30 U dose cap is a fixed safety limit, not a
     setting.) Settings never apply silently: the import preview
@@ -171,11 +212,14 @@ export a JSON backup (Settings → Data) and import it there.
     tracked), so the next share update includes them even with no
     new entries; the Logbook reminder and Sync status say when
     settings are waiting to be shared. Shares from older app
-    versions (no settings block) still import entries only, and
-    the preview says so. The reverse is not true: a settings share
-    (v4.21+) needs GlycoBalance v4.21 or newer on the receiving
-    phone — an older app cannot read the new block, so family
-    should update first (the app checks for updates itself).
+    versions still import: a v1 share (no settings block) imports
+    entries only and the preview says so, and a v2 share (settings
+    without the stacking-warning level) imports its settings without
+    changing the recipient's stacking level. The reverse is not true:
+    a share from v4.26+ (settings including the stacking-warning
+    level) needs GlycoBalance v4.26 or newer on the receiving phone —
+    an older app cannot read the new block, so family should update
+    first (the app checks for updates itself).
   - Known limits of message-based sync: it is only as current as
     the last message actually sent and merged — there is no live
     connection, so a dose logged on one phone is invisible on
@@ -302,7 +346,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.25.0`). The app also checks for a newer version itself: on
+(e.g. `v4.26.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

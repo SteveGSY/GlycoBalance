@@ -3,7 +3,13 @@
  * defensive load/save. Everything that touches storage lives here.
  */
 
-import { DEFAULT_SLOTS, LIMITS, normalizeSlots, num } from './calc.js';
+import {
+  DEFAULT_SLOTS,
+  LIMITS,
+  normalizeSlots,
+  normalizeStackingThreshold,
+  num
+} from './calc.js';
 import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 
 export const STORAGE_KEY = 'glycobalance_state_v4';
@@ -36,6 +42,9 @@ export function defaultState() {
       scheduleMode: 'slots',
       flatIcr: 10,
       flatIsf: 2.5,
+      // Stacking warning: prompt before logging when insulin on
+      // board is at/above this many units (null = Off, 0 = Always).
+      stackingWarnIobU: LIMITS.defaultStackingWarnIobU,
       slots: DEFAULT_SLOTS.map((s) => ({ ...s }))
     },
     quickCarbs: DEFAULT_QUICK_CARBS.map((q) => ({ ...q })),
@@ -246,6 +255,11 @@ export function migrate(raw) {
     scheduleMode: rs.scheduleMode === '24h' ? '24h' : 'slots',
     flatIcr: num(rs.flatIcr) ?? num(rs.icr) ?? base.settings.flatIcr,
     flatIsf: num(rs.flatIsf) ?? num(rs.isf) ?? base.settings.flatIsf,
+    // Missing (older save/backup) gains the default warning level;
+    // explicit null (Off) and 0 (Always) are preserved.
+    stackingWarnIobU: normalizeStackingThreshold(
+      'stackingWarnIobU' in rs ? rs.stackingWarnIobU : undefined
+    ),
     slots: normalizeSlots(rs.slots || legacySlots(rs))
   };
 

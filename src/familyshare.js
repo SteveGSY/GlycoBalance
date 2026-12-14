@@ -7,16 +7,18 @@
  * no server and nothing imports automatically — paste + preview +
  * confirm is the import step.
  *
- * Message shape (v2; v1 messages from older app versions still import,
- * entries only, with no settings review):
+ * Message shape (v3; v1/v2 messages from older app versions still
+ * import — v1 entries only, v2 settings without the stacking-warning
+ * level):
  *   <readable summary + sync instructions>
- *   --- GLYCOBALANCE SHARE v2 ---
+ *   --- GLYCOBALANCE SHARE v3 ---
  *   <base64url compact JSON>.<checksum>
  *   --- END GLYCOBALANCE SHARE ---
  *
- * v2 also carries ALL calculation/logging settings (target, insulin
- * action, dose step, schedule mode, flat ratios, every time slot and
- * quick-carb presets — there are no credentials in settings, and the
+ * v2/v3 also carry ALL calculation/logging settings (target, insulin
+ * action, dose step, schedule mode, flat ratios, every time slot,
+ * quick-carb presets and, from v3, the stacking-warning level —
+ * there are no credentials in settings, and the
  * light/dark theme is deliberately excluded as a device-local
  * appearance choice). Settings never apply silently: the import
  * preview lists each difference old -> new with a tick box, and only
@@ -51,14 +53,23 @@
  * Tombstones: [id, updatedAge].
  */
 
-import { DEFAULT_SLOTS, LIMITS, computeIOB, normalizeSlots } from './calc.js';
+import {
+  DEFAULT_SLOTS,
+  LIMITS,
+  computeIOB,
+  normalizeSlots,
+  normalizeStackingThreshold,
+  stackingThresholdLabel
+} from './calc.js';
 import { normalizeQuickCarbs } from './state.js';
 import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 import { buildLogSummary } from './share.js';
 import { APP_VERSION } from './version.js';
 
-export const SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v2 ---';
+export const SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v3 ---';
+export const SHARE_BLOCK_START_V2 = '--- GLYCOBALANCE SHARE v2 ---';
 export const LEGACY_SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v1 ---';
+const SHARE_BLOCK_STARTS = [SHARE_BLOCK_START, SHARE_BLOCK_START_V2, LEGACY_SHARE_BLOCK_START];
 export const SHARE_BLOCK_END = '--- END GLYCOBALANCE SHARE ---';
 /** One WhatsApp message must stay pasteable; sync data is never
  *  silently truncated to fit — oversize full shares are refused with
@@ -119,14 +130,16 @@ function wrapBlock(encoded) {
 
 /**
  * All settings that travel in a family share. Audit of state:
- * settings.{targetBg,dia,roundStep,scheduleMode,flatIcr,flatIsf,slots}
- * plus quickCarbs presets. There is no dose-cap setting (the 30 U cap
+ * settings.{targetBg,dia,roundStep,scheduleMode,flatIcr,flatIsf,
+ * stackingWarnIobU,slots} plus quickCarbs presets. There is no
+ * dose-cap setting (the 30 U cap
  * is a hard safety limit in calc.js) and no credential-like field
  * anywhere in settings. Theme is stored separately and excluded on
  * purpose: appearance is a per-device choice, not a clinical setting.
  */
 export const SHARED_SETTINGS_FIELDS = Object.freeze([
-  'targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf', 'slots', 'quickCarbs'
+  'targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf',
+  'stackingWarnIobU', 'slots', 'quickCarbs'
 ]);
 const ROUND_STEPS = [0.05, 0.1, 0.5, 1];
 const MAX_SHARED_SLOTS = 24;
@@ -136,7 +149,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const cleanNum = (v, fallback, lo, hi) => clamp(finite(v) ?? fallback, lo, hi);
 
 /** Canonical settings shape used for hashing, diffing and the payload. */
-export function canonicalSharedSettings(settings, quickCarbs) {
+export function canonicalSharedSettings(settings, quickCarbs, { incomingShare = false } = {}) {
   const s = settings && typeof settings === 'object' ? settings : {};
   const slots = normalizeSlots(Array.isArray(s.slots) && s.slots.length ? s.slots : DEFAULT_SLOTS)
     .slice(0, MAX_SHARED_SLOTS)
@@ -155,6 +168,14 @@ export function canonicalSharedSettings(settings, quickCarbs) {
     scheduleMode: s.scheduleMode === '24h' ? '24h' : 'slots',
     flatIcr: round(cleanNum(s.flatIcr, 10, LIMITS.icr.min, LIMITS.icr.max), 3),
     flatIsf: round(cleanNum(s.flatIsf, 2.5, LIMITS.isf.min, LIMITS.isf.max), 3),
+    // undefined only for an incoming v2 share that predates this
+    // setting: the diff then skips it instead of inventing a change.
+    // Local settings always carry a value (migrate defaults it);
+    // anything missing locally normalises to the default.
+    stackingWarnIobU:
+      incomingShare && s.stackingWarnIobU === undefined
+        ? undefined
+        : normalizeStackingThreshold(s.stackingWarnIobU),
     slots,
     quickCarbs: normalizeQuickCarbs(quickCarbs)
       .slice(0, MAX_SHARED_QUICK_CARBS)
@@ -182,6 +203,8 @@ function compactSharedSettings(canonical) {
     canonical.scheduleMode === '24h' ? 1 : 0,
     canonical.flatIcr,
     canonical.flatIsf,
+    // -1 encodes Off (null); 0 = Always; >0 = threshold units.
+    canonical.stackingWarnIobU === null ? -1 : canonical.stackingWarnIobU,
     canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf]),
     canonical.quickCarbs.map((q) => [q.label, q.carbs])
   ];
@@ -197,9 +220,15 @@ function failSettings(label) {
  * are rejected whole when out of range — never silently clamped into
  * a different dose calculation.
  */
-function validateSharedSettings(raw) {
-  if (!Array.isArray(raw) || raw.length !== 8) failSettings('shape');
-  const [targetBg, dia, roundStep, mode, flatIcr, flatIsf, slots, quickCarbs] = raw;
+function validateSharedSettings(raw, payloadVersion = 3) {
+  // v3 settings carry the stacking-warning level (9 fields); v2
+  // shares predate it (8 fields) and import with it absent.
+  const expected = payloadVersion >= 3 ? 9 : 8;
+  if (!Array.isArray(raw) || raw.length !== expected) failSettings('shape');
+  const [targetBg, dia, roundStep, mode, flatIcr, flatIsf] = raw;
+  const stackingRaw = payloadVersion >= 3 ? raw[6] : undefined;
+  const slots = raw[payloadVersion >= 3 ? 7 : 6];
+  const quickCarbs = raw[payloadVersion >= 3 ? 8 : 7];
   const inRange = (v, lo, hi) => finite(v) !== null && v >= lo && v <= hi;
   if (!inRange(targetBg, LIMITS.targetBg.min, LIMITS.targetBg.max)) failSettings('target glucose');
   if (!inRange(dia, LIMITS.dia.min, LIMITS.dia.max)) failSettings('insulin action time');
@@ -207,6 +236,14 @@ function validateSharedSettings(raw) {
   if (mode !== 0 && mode !== 1) failSettings('schedule mode');
   if (!inRange(flatIcr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('flat carb ratio');
   if (!inRange(flatIsf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('flat correction factor');
+  // -1 = Off, 0 = Always, otherwise threshold units in range.
+  let stackingWarnIobU;
+  if (payloadVersion >= 3) {
+    if (stackingRaw === -1) stackingWarnIobU = null;
+    else if (inRange(stackingRaw, LIMITS.stackingWarn.min, LIMITS.stackingWarn.max)) {
+      stackingWarnIobU = round(stackingRaw, 2);
+    } else failSettings('stacking warning level');
+  }
   if (!Array.isArray(slots) || !slots.length || slots.length > MAX_SHARED_SLOTS) failSettings('time slots');
   const slotIds = new Set();
   const cleanSlots = slots.map((row) => {
@@ -238,6 +275,7 @@ function validateSharedSettings(raw) {
     scheduleMode: mode === 1 ? '24h' : 'slots',
     flatIcr: round(flatIcr, 3),
     flatIsf: round(flatIsf, 3),
+    stackingWarnIobU,
     slots: cleanSlots,
     quickCarbs: cleanQuick
   };
@@ -254,10 +292,9 @@ const fmtQuickCarbs = (list) => list.map((q) => `${q.label} ${q.carbs} g`).join(
  */
 export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming) {
   const current = canonicalSharedSettings(currentSettings, currentQuickCarbs);
-  const next = canonicalSharedSettings(
-    incoming,
-    incoming && incoming.quickCarbs
-  );
+  const next = canonicalSharedSettings(incoming, incoming && incoming.quickCarbs, {
+    incomingShare: true
+  });
   const changes = [];
   let unchangedCount = 0;
   const compare = (id, label, from, to, format = fmtSettingNum) => {
@@ -276,6 +313,16 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
   );
   compare('flatIcr', '24-hour carb ratio (ICR, g per unit)', current.flatIcr, next.flatIcr);
   compare('flatIsf', '24-hour correction factor (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
+  // Absent on v2 shares: skip entirely rather than invent a change.
+  if (next.stackingWarnIobU !== undefined) {
+    compare(
+      'stackingWarnIobU',
+      'Stacking warning level',
+      current.stackingWarnIobU,
+      next.stackingWarnIobU,
+      (v) => stackingThresholdLabel(v)
+    );
+  }
   if (JSON.stringify(current.quickCarbs) === JSON.stringify(next.quickCarbs)) unchangedCount++;
   else {
     changes.push({
@@ -345,7 +392,7 @@ export function applySharedSettings(currentSettings, currentQuickCarbs, incoming
   );
   const applied = changes.filter((c) => accepted.has(c.id)).map((c) => c.id);
   const result = JSON.parse(JSON.stringify(current));
-  for (const field of ['targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf']) {
+  for (const field of ['targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf', 'stackingWarnIobU']) {
     if (accepted.has(field)) result[field] = next[field];
   }
   if (accepted.has('quickCarbs')) result.quickCarbs = JSON.parse(JSON.stringify(next.quickCarbs));
@@ -468,7 +515,7 @@ function compactPayload(entries, tombstones, meta) {
     ];
   });
   return {
-    v: 2,
+    v: 3,
     app: meta.app,
     at: meta.at,
     dev: meta.dev,
@@ -657,7 +704,7 @@ export function validateSyncPayload(payload, options = {}) {
   for (const key of Object.keys(payload)) {
     if (!allowed.has(key)) fail('Shared data contains unexpected fields.');
   }
-  if (payload.v !== 1 && payload.v !== 2) {
+  if (payload.v !== 1 && payload.v !== 2 && payload.v !== 3) {
     fail('That share was made by a newer version of GlycoBalance — update the app and try again.');
   }
   if (typeof payload.app !== 'string' || !/^\d+\.\d+\.\d+$/.test(payload.app)) {
@@ -685,12 +732,13 @@ export function validateSyncPayload(payload, options = {}) {
   }
   const dia = checkNumber(payload.dia, LIMITS.dia.min, LIMITS.dia.max, 'insulin action time');
   const targetBg = checkNumber(payload.target, LIMITS.targetBg.min, LIMITS.targetBg.max, 'target glucose');
-  // Settings: v2 must carry the full validated block + its hash;
-  // v1 (older app) carries none and merges entries only.
+  // Settings: v2/v3 must carry the full validated block + its hash
+  // (v3 adds the stacking-warning level); v1 (older app) carries
+  // none and merges entries only.
   let sharedSettings = null;
   let settingsHash = null;
-  if (payload.v === 2) {
-    sharedSettings = validateSharedSettings(payload.set);
+  if (payload.v === 2 || payload.v === 3) {
+    sharedSettings = validateSharedSettings(payload.set, payload.v);
     settingsHash = shareHash(JSON.stringify(sharedSettings));
     if (payload.setHash !== settingsHash) {
       fail('That shared message failed its settings integrity check — nothing was merged; ask for a fresh share.');
@@ -720,7 +768,7 @@ export function validateSyncPayload(payload, options = {}) {
   if (!Array.isArray(payload.del) || payload.del.length > MAX_PAYLOAD_ENTRIES) {
     fail('Shared data has an invalid number of deletions.');
   }
-  if (!payload.e.length && !payload.del.length && payload.v !== 2) {
+  if (!payload.e.length && !payload.del.length && payload.v === 1) {
     fail('That share contains no entries to merge.');
   }
 
@@ -842,12 +890,11 @@ export function parseSyncShareMessage(text, options = {}) {
     if (text.length > MAX_MESSAGE_LENGTH) {
       return { ok: false, error: 'That message is too long to be a GlycoBalance share.' };
     }
-    const startMarker = text.includes(SHARE_BLOCK_START)
-      ? SHARE_BLOCK_START
-      : LEGACY_SHARE_BLOCK_START;
-    const starts =
-      text.split(SHARE_BLOCK_START).length - 1 +
-      (text.split(LEGACY_SHARE_BLOCK_START).length - 1);
+    const startMarker = SHARE_BLOCK_STARTS.find((marker) => text.includes(marker));
+    const starts = SHARE_BLOCK_STARTS.reduce(
+      (count, marker) => count + text.split(marker).length - 1,
+      0
+    );
     const ends = text.split(SHARE_BLOCK_END).length - 1;
     if (starts === 0 || ends === 0) {
       return {
@@ -900,7 +947,7 @@ export function parseSyncShareMessage(text, options = {}) {
 export function hasSyncShareBlock(text) {
   return (
     typeof text === 'string' &&
-    (text.includes(SHARE_BLOCK_START) || text.includes(LEGACY_SHARE_BLOCK_START)) &&
+    SHARE_BLOCK_STARTS.some((marker) => text.includes(marker)) &&
     text.includes(SHARE_BLOCK_END)
   );
 }

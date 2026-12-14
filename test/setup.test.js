@@ -193,7 +193,7 @@ test('setup wiring: detection before save, import completes, dose guard', () => 
   assert.match(ui, /const hadStoredStateAtLoad = hasStoredState\(\);\nlet state = loadState\(\);/);
   assert.match(ui, /setupPending = setupIsNeeded\(\)/);
   assert.match(ui, /setupSatisfiedByShare/);
-  assert.match(ui, /function logDose\(\) \{\n  if \(setupPending\)/);
+  assert.match(ui, /function logDose\(\{ stackingAcknowledged = false \} = \{\}\) \{\n  if \(setupPending\)/);
   // Setup first, install welcome after.
   assert.match(ui, /toast\('Setup saved[^']*'\);\n  \/\/ Setup first, install welcome after/);
 });

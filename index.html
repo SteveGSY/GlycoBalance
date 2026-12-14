@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.25.0
+          <span class="local-pill" id="appVersion" title="App version">v4.26.0
           </span>
         </div>
       </div>
@@ -122,11 +122,12 @@
         </div>
       </div>
 
-      <div class="card iob-card">
+      <div class="card iob-card" id="iobCard">
         <div class="iob-main">
           <div class="iob-label">Insulin on board</div>
           <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
           <div class="iob-meta" id="iobMeta">—</div>
+          <p class="iob-stacking-warning" id="iobStackingWarning" role="status" hidden></p>
           <details class="iob-details" id="iobDetails" hidden>
             <summary id="iobDetailsSummary">Per-dose timing</summary>
             <ul class="iob-dose-list" id="iobDoseList"></ul>
@@ -307,6 +308,25 @@
             </select>
           </div>
         </div>
+
+        <div class="field stacking-setting">
+          <label for="setStackingWarn">Stacking warning</label>
+          <select id="setStackingWarn" aria-describedby="stackingWarnHelp">
+            <option value="off">Off — no stacking prompt</option>
+            <option value="0">Always — any insulin on board</option>
+            <option value="0.5">At least 0.5 U on board</option>
+            <option value="1">At least 1 U on board</option>
+            <option value="1.5">At least 1.5 U on board</option>
+            <option value="2">At least 2 U on board</option>
+            <option value="2.5">At least 2.5 U on board</option>
+            <option value="3">At least 3 U on board</option>
+            <option value="4">At least 4 U on board</option>
+            <option value="5">At least 5 U on board</option>
+            <option value="7.5">At least 7.5 U on board</option>
+            <option value="10">At least 10 U on board</option>
+          </select>
+          <p class="share-note" id="stackingWarnHelp">Before a dose is logged, GlycoBalance checks insulin still active from earlier doses. At or above this level it asks you to confirm, so doses do not stack up unnoticed and cause low glucose. Choose the level agreed with your diabetes team. Whatever you choose here, a dose that would take total active insulin over 30 U is always blocked.</p>
+        </div>
       </div>
 
       <div class="card">
@@ -369,7 +389,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.25.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.26.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" style="margin:0 0 8px;">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -474,6 +494,29 @@
   </div>
 
 
+  <!-- Insulin-stacking check: full-screen prompt shown before a dose
+       is logged when insulin on board is at/above the warning level
+       (amber, confirm or cancel), or when the dose would take total
+       active insulin over the 30 U hard cap (red, blocked, no
+       override). Sits below ketone guidance/prompt (z-index 4000) so
+       urgent ketone advice is never covered; the forced ketone check
+       runs first and is never bypassed. -->
+  <div class="ketone-guidance stacking-prompt" id="stackingPrompt" role="alertdialog" aria-modal="true"
+       aria-labelledby="stackingPromptTitle" aria-describedby="stackingPromptBody" hidden>
+    <div class="ketone-guidance-head">
+      <p class="ketone-guidance-eyebrow">Insulin stacking check</p>
+      <div class="ketone-guidance-title" id="stackingPromptTitle" tabindex="-1"></div>
+    </div>
+    <div class="ketone-guidance-scroll">
+      <p class="ketone-guidance-body" id="stackingPromptBody"></p>
+      <ul class="stacking-details" id="stackingPromptDetails"></ul>
+    </div>
+    <div class="ketone-guidance-footer">
+      <button type="button" class="ketone-guidance-dismiss" id="stackingCancelBtn">Cancel — don’t log</button>
+      <button type="button" class="ketone-guidance-undo" id="stackingConfirmBtn" hidden>I understand — log dose anyway</button>
+    </div>
+  </div>
+
   <!-- First-ever-use setup: only for a genuinely new device (no saved
        state/history/sync). Existing users upgrading are never shown
        it. Asks for insulin ratios before calculating/logging, with an
@@ -542,6 +585,7 @@
         </div>
       </div>
       <p class="setup-help">Insulin action time is how long a dose keeps working — it is used to work out insulin still on board.</p>
+      <p class="setup-help">Stacking check: before a dose is logged, the app warns if at least 2 U of insulin is still on board from earlier doses, and always blocks a dose that would take total active insulin over 30 U. You can change the warning level later in Settings.</p>
 
       <h3 class="setup-subtitle">Meal carb values (quick presets)</h3>
       <p class="setup-help">One-tap carb amounts for common meals and snacks. Edit the labels and gram values to suit you, or leave the examples and change them later in Settings.</p>

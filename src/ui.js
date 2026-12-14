@@ -15,7 +15,11 @@ import {
   minutesToTime,
   newSlotWindow,
   normalizeSlots,
+  normalizeStackingThreshold,
   num,
+  stackingDecision,
+  stackingStatus,
+  stackingThresholdLabel,
   stepInputValue,
   summarize,
   validateClinicalSettings
@@ -525,7 +529,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -539,7 +543,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -578,6 +582,31 @@ function onGuidanceKeydown(event) {
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
     if (event.shiftKey && (document.activeElement === first || document.activeElement === $('ketonePromptTitle'))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+  if (stackingPromptIsOpen() && !guidanceIsOpen()) {
+    // Escape is always the safe choice: cancel, log nothing. The
+    // hard-cap block has no other way out either.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      hideStackingPrompt();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const panel = $('stackingPrompt');
+    const focusables = [...panel.querySelectorAll('button:not([disabled])')].filter(
+      (node) => !node.hidden && node.getClientRects().length > 0
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('stackingPromptTitle'))) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -641,7 +670,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -655,7 +684,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -872,6 +901,20 @@ function updateIOBDisplay() {
       })
     );
   }
+  // Stacking status, so the log-time prompt is no surprise: amber
+  // tint + words when the warning level is reached; the 30 U
+  // total-active hard cap is called out even if the warning is Off.
+  const stacking = stackingStatus(state.settings, breakdown);
+  const card = $('iobCard');
+  const warning = $('iobStackingWarning');
+  if (card) card.classList.toggle('is-stacking-warning', stacking.warningReached || stacking.atCap);
+  if (warning) {
+    warning.hidden = !(stacking.warningReached || stacking.atCap);
+    warning.textContent = stacking.atCap
+      ? `Active insulin is at the ${LIMITS.maxActiveInsulin} U safety cap — logging more is blocked until it falls.`
+      : `Stacking warning level reached (${stacking.thresholdLabel.toLowerCase()}) — ` +
+        'you will be asked to confirm before logging another dose.';
+  }
   setText('liveClock', clock(now.getTime()));
 }
 
@@ -928,7 +971,131 @@ function undoLog() {
   );
 }
 
-function logDose() {
+let stackingPromptReturnFocus = null;
+
+function stackingPromptIsOpen() {
+  const panel = $('stackingPrompt');
+  return Boolean(panel && !panel.hidden);
+}
+
+const stackingClock = (ms) =>
+  new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Full-screen insulin-stacking prompt, shown before a dose logs when
+ * stackingDecision() says 'warn' (amber, confirm or cancel) or
+ * 'block' (red, 30 U total-active hard cap, no override). It sits
+ * below ketone guidance/prompt and the forced ketone check runs
+ * first in logDose(), so ketone advice is never covered or bypassed.
+ * Cancelling logs nothing and keeps the calculator inputs; the safe
+ * Cancel button is the solid primary, acknowledgement the outline.
+ */
+function showStackingPrompt(decision) {
+  const panel = $('stackingPrompt');
+  if (!panel) return;
+  const blocked = decision.action === 'block';
+  stackingPromptReturnFocus = document.activeElement;
+  panel.className = 'ketone-guidance stacking-prompt ' + (blocked ? 'stacking-block' : 'stacking-warning');
+  setText(
+    'stackingPromptTitle',
+    blocked ? 'Too much insulin active — dose blocked' : 'Insulin is still active — check stacking'
+  );
+  setText(
+    'stackingPromptBody',
+    blocked
+      ? `This dose would take total active insulin over the ${decision.cap} U safety cap, ` +
+        'so it cannot be logged. There is no override for this cap. ' +
+        (decision.waitUntilMs
+          ? `Wait until about ${stackingClock(decision.waitUntilMs)} ` +
+            `(${formatDurationMs(decision.waitMs)}), when active insulin will have fallen ` +
+            'enough for this dose to fit, or log a smaller dose. '
+          : 'This dose on its own is over the cap, so waiting will not make it fit — log a smaller dose. ') +
+        'If you are unsure what to do, follow your diabetes team’s plan or seek advice.'
+      : 'Insulin is still active from earlier doses. Adding more now can stack ' +
+        'and cause low glucose. Only continue if this is part of your agreed plan.'
+  );
+  const details = [
+    `Insulin on board now: ${decision.iob.toFixed(2)} U` +
+      (decision.activeDoseCount
+        ? ` from ${decision.activeDoseCount} active dose${decision.activeDoseCount === 1 ? '' : 's'}`
+        : ''),
+    ...(decision.finishesAt
+      ? [`Active insulin all finished in ${formatDurationMs(decision.remainingMs)}, by ${stackingClock(decision.finishesAt)}`]
+      : []),
+    ...(decision.sinceLastDoseMs !== null
+      ? [`Last dose was ${formatDurationMs(decision.sinceLastDoseMs)} ago`]
+      : []),
+    `Dose you are about to log: ${decision.doseUnits.toFixed(2)} U`,
+    `Total active after logging: ${decision.totalActive.toFixed(2)} U` +
+      (blocked ? ` — over the ${decision.cap} U cap` : ''),
+    ...(blocked
+      ? []
+      : [`Stacking warning level: ${stackingThresholdLabel(decision.threshold)}`])
+  ];
+  const list = $('stackingPromptDetails');
+  if (list) {
+    list.replaceChildren(
+      ...details.map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      })
+    );
+  }
+  setText('stackingCancelBtn', blocked ? 'Back — don’t log' : 'Cancel — don’t log');
+  const confirm = $('stackingConfirmBtn');
+  if (confirm) {
+    confirm.hidden = blocked;
+    confirm.disabled = false;
+  }
+  panel.hidden = false;
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay'
+  )) {
+    node.inert = true;
+  }
+  $('stackingPromptTitle')?.focus({ preventScroll: true });
+}
+
+function hideStackingPrompt({ returnFocus = true } = {}) {
+  const panel = $('stackingPrompt');
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay'
+  )) {
+    node.inert = false;
+  }
+  if (!returnFocus) return;
+  const back =
+    stackingPromptReturnFocus &&
+    document.contains(stackingPromptReturnFocus) &&
+    !stackingPromptReturnFocus.disabled
+      ? stackingPromptReturnFocus
+      : $('logDoseBtn');
+  stackingPromptReturnFocus = null;
+  back?.focus({ preventScroll: true });
+}
+
+/**
+ * Acknowledge the stacking warning and log exactly once: the prompt
+ * closes first, then logDose re-runs every check (ketone, duplicate,
+ * hard cap) with the acknowledgement, so nothing can slip past a
+ * check that changed while the prompt was open. The button disables
+ * itself and the double-tap guard covers the commit.
+ */
+function confirmStackingAndLog() {
+  const confirm = $('stackingConfirmBtn');
+  if (confirm) confirm.disabled = true;
+  hideStackingPrompt({ returnFocus: false });
+  logDose({ stackingAcknowledged: true });
+}
+
+function logDose({ stackingAcknowledged = false } = {}) {
   if (setupPending) {
     setupDeferredForImport = false;
     showSetupOverlay();
@@ -971,6 +1138,22 @@ function logDose() {
   };
   if (isRecentDuplicateDose(state.history, entry)) {
     toast('That dose was just logged', 'error');
+    return;
+  }
+  // Insulin-stacking check, after the forced ketone check above (so
+  // ketone is never bypassed) and the duplicate guard. Hard cap:
+  // IOB + dose over 30 U total active is blocked with no override,
+  // even if the warning was acknowledged. Warning: IOB at/above the
+  // configured level needs explicit acknowledgement; cancelling
+  // logs nothing. Below the level it logs with no prompt.
+  const stacking = stackingDecision({
+    history: state.history,
+    settings: state.settings,
+    doseUnits: units,
+    nowMs: now
+  });
+  if (stacking.action === 'block' || (stacking.action === 'warn' && !stackingAcknowledged)) {
+    showStackingPrompt(stacking);
     return;
   }
   // Identity/sequence assigned only once the dose will really log,
@@ -1224,10 +1407,33 @@ function renderHistory() {
 
 /* --------------------------------------------------------------- settings */
 
+/** Stacking-warning select: Off / Always / threshold units. A value
+ * synced from family that is not a preset gets its own option so it
+ * is shown and kept, never silently rounded to a preset. */
+function renderStackingSetting() {
+  const select = $('setStackingWarn');
+  if (!select) return;
+  const threshold = normalizeStackingThreshold(state.settings.stackingWarnIobU);
+  const value = threshold === null ? 'off' : String(threshold);
+  if (![...select.options].some((option) => option.value === value)) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = `At least ${threshold} U on board`;
+    select.append(option);
+  }
+  select.value = value;
+}
+
+function readStackingSetting() {
+  const raw = $('setStackingWarn')?.value;
+  return raw === 'off' ? null : num(raw);
+}
+
 function renderSettings() {
   $('setTargetBg').value = String(state.settings.targetBg);
   $('setDia').value = String(state.settings.dia);
   $('setRoundStep').value = String(state.settings.roundStep);
+  renderStackingSetting();
   $('flatIcr').value = String(state.settings.flatIcr);
   $('flatIsf').value = String(state.settings.flatIsf);
 
@@ -1418,6 +1624,7 @@ function saveSettings() {
   const candidate = {
     targetBg: num($('setTargetBg').value),
     dia: num($('setDia').value),
+    stackingWarnIobU: readStackingSetting(),
     scheduleMode: mode,
     flatIcr: num($('flatIcr').value),
     flatIsf: num($('flatIsf').value),
@@ -1439,6 +1646,7 @@ function saveSettings() {
     ...state.settings,
     targetBg: candidate.targetBg,
     dia: candidate.dia,
+    stackingWarnIobU: normalizeStackingThreshold(candidate.stackingWarnIobU),
     roundStep: num($('setRoundStep').value) ?? 0.05,
     scheduleMode: mode,
     flatIcr: candidate.flatIcr ?? state.settings.flatIcr,
@@ -2009,6 +2217,7 @@ function settingsDirty() {
   const snapshot = {
     targetBg: num($('setTargetBg').value),
     dia: num($('setDia').value),
+    stackingWarnIobU: readStackingSetting(),
     roundStep: num($('setRoundStep').value),
     flatIcr: num($('flatIcr').value),
     flatIsf: num($('flatIsf').value),
@@ -2018,6 +2227,7 @@ function settingsDirty() {
   return (
     snapshot.targetBg !== s.targetBg ||
     snapshot.dia !== s.dia ||
+    snapshot.stackingWarnIobU !== normalizeStackingThreshold(s.stackingWarnIobU) ||
     snapshot.roundStep !== s.roundStep ||
     snapshot.flatIcr !== s.flatIcr ||
     snapshot.flatIsf !== s.flatIsf ||
@@ -2084,8 +2294,10 @@ function bindCalculator() {
   $('ketoneGuidanceDismiss').addEventListener('click', hideKetoneGuidance);
   $('ketoneGuidanceUndo').addEventListener('click', undoLog);
   document.addEventListener('keydown', onGuidanceKeydown, true);
-  $('logDoseBtn').addEventListener('click', logDose);
-  $('stickyLogBtn').addEventListener('click', logDose);
+  $('logDoseBtn').addEventListener('click', () => logDose());
+  $('stickyLogBtn').addEventListener('click', () => logDose());
+  $('stackingCancelBtn').addEventListener('click', () => hideStackingPrompt());
+  $('stackingConfirmBtn').addEventListener('click', confirmStackingAndLog);
   $('undoLogBtn').addEventListener('click', undoLog);
   $('refreshIobBtn').addEventListener('click', () => {
     recalculate();

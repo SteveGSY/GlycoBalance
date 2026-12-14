@@ -20,7 +20,16 @@ export const LIMITS = {
   // Below this the app stops calculating and shows a hypo alert instead.
   hypoThreshold: 3.9,
   // Hard safety ceiling on a single recommended bolus (U).
-  maxRecommendedBolus: 30
+  maxRecommendedBolus: 30,
+  // Hard safety ceiling on TOTAL active insulin: a dose log that
+  // would take insulin on board + the new dose over this is blocked
+  // with no override (see stackingDecision). Same 30 U figure as the
+  // recommendation cap, applied to what is actually active.
+  maxActiveInsulin: 30,
+  // Stacking-warning threshold setting: null = Off, 0 = Always (any
+  // insulin on board), otherwise warn at/above this many units.
+  stackingWarn: { min: 0, max: 30 },
+  defaultStackingWarnIobU: 2
 };
 
 export const DEFAULT_SLOTS = Object.freeze([
@@ -292,6 +301,131 @@ export function computeIOB(history, settings, nowMs = Date.now()) {
 }
 
 /**
+ * Normalise the stacking-warning threshold setting.
+ *   null      Off — no stacking prompt (the 30 U total-active hard
+ *             cap still applies; it cannot be switched off)
+ *   0         Always — prompt whenever any insulin is on board
+ *   0.1–30    prompt when insulin on board is at/above this many units
+ * Missing/invalid values fall back to the default (2 U) so an old
+ * saved state or backup gains the check rather than silently losing
+ * it. Explicit null is preserved: switching it off is a deliberate
+ * user/team choice.
+ */
+export function normalizeStackingThreshold(value) {
+  if (value === null) return null;
+  const n = num(value);
+  if (n === null || n < LIMITS.stackingWarn.min || n > LIMITS.stackingWarn.max) {
+    return LIMITS.defaultStackingWarnIobU;
+  }
+  return Number(n.toFixed(2));
+}
+
+/** Human label for a stacking threshold, for settings/diff wording. */
+export function stackingThresholdLabel(value) {
+  const threshold = normalizeStackingThreshold(value);
+  if (threshold === null) return 'Off';
+  if (threshold === 0) return 'Always (any insulin on board)';
+  return `At least ${Number(threshold.toFixed(2))} U on board`;
+}
+
+/**
+ * Insulin-stacking check, run at log time (the recommended-dose
+ * calculation itself is unchanged). Pure: the UI paints what this
+ * returns and only logs on 'allow', or on 'warn' after the user
+ * explicitly acknowledges.
+ *
+ *   action 'block'  insulin on board + dose would exceed the 30 U
+ *                   total-active hard cap. No override. `waitUntilMs`
+ *                   is when active insulin will have fallen enough
+ *                   for this dose to fit under the cap (null when
+ *                   the dose alone exceeds the cap, so waiting can
+ *                   never make it fit).
+ *   action 'warn'   insulin on board is at/above the configured
+ *                   threshold (or any IOB when threshold is Always).
+ *   action 'allow'  no IOB, below threshold, or warning switched off.
+ *
+ * Deleted and fully expired doses never contribute (iobBreakdown
+ * already excludes them). Thresholds are the user's / diabetes
+ * team's to set — this only enforces the numbers it is given.
+ */
+export function stackingDecision({ history, settings, doseUnits, nowMs = Date.now() } = {}) {
+  const breakdown = iobBreakdown(history, settings, nowMs);
+  const iob = breakdown.total;
+  const dose = Math.max(0, num(doseUnits) ?? 0);
+  const totalActive = Number((iob + dose).toFixed(2));
+  const threshold = normalizeStackingThreshold(settings && settings.stackingWarnIobU);
+  const lastDose = breakdown.doses.length ? breakdown.doses[0] : null;
+  const base = {
+    iob,
+    doseUnits: Number(dose.toFixed(2)),
+    totalActive,
+    cap: LIMITS.maxActiveInsulin,
+    threshold,
+    thresholdLabel: stackingThresholdLabel(threshold),
+    activeDoseCount: breakdown.doses.length,
+    finishesAt: breakdown.finishesAt,
+    remainingMs: breakdown.remainingMs,
+    lastDoseAt: lastDose ? lastDose.timestamp : null,
+    sinceLastDoseMs: lastDose ? Math.max(0, nowMs - lastDose.timestamp) : null,
+    waitUntilMs: null,
+    waitMs: null
+  };
+
+  if (totalActive > LIMITS.maxActiveInsulin) {
+    // When will IOB have decayed enough for this dose to fit?
+    // Remaining insulin is non-increasing over time (future-dated
+    // doses hold in full, then decay), so binary-search the
+    // breakdown. A dose that alone exceeds the cap never fits.
+    let waitUntilMs = null;
+    if (dose <= LIMITS.maxActiveInsulin && breakdown.finishesAt !== null) {
+      const allowedIob = LIMITS.maxActiveInsulin - dose;
+      // Unrounded remaining insulin at a future time (the breakdown
+      // total is rounded to 2 dp for display, which would call the
+      // wait over a couple of seconds early).
+      const diaMs = breakdown.diaHours * 3600 * 1000;
+      const rawIobAt = (atMs) =>
+        iobBreakdown(history, settings, atMs).doses.reduce(
+          (sum, d) => sum + Math.min(d.units, (d.units * d.remainingMs) / diaMs),
+          0
+        );
+      let lo = nowMs;
+      let hi = breakdown.finishesAt;
+      for (let i = 0; i < 60 && hi - lo > 1000; i++) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (rawIobAt(mid) <= allowedIob) hi = mid;
+        else lo = mid;
+      }
+      waitUntilMs = hi;
+    }
+    return {
+      ...base,
+      action: 'block',
+      waitUntilMs,
+      waitMs: waitUntilMs === null ? null : Math.max(0, waitUntilMs - nowMs)
+    };
+  }
+
+  const warn =
+    threshold !== null && iob > 0 && (threshold === 0 || iob >= threshold);
+  return { ...base, action: warn ? 'warn' : 'allow' };
+}
+
+/**
+ * Calculator IOB-card stacking status: is the warning level already
+ * reached (so the log-time prompt is no surprise), or is active
+ * insulin at the hard cap? Pure, from the same breakdown the card
+ * displays.
+ */
+export function stackingStatus(settings, breakdown) {
+  const iob = num(breakdown && breakdown.total) ?? 0;
+  const threshold = normalizeStackingThreshold(settings && settings.stackingWarnIobU);
+  const atCap = iob >= LIMITS.maxActiveInsulin;
+  const warningReached =
+    threshold !== null && iob > 0 && (threshold === 0 || iob >= threshold);
+  return { iob, threshold, thresholdLabel: stackingThresholdLabel(threshold), warningReached, atCap };
+}
+
+/**
  * The bolus recommendation.
  * @returns {{status:'empty'|'hypo'|'meal-only'|'below-target'|'in-range'|'high'|'blocked',
  *            mealUnits:number, correctionUnits:number, iob:number,
@@ -452,6 +586,20 @@ export function validateClinicalSettings(input) {
 
   check('targetBg', 'Target glucose', s.targetBg, LIMITS.targetBg, 'mmol/L');
   check('dia', 'Insulin action', s.dia, LIMITS.dia, 'hours');
+  // Stacking-warning threshold: null = Off, 0 = Always, otherwise a
+  // units figure. Only checked when present (first-use setup does
+  // not ask for it and keeps the default).
+  if ('stackingWarnIobU' in s && s.stackingWarnIobU !== null) {
+    const n = num(s.stackingWarnIobU);
+    if (n === null || n < LIMITS.stackingWarn.min || n > LIMITS.stackingWarn.max) {
+      errors.push({
+        field: 'stackingWarnIobU',
+        message:
+          `Stacking warning level must be Off, Always, or between 0.1 and ` +
+          `${LIMITS.stackingWarn.max} U of insulin on board`
+      });
+    }
+  }
   if (s.scheduleMode === '24h') {
     check('flatIcr', 'Carb ratio (ICR)', s.flatIcr, LIMITS.icr, 'g per unit');
     check('flatIsf', 'Correction factor (ISF)', s.flatIsf, LIMITS.isf, 'mmol/L per unit');

@@ -88,7 +88,7 @@ test('all settings round-trip in the share payload', () => {
   const built = buildShare([], a, sender);
   assert.ok(built.text, 'settings-only share should build');
   assert.match(built.text, /Settings included — you will review any changes before merging/);
-  assert.equal(built.payload.v, 2);
+  assert.equal(built.payload.v, 3);
   const parsed = parseSyncShareMessage(built.text, { now: NOW });
   assert.equal(parsed.ok, true, parsed.error);
   assert.deepEqual(
@@ -271,10 +271,10 @@ test('hostile settings are rejected whole, never clamped', () => {
   const built = buildShare([], a, sender);
   const cases = [
     (p) => { p.set[1] = 99; }, // DIA out of range
-    (p) => { p.set[6][0][4] = 0; }, // slot ICR zero
-    (p) => { p.set[6][0][2] = '25:00'; }, // bad meal time
+    (p) => { p.set[7][0][4] = 0; }, // slot ICR zero
+    (p) => { p.set[7][0][2] = '25:00'; }, // bad meal time
     (p) => { p.set[2] = 5; }, // dose step not allowed
-    (p) => { p.set[7] = [['x', 9999]]; }, // preset carbs absurd
+    (p) => { p.set[8] = [['x', 9999]]; }, // preset carbs absurd
     (p) => { p.setHash = 'deadbeef'; },
     (p) => { p.set.push('extra'); }
   ];

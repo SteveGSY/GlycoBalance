@@ -11,7 +11,14 @@
  * for insulin ratios before calculating or logging a dose.
  */
 
-import { DEFAULT_SLOTS, LIMITS, normalizeSlots, num, validateClinicalSettings } from './calc.js';
+import {
+  DEFAULT_SLOTS,
+  LIMITS,
+  normalizeSlots,
+  normalizeStackingThreshold,
+  num,
+  validateClinicalSettings
+} from './calc.js';
 import { DEFAULT_QUICK_CARBS, normalizeQuickCarbs } from './state.js';
 
 const validTime = (value) =>
@@ -128,6 +135,10 @@ export function buildSetupSettings(input, currentSettings = {}) {
     // Settings must not lose the values entered here.
     flatIcr: candidate.flatIcr ?? num(currentSettings.flatIcr) ?? 10,
     flatIsf: candidate.flatIsf ?? num(currentSettings.flatIsf) ?? 2.5,
+    // Setup does not ask about stacking: the default warning level
+    // (prompt at 2 U on board) applies and can be changed in
+    // Settings, as the setup screen notes.
+    stackingWarnIobU: normalizeStackingThreshold(currentSettings.stackingWarnIobU),
     slots: normalizeSlots(mode === 'meal-times' ? slots : currentSettings.slots)
   };
   return { errors: uniqueErrors, settings, quickCarbs: normalizeQuickCarbs(quickCarbs) };
