@@ -95,7 +95,7 @@ test('computeIOB decays linearly and ignores junk rows', () => {
 
 test('meal bolus uses the slot ratio', () => {
   const r = calculateBolus({ bg: null, carbs: 60 }, settings());
-  assert.equal(r.status, 'in-range');
+  assert.equal(r.status, 'meal-only', 'carbs without glucose is its own status, not in-range');
   assert.equal(r.mealUnits, 6);
   assert.equal(r.total, 6);
 });
@@ -105,8 +105,20 @@ test('correction only applies above target', () => {
   assert.equal(high.status, 'high');
   assert.equal(high.correctionUnits, 1.4);
   const low = calculateBolus({ bg: 5, carbs: 30 }, settings());
-  assert.equal(low.status, 'in-range');
+  assert.equal(low.status, 'below-target');
   assert.equal(low.correctionUnits, 0);
+});
+
+test('below target warns near hypo range without changing the dose', () => {
+  // 4.0 mmol/L, target 5.5, 60 g at ICR 10: full 6 U meal bolus, no
+  // negative correction — but it must be flagged, not called "in target".
+  const r = calculateBolus({ bg: 4.0, carbs: 60 }, settings());
+  assert.equal(r.status, 'below-target');
+  assert.equal(r.total, 6);
+  assert.ok(r.warnings.some((w) => /below your 5\.5/.test(w)), r.warnings.join(' '));
+  const atTarget = calculateBolus({ bg: 5.5, carbs: 60 }, settings());
+  assert.equal(atTarget.status, 'in-range');
+  assert.equal(atTarget.total, 6);
 });
 
 test('insulin on board reduces the recommendation but never goes negative', () => {

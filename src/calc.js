@@ -158,7 +158,7 @@ export function computeIOB(history, settings, nowMs = Date.now()) {
 
 /**
  * The bolus recommendation.
- * @returns {{status:'empty'|'hypo'|'in-range'|'high'|'blocked',
+ * @returns {{status:'empty'|'hypo'|'meal-only'|'below-target'|'in-range'|'high'|'blocked',
  *            mealUnits:number, correctionUnits:number, iob:number,
  *            total:number, rawTotal:number, capped:boolean,
  *            slot:object, targetBg:number, icr:number, isf:number,
@@ -222,9 +222,20 @@ export function calculateBolus(input, settings, now = new Date()) {
   if (bg === null && mealUnits > 0) {
     warnings.push('No blood glucose entered, so no correction was included.');
   }
+  if (bg !== null && bg < targetBg && bg <= 4.4) {
+    warnings.push(
+      `Glucose is below your ${targetBg.toFixed(1)} mmol/L target and close to hypo range. ` +
+        'No negative correction has been applied — check this dose against your own plan.'
+    );
+  }
 
+  // Distinct statuses so the UI never has to guess: meal-only has no glucose
+  // to format, and below-target must not be labelled "in target". The dose
+  // maths is unchanged — correction still only applies above target.
   let status = 'in-range';
-  if (bg !== null && bg > targetBg) status = 'high';
+  if (bg === null) status = 'meal-only';
+  else if (bg > targetBg) status = 'high';
+  else if (bg < targetBg) status = 'below-target';
 
   return { ...base, status, mealUnits, correctionUnits, rawTotal, total, capped, warnings };
 }

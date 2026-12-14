@@ -1,5 +1,5 @@
 {
-  "id": "/glycobalance/",
+  "id": ".",
   "name": "GlycoBalance — insulin bolus calculator",
   "short_name": "GlycoBalance",
   "description": "Offline-first UK insulin bolus calculator with insulin on board and a dose logbook.",

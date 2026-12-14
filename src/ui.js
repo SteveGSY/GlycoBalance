@@ -13,24 +13,16 @@ import {
   summarize,
   timeToMinutes
 } from './calc.js';
+import { alertForResult } from './alert.js';
 import {
   DEFAULT_QUICK_CARBS,
+  buildExport,
   loadState,
   loadTheme,
   normalizeQuickCarbs,
   saveState,
   saveTheme
 } from './state.js';
-import { mergeResponse, recoveryStatus, resetWithRecovery, setupRecovery, sync } from './sync.js';
-import { defaultEndpoint, detectHost, probeServer } from './host.js';
-import {
-  STRENGTH_LABELS,
-  groupCode,
-  isWellFormedCode,
-  passcodeStrength,
-  validateEmail,
-  validateNewPasscode
-} from './recovery.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -45,8 +37,6 @@ const el = (tag, props = {}, children = []) => {
 let state = loadState();
 let draftSlots = [];
 let draftCarbs = [];
-let syncing = false;
-let syncTimer = null;
 let toastTimer = null;
 let deferredInstall = null;
 let lastSuggestion = '';
@@ -125,7 +115,7 @@ function cycleTheme() {
 
 /* ------------------------------------------------------------------- tabs */
 
-const TABS = ['calc', 'log', 'settings', 'sync'];
+const TABS = ['calc', 'log', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
@@ -144,10 +134,6 @@ function switchTab(tab) {
   if (tab === 'calc') recalculate();
   if (tab === 'log') renderHistory();
   if (tab === 'settings') renderSettings();
-  if (tab === 'sync') {
-    renderSyncForm();
-    refreshRecoveryStatus();
-  }
 }
 
 function bindTabs() {
@@ -234,28 +220,7 @@ function renderAlert(result) {
   const banner = $('alertBanner');
   if (!banner) return;
   const bg = num($('bgInput').value);
-
-  let cls = '';
-  let title = 'Enter glucose and carbs';
-  let sub = `Target ${result.targetBg.toFixed(1)} mmol/L · ${Number(state.settings.dia).toFixed(1)} h insulin action`;
-
-  if (result.status === 'blocked') {
-    cls = '';
-    title = 'Check your inputs';
-    sub = result.errors.bg || result.errors.carbs;
-  } else if (result.status === 'hypo') {
-    cls = 'hypo';
-    title = `Low glucose — ${bg.toFixed(1)} mmol/L`;
-    sub = 'Treat with 15–20 g fast carbs, re-test in 15 minutes. No bolus is calculated while you are low.';
-  } else if (result.status === 'high') {
-    cls = 'high';
-    title = `Above target — ${bg.toFixed(1)} mmol/L`;
-    sub = `Correction included, working toward ${result.targetBg.toFixed(1)} mmol/L, minus insulin on board.`;
-  } else if (result.status === 'in-range') {
-    cls = 'in-range';
-    title = `In target — ${bg.toFixed(1)} mmol/L`;
-    sub = `Meal bolus only · target ${result.targetBg.toFixed(1)} mmol/L`;
-  }
+  const { cls, title, sub } = alertForResult(result, bg, state.settings.dia);
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
   setText('alertTitle', title);
   setText('alertSub', sub);
@@ -349,7 +314,6 @@ function logDose() {
   renderHistory();
   recalculate();
   toast(`Logged ${units.toFixed(2)} U`);
-  queueSync();
 }
 
 async function deleteEntry(id) {
@@ -362,18 +326,16 @@ async function deleteEntry(id) {
       month: 'short',
       hour: '2-digit',
       minute: '2-digit'
-    })}. This also removes it from your synced devices.`,
+    })}.`,
     okLabel: 'Delete'
   });
   if (!ok) return;
 
   state.history = state.history.filter((h) => h.id !== id);
-  if (!state.deletedIds.includes(id)) state.deletedIds.push(id);
   persist();
   renderHistory();
   recalculate();
   toast('Dose deleted');
-  queueSync();
 }
 
 /* ---------------------------------------------------------------- logbook */
@@ -456,7 +418,7 @@ function setScheduleMode(mode) {
   $('panel24h').hidden = !flat;
 }
 
-function syncSlotsFromInputs() {
+function readSlotsFromInputs() {
   const cards = document.querySelectorAll('#slotsEditorList .slot-box');
   if (!cards.length) return;
   draftSlots = [...cards].map((card, i) => ({
@@ -524,7 +486,7 @@ function renderSlotsEditor() {
 }
 
 function warnOverlaps() {
-  syncSlotsFromInputs();
+  readSlotsFromInputs();
   const overlapping = findOverlappingSlots(draftSlots);
   const warning = $('slotWarning');
   if (!warning) return;
@@ -534,7 +496,7 @@ function warnOverlaps() {
 }
 
 function addSlot() {
-  syncSlotsFromInputs();
+  readSlotsFromInputs();
   const last = draftSlots[draftSlots.length - 1];
   draftSlots.push({
     id: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -548,7 +510,7 @@ function addSlot() {
 }
 
 async function removeSlot(index) {
-  syncSlotsFromInputs();
+  readSlotsFromInputs();
   if (draftSlots.length <= 1) {
     toast('Keep at least one slot, or use 24-hour flat', 'error');
     return;
@@ -563,7 +525,7 @@ async function removeSlot(index) {
   renderSlotsEditor();
 }
 
-function syncCarbsFromInputs() {
+function readCarbsFromInputs() {
   const rows = document.querySelectorAll('#quickCarbsEditor .slot-box');
   if (!rows.length) return;
   draftCarbs = [...rows].map((row, i) => ({
@@ -584,7 +546,7 @@ function renderCarbsEditor() {
     value.setAttribute('aria-label', `Preset ${i + 1} grams of carbs`);
     const remove = el('button', { type: 'button', className: 'btn-danger', textContent: 'Remove' });
     remove.addEventListener('click', () => {
-      syncCarbsFromInputs();
+      readCarbsFromInputs();
       draftCarbs.splice(i, 1);
       if (!draftCarbs.length) draftCarbs = DEFAULT_QUICK_CARBS.map((q) => ({ ...q }));
       renderCarbsEditor();
@@ -605,8 +567,8 @@ function renderCarbsEditor() {
 }
 
 function saveSettings() {
-  syncSlotsFromInputs();
-  syncCarbsFromInputs();
+  readSlotsFromInputs();
+  readCarbsFromInputs();
 
   const target = num($('setTargetBg').value);
   const dia = num($('setDia').value);
@@ -627,8 +589,7 @@ function saveSettings() {
     scheduleMode: $('panel24h').hidden ? 'slots' : '24h',
     flatIcr: num($('flatIcr').value) ?? 10,
     flatIsf: num($('flatIsf').value) ?? 2.5,
-    slots: normalizeSlots(draftSlots),
-    settingsUpdatedAt: Date.now()
+    slots: normalizeSlots(draftSlots)
   };
   state.quickCarbs = normalizeQuickCarbs(draftCarbs);
 
@@ -637,337 +598,7 @@ function saveSettings() {
   renderQuickCarbs();
   recalculate();
   toast('Settings saved');
-  queueSync();
   return true;
-}
-
-/* ------------------------------------------------------------------ sync */
-
-function setSyncBadge(status, label, detail = '') {
-  const dot = $('syncDot');
-  if (dot) dot.className = 'sync-dot ' + status;
-  setText('syncStatusText', label);
-  setText('syncError', detail);
-}
-
-/**
- * Is sync possible from here? Decided once at start-up by probing the API.
- * @type {{available:boolean, checked:boolean, reason:string}}
- */
-let serverState = { available: false, checked: false, reason: '' };
-
-/** Where this copy of the app is served from. */
-const host = detectHost(typeof location !== 'undefined' ? location.href : '');
-
-function renderSyncForm() {
-  $('syncUsername').value = state.sync.username;
-  $('syncPasscode').value = state.sync.passcode;
-  $('syncEndpoint').value = state.sync.endpoint;
-  renderHostNotice();
-
-  // A static-only copy has no server: hide the sync and recovery UI entirely
-  // rather than offering buttons that cannot work.
-  const usable = serverState.available;
-  for (const id of ['syncForm', 'recoveryCard', 'forgotBtn']) {
-    const node = $(id);
-    if (node) node.hidden = !usable;
-  }
-  if (!usable) {
-    if ($('forgotCard')) $('forgotCard').hidden = true;
-    setSyncBadge('off', 'Offline only', '');
-    return;
-  }
-  setSyncBadge(
-    state.sync.username ? 'online' : '',
-    state.sync.username ? 'Signed in' : 'Saved on this device',
-    ''
-  );
-}
-
-/** Explain, in place, why sync is missing on this copy. */
-function renderHostNotice() {
-  const box = $('hostNotice');
-  if (!box) return;
-  if (serverState.available) {
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  const title = $('hostNoticeTitle');
-  const body = $('hostNoticeBody');
-  if (title) {
-    title.textContent =
-      host.kind === 'pages'
-        ? 'Cloud sync is not available on GitHub Pages'
-        : host.kind === 'local'
-          ? 'Cloud sync is not available in this local copy'
-          : 'Cloud sync is not available here';
-  }
-  if (body) {
-    body.textContent =
-      host.kind === 'pages'
-        ? 'This is a static copy of the app on GitHub Pages, which serves files only — there is no server to store your data, so sync and passcode recovery are switched off here. Everything else works, and your doses stay on this device.'
-        : serverState.checked
-          ? `${serverState.reason}. Sync and passcode recovery are switched off here; everything else works and your doses stay on this device.`
-          : 'Checking where this copy is hosted…';
-  }
-}
-
-function queueSync() {
-  if (!state.sync.username || !state.sync.passcode) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => runSync(false), 1200);
-}
-
-async function runSync(manual) {
-  if (syncing) return;
-  if (!serverState.available) {
-    if (manual) toast('Sync is not available on this copy of the app', 'error');
-    return;
-  }
-  if (!state.sync.username || !state.sync.passcode) {
-    if (manual) toast('Enter a username and passcode first', 'error');
-    return;
-  }
-  syncing = true;
-  setSyncBadge('syncing', 'Syncing…');
-
-  const result = await sync(state);
-  syncing = false;
-
-  if (!result.ok) {
-    setSyncBadge('error', 'Sync failed', result.error);
-    if (manual) toast(result.error, 'error');
-    return;
-  }
-
-  state = mergeResponse(state, result.data || {});
-  if (Array.isArray(state.remoteQuickCarbs)) {
-    state.quickCarbs = normalizeQuickCarbs(state.remoteQuickCarbs);
-    delete state.remoteQuickCarbs;
-  }
-  state.sync.lastSyncTs = Date.now();
-  persist();
-  renderSlotOptions();
-  renderQuickCarbs();
-  renderHistory();
-  recalculate();
-
-  const at = new Date(state.sync.lastSyncTs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  setSyncBadge('online', `Synced ${at}`);
-  if (manual) toast('Sync complete');
-}
-
-async function signIn() {
-  state.sync.username = $('syncUsername').value.trim().toLowerCase();
-  state.sync.passcode = $('syncPasscode').value;
-  state.sync.endpoint = $('syncEndpoint').value.trim() || '/api/sync';
-  if (!state.sync.username || !state.sync.passcode) {
-    toast('Enter a username and passcode', 'error');
-    return;
-  }
-  persist();
-  await runSync(true);
-}
-
-/* ------------------------------------------------------------ recovery */
-
-/** Show/hide the recovery setup form and the reset form. */
-function renderRecoveryForm({ status } = {}) {
-  const setup = $('recoverySetup');
-  const stateEl = $('recoveryState');
-  if (!setup || !stateEl) return;
-
-  // Signed in either from stored state, or from what is typed in the form.
-  const signedIn = Boolean(
-    (state.sync.username && state.sync.passcode) ||
-      ($('syncUsername').value.trim() && $('syncPasscode').value)
-  );
-  // Always leave the setup form reachable: it doubles as "replace my code".
-  setup.hidden = !signedIn;
-
-  if (!signedIn) {
-    stateEl.textContent = 'Sign in above to set up recovery.';
-    stateEl.className = 'recovery-state';
-    return;
-  }
-  if (status === undefined) {
-    stateEl.textContent = 'Checking whether recovery is set up…';
-    stateEl.className = 'recovery-state';
-    return;
-  }
-  if (status && status.recoveryEnabled) {
-    stateEl.textContent = `Recovery is on for ${status.emailMasked}. Creating another code replaces the old one.`;
-    stateEl.className = 'recovery-state on';
-  } else {
-    stateEl.textContent = 'Recovery is not set up yet.';
-    stateEl.className = 'recovery-state off';
-  }
-}
-
-/** Ask the server whether this account has recovery, without revealing accounts. */
-async function refreshRecoveryStatus() {
-  const stateEl = $('recoveryState');
-  if (!stateEl) return;
-  if (!state.sync.username) {
-    renderRecoveryForm({ status: null });
-    return;
-  }
-  renderRecoveryForm({ status: undefined });
-  const result = await recoveryStatus(state.sync.username, state.sync.endpoint);
-  if (!result.ok) {
-    stateEl.textContent = result.error || 'Could not check recovery.';
-    stateEl.className = 'recovery-state off';
-    return;
-  }
-  renderRecoveryForm({ status: result.data });
-}
-
-/**
- * Show the one-time recovery code on screen, to copy or print.
- * @param {string} code
- */
-function showRecoveryCode(code) {
-  const box = $('recoveryCodeBox');
-  const value = $('recoveryCodeValue');
-  if (!box || !value) return;
-  value.textContent = groupCode(code);
-  box.hidden = false;
-  $('recoveryCodeSaved').hidden = true;
-  value.focus?.();
-}
-
-async function createRecovery() {
-  const email = $('recoveryEmail').value.trim();
-  const passcode = $('recoveryPasscode').value;
-  const error = $('recoverySetupError');
-  error.textContent = '';
-
-  const badEmail = validateEmail(email);
-  if (badEmail) {
-    error.textContent = badEmail;
-    $('recoveryEmail').setAttribute('aria-invalid', 'true');
-    $('recoveryEmail').focus();
-    return;
-  }
-  $('recoveryEmail').removeAttribute('aria-invalid');
-  if (!passcode) {
-    error.textContent = 'Enter your current passcode.';
-    $('recoveryPasscode').focus();
-    return;
-  }
-
-  const button = $('recoverySetupBtn');
-  button.disabled = true;
-  button.textContent = 'Creating…';
-  const result = await setupRecovery(
-    { username: state.sync.username, passcode, email },
-    state.sync.endpoint
-  );
-  button.disabled = false;
-  button.textContent = 'Create a recovery code';
-
-  if (!result.ok) {
-    error.textContent = result.error || 'Could not set up recovery.';
-    return;
-  }
-  $('recoveryPasscode').value = '';
-  showRecoveryCode(result.data.recoveryCode);
-  renderRecoveryForm({ status: { recoveryEnabled: true, emailMasked: result.data.emailMasked } });
-  toast('Recovery set up — copy the code now', 'info');
-}
-
-function openForgot() {
-  $('forgotCard').hidden = false;
-  $('resetUsername').value = state.sync.username || $('syncUsername').value.trim().toLowerCase();
-  $('resetEmail').value = '';
-  $('resetCode').value = '';
-  $('resetPasscode').value = '';
-  $('resetError').textContent = '';
-  updateResetStrength();
-  $('resetUsername').focus();
-  $('forgotCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
-}
-
-function closeForgot() {
-  $('forgotCard').hidden = true;
-}
-
-function updateResetStrength() {
-  const value = $('resetPasscode').value;
-  const score = passcodeStrength(value);
-  const bar = $('resetStrength');
-  if (!bar) return;
-  bar.className = 'strength-bar s' + score;
-  bar.style.width = (score / 4) * 100 + '%';
-  $('resetStrengthText').textContent = value ? STRENGTH_LABELS[score] : 'At least 10 characters.';
-}
-
-async function submitReset() {
-  const username = $('resetUsername').value.trim().toLowerCase();
-  const email = $('resetEmail').value.trim();
-  const code = $('resetCode').value;
-  const newPasscode = $('resetPasscode').value;
-  const error = $('resetError');
-  error.textContent = '';
-
-  if (!username) {
-    error.textContent = 'Enter your username.';
-    $('resetUsername').focus();
-    return;
-  }
-  const badEmail = validateEmail(email);
-  if (badEmail) {
-    error.textContent = badEmail;
-    $('resetEmail').focus();
-    return;
-  }
-  if (!isWellFormedCode(code)) {
-    error.textContent = 'That recovery code is not the right length. It is 20 characters, usually written as four groups of five.';
-    $('resetCode').focus();
-    return;
-  }
-  const badPass = validateNewPasscode(newPasscode);
-  if (badPass) {
-    error.textContent = badPass;
-    $('resetPasscode').focus();
-    return;
-  }
-
-  const button = $('resetBtn');
-  button.disabled = true;
-  button.textContent = 'Setting…';
-  const result = await resetWithRecovery(
-    { username, email, code, newPasscode },
-    state.sync.endpoint || '/api/sync'
-  );
-  button.disabled = false;
-  button.textContent = 'Set new passcode';
-
-  if (!result.ok) {
-    error.textContent = result.error || 'Could not reset your passcode.';
-    return;
-  }
-
-  // Sign in with the new passcode on this device.
-  state.sync.username = username;
-  state.sync.passcode = newPasscode;
-  persist();
-  $('syncUsername').value = username;
-  $('syncPasscode').value = newPasscode;
-  closeForgot();
-  renderSyncForm();
-  showRecoveryCode(result.data.recoveryCode);
-  toast('Passcode changed — you are signed in', 'info');
-  await runSync(true);
-}
-
-function signOut() {
-  state.sync.username = '';
-  state.sync.passcode = '';
-  persist();
-  renderSyncForm();
-  toast('Signed out — data kept on this device');
 }
 
 /* ------------------------------------------------------------------ data */
@@ -979,7 +610,7 @@ function persist() {
 }
 
 function exportData() {
-  const blob = new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], {
+  const blob = new Blob([JSON.stringify(buildExport(state), null, 2)], {
     type: 'application/json'
   });
   const url = URL.createObjectURL(blob);
@@ -1012,7 +643,7 @@ async function importData(file) {
   const byId = new Map(state.history.map((h) => [h.id, h]));
   for (const h of next.history) byId.set(h.id, h);
   state.history = [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
-  state.settings = { ...next.settings, settingsUpdatedAt: Date.now() };
+  state.settings = next.settings;
   state.quickCarbs = next.quickCarbs;
 
   persist();
@@ -1022,7 +653,6 @@ async function importData(file) {
   renderHistory();
   recalculate();
   toast('Backup imported');
-  queueSync();
 }
 
 async function clearAll() {
@@ -1085,7 +715,7 @@ function bindSettings() {
   $('modeBtn24h').addEventListener('click', () => setScheduleMode('24h'));
   $('addSlotBtn').addEventListener('click', addSlot);
   $('addCarbsBtn').addEventListener('click', () => {
-    syncCarbsFromInputs();
+    readCarbsFromInputs();
     draftCarbs.push({ label: `Preset ${draftCarbs.length + 1}`, carbs: 15 });
     renderCarbsEditor();
   });
@@ -1104,57 +734,6 @@ function bindSettings() {
     if (file) importData(file);
   });
   $('clearBtn').addEventListener('click', clearAll);
-}
-
-function bindSync() {
-  $('signInBtn').addEventListener('click', signIn);
-  $('signOutBtn').addEventListener('click', signOut);
-  $('syncNowBtn').addEventListener('click', () => runSync(true));
-  $('forgotBtn').addEventListener('click', openForgot);
-  $('forgotCancelBtn').addEventListener('click', closeForgot);
-  $('recoverySetupBtn').addEventListener('click', createRecovery);
-  $('resetBtn').addEventListener('click', submitReset);
-  $('resetPasscode').addEventListener('input', updateResetStrength);
-  // Typing a username/passcode should reveal the setup form without a reload.
-  for (const id of ['syncUsername', 'syncPasscode']) {
-    $(id).addEventListener('input', () => {
-      if ($('recoverySetup').hidden) renderRecoveryForm({ status: null });
-    });
-  }
-  $('resetCode').addEventListener('blur', () => {
-    const value = $('resetCode').value;
-    if (isWellFormedCode(value)) $('resetCode').value = groupCode(value);
-  });
-  $('copyCodeBtn').addEventListener('click', async () => {
-    const text = $('recoveryCodeValue').textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Recovery code copied');
-    } catch {
-      toast('Could not copy — select the code and copy it by hand', 'error');
-    }
-  });
-  $('printCodeBtn').addEventListener('click', () => window.print());
-}
-
-/**
- * Start-up check: where is this copy hosted, and does it have a sync server?
- * Runs once, before any sync is attempted. On a static-only host it switches
- * the sync and recovery UI off and says so, instead of failing every 2 minutes.
- */
-async function checkServer() {
-  renderHostNotice();
-  const endpoint = state.sync.endpoint || defaultEndpoint(host.kind);
-  serverState = await probeServer(globalThis.fetch, endpoint);
-
-  // A static copy cannot sync at all; do not even try.
-  if (!serverState.available && serverState.checked) {
-    clearTimeout(syncTimer);
-    renderSyncForm();
-    return;
-  }
-  renderSyncForm();
-  if (state.sync.username) refreshRecoveryStatus();
 }
 
 function bindPwa() {
@@ -1180,20 +759,21 @@ function bindPwa() {
 }
 
 function init() {
+  // Re-save the migrated state straight away, so anything stripped on load
+  // (e.g. a legacy account block from an older version) does not linger in
+  // localStorage. Silent: a blocked store is reported on the next real save.
+  saveState(state);
   applyTheme(loadTheme());
   $('themeToggle').addEventListener('click', cycleTheme);
 
   bindTabs();
   bindCalculator();
   bindSettings();
-  bindSync();
   bindPwa();
-  checkServer();
 
   renderSlotOptions();
   renderQuickCarbs();
   renderHistory();
-  renderSyncForm();
   updateIOBDisplay();
 
   const initial = location.hash.slice(1);
@@ -1203,20 +783,16 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       recalculate();
-      if (state.sync.username && serverState.available) runSync(false);
     }
   });
   setInterval(() => {
     if (document.visibilityState === 'visible') updateIOBDisplay();
   }, 30000);
-  setInterval(() => {
-    if (state.sync.username && state.sync.passcode && serverState.available && document.visibilityState === 'visible') runSync(false);
-  }, 120000);
 
   // Save settings when the user leaves the settings tab, so edits are not lost.
   // Registered after bindTabs() so it runs after the tab has switched, which is
   // what makes "the settings view is now hidden" mean "the user just left it".
-  for (const tab of ['calc', 'log', 'sync']) {
+  for (const tab of ['calc', 'log']) {
     $('tab-' + tab).addEventListener('click', () => {
       if ($('view-settings').hidden) return;
       if (settingsDirty()) saveSettings();

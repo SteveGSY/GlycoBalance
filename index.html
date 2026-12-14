@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GlycoBalance — UK insulin bolus calculator</title>
-  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board, a dose logbook and optional cloud sync. mmol/L only." />
+  <meta name="description" content="Offline-first, local-only UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this device." />
   <meta name="theme-color" content="#070c16" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -33,10 +33,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
         Settings
       </button>
-      <button class="nav-btn" role="tab" data-tab="sync" aria-selected="false" aria-controls="view-sync" id="tab-sync" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>
-        Sync
-      </button>
     </div>
   </nav>
 
@@ -52,9 +48,9 @@
         </h1>
         <div class="status-line">
           <span id="liveClock">--:--</span>
-          <span class="sync-pill">
-            <span id="syncDot" class="sync-dot"></span>
-            <span id="syncStatusText">Saved on this device</span>
+          <span class="local-pill">
+            <span class="local-dot"></span>
+            <span>Saved on this device</span>
           </span>
         </div>
       </div>
@@ -159,7 +155,6 @@
       <div class="card">
         <div class="card-title">
           <span>Dose history</span>
-          <button type="button" class="btn-mini" id="syncNowBtn">Sync now</button>
         </div>
         <div class="stat-row" id="logStats"></div>
         <div id="historyList"></div>
@@ -254,106 +249,6 @@
       </div>
     </section>
 
-    <!-- Sync ------------------------------------------------------------- -->
-    <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
-      <div class="card host-notice" id="hostNotice" hidden>
-        <div class="card-title"><span id="hostNoticeTitle">Cloud sync is not available here</span></div>
-        <p class="muted" id="hostNoticeBody" style="margin:0;font-size:0.83rem;"></p>
-      </div>
-
-      <div class="card" id="syncForm">
-        <div class="card-title"><span>Cloud sync (optional)</span></div>
-        <p class="muted" style="margin:0 0 12px;font-size:0.83rem;">
-          Use the same username and passcode on each device to keep settings and doses in step. Without this, the app works entirely offline.
-        </p>
-
-        <div class="field">
-          <label for="syncUsername">Username / household ID</label>
-          <input type="text" id="syncUsername" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. stephen" />
-        </div>
-        <div class="field">
-          <label for="syncPasscode">Passcode</label>
-          <input type="password" id="syncPasscode" autocomplete="current-password" placeholder="••••••" />
-        </div>
-
-        <details style="margin-bottom:10px;">
-          <summary class="muted" style="font-size:0.8rem;cursor:pointer;">Advanced</summary>
-          <div class="field" style="margin-top:10px;">
-            <label for="syncEndpoint">Sync endpoint</label>
-            <input type="text" id="syncEndpoint" placeholder="/api/sync" spellcheck="false" />
-          </div>
-        </details>
-
-        <p class="field-error" id="syncError" role="alert"></p>
-
-        <button type="button" class="btn-primary" id="signInBtn">Sign in &amp; sync</button>
-        <button type="button" class="btn-secondary" id="signOutBtn">Sign out (keep local data)</button>
-        <button type="button" class="btn-link" id="forgotBtn">Forgot your passcode?</button>
-      </div>
-
-      <div class="card" id="recoveryCard">
-        <div class="card-title"><span>Passcode recovery</span></div>
-        <p class="muted" style="margin:0 0 12px;font-size:0.83rem;">
-          Set up recovery once and you can get back in with a recovery code plus your email
-          address, even if you forget your passcode. The code is shown <strong>once</strong> —
-          save it somewhere safe, such as your password manager.
-        </p>
-
-        <p class="recovery-state" id="recoveryState">Checking…</p>
-
-        <div id="recoverySetup" hidden>
-          <div class="field">
-            <label for="recoveryEmail">Email address</label>
-            <input type="email" id="recoveryEmail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" />
-          </div>
-          <div class="field">
-            <label for="recoveryPasscode">Your current passcode</label>
-            <input type="password" id="recoveryPasscode" autocomplete="current-password" placeholder="••••••" />
-          </div>
-          <p class="field-error" id="recoverySetupError" role="alert"></p>
-          <button type="button" class="btn-secondary" id="recoverySetupBtn">Create a recovery code</button>
-        </div>
-
-        <div class="recovery-code" id="recoveryCodeBox" hidden>
-          <p class="recovery-code-label">Your recovery code — copy it now, it will not be shown again</p>
-          <output class="recovery-code-value" id="recoveryCodeValue"></output>
-          <div class="row-actions">
-            <button type="button" class="btn-secondary" id="copyCodeBtn">Copy</button>
-            <button type="button" class="btn-link" id="printCodeBtn">Print</button>
-          </div>
-          <p class="muted small" id="recoveryCodeSaved" hidden>Saved — you can close this.</p>
-        </div>
-      </div>
-
-      <div class="card" id="forgotCard" hidden>
-        <div class="card-title"><span>Reset your passcode</span></div>
-        <p class="muted" style="margin:0 0 12px;font-size:0.83rem;">
-          Enter the recovery code you were given and the email address you set it up with,
-          then choose a new passcode.
-        </p>
-        <div class="field">
-          <label for="resetUsername">Username</label>
-          <input type="text" id="resetUsername" autocomplete="username" autocapitalize="none" spellcheck="false" />
-        </div>
-        <div class="field">
-          <label for="resetEmail">Email address</label>
-          <input type="email" id="resetEmail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" />
-        </div>
-        <div class="field">
-          <label for="resetCode">Recovery code</label>
-          <input type="text" id="resetCode" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" />
-        </div>
-        <div class="field">
-          <label for="resetPasscode">New passcode</label>
-          <input type="password" id="resetPasscode" autocomplete="new-password" />
-          <div class="strength" aria-hidden="true"><span class="strength-bar" id="resetStrength"></span></div>
-          <p class="muted small" id="resetStrengthText">At least 10 characters.</p>
-        </div>
-        <p class="field-error" id="resetError" role="alert"></p>
-        <button type="button" class="btn-primary" id="resetBtn">Set new passcode</button>
-        <button type="button" class="btn-link" id="forgotCancelBtn">Cancel</button>
-      </div>
-    </section>
   </main>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">

@@ -1,16 +1,13 @@
 /* GlycoBalance service worker — cache-first for the app shell. */
-const VERSION = 'glycobalance-v4.5.0';
+const VERSION = 'glycobalance-v4.6.0';
 const SHELL = [
   './',
   './index.html',
   './css/app.css',
   './src/ui.js',
   './src/calc.js',
+  './src/alert.js',
   './src/state.js',
-  './src/sync.js',
-  './src/recovery.js',
-  './src/host.js',
-  './src/telegram.js',
   './manifest.json',
   './icons/icon.svg'
 ];
@@ -39,9 +36,6 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache the sync API.
-  if (url.pathname.includes('/api/') || url.pathname.includes('/.netlify/')) return;
-
   // Navigations always try the network first: a stale cached page must never
   // outlive a deploy, and a 2 MB HTML file costs almost nothing to fetch.
   if (request.mode === 'navigate') {

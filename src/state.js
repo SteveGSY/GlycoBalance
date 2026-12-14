@@ -3,7 +3,7 @@
  * defensive load/save. Everything that touches storage lives here.
  */
 
-import { DEFAULT_SLOTS, normalizeSlots, num } from './calc.js';
+import { DEFAULT_SLOTS, LIMITS, normalizeSlots, num } from './calc.js';
 
 export const STORAGE_KEY = 'glycobalance_state_v4';
 const LEGACY_KEYS = ['glycobalance_state_v3', 'glycobalance_state_v2'];
@@ -27,13 +27,10 @@ export function defaultState() {
       scheduleMode: 'slots',
       flatIcr: 10,
       flatIsf: 2.5,
-      slots: DEFAULT_SLOTS.map((s) => ({ ...s })),
-      settingsUpdatedAt: 0
+      slots: DEFAULT_SLOTS.map((s) => ({ ...s }))
     },
     quickCarbs: DEFAULT_QUICK_CARBS.map((q) => ({ ...q })),
-    history: [],
-    deletedIds: [],
-    sync: { endpoint: '/api/sync', username: '', passcode: '', lastSyncTs: 0 }
+    history: []
   };
 }
 
@@ -59,7 +56,7 @@ export function normalizeQuickCarbs(list) {
 }
 
 function normalizeHistory(list) {
-  return (Array.isArray(list) ? list : [])
+  const rows = (Array.isArray(list) ? list : [])
     .map((h) => {
       if (!h || typeof h !== 'object') return null;
       const units = num(h.units);
@@ -70,7 +67,10 @@ function normalizeHistory(list) {
       return {
         id: typeof h.id === 'string' && h.id ? h.id.slice(0, 64) : `dose_${timestamp}_${Math.random().toString(36).slice(2, 8)}`,
         timestamp,
-        units: Number(units.toFixed(2)),
+        // Cap at the same ceiling the dose field enforces: history feeds the
+        // insulin-on-board maths, so an imported 999 U row must not
+        // zero out recommendations for hours.
+        units: Number(Math.min(units, LIMITS.units.max).toFixed(2)),
         bg: bg === null ? null : Number(bg.toFixed(1)),
         carbs: carbs === null ? 0 : carbs,
         window: typeof h.window === 'string' ? h.window.slice(0, 40) : ''
@@ -78,6 +78,20 @@ function normalizeHistory(list) {
     })
     .filter(Boolean)
     .sort((a, b) => b.timestamp - a.timestamp);
+  // One row per id (newest wins): duplicates would double-count IOB.
+  const seen = new Set();
+  return rows.filter((h) => (seen.has(h.id) ? false : (seen.add(h.id), true)));
+}
+
+/**
+ * The JSON backup. The app is local-only and holds no credentials, but
+ * state loaded from an older version may still carry a legacy `sync`
+ * block (with a passcode) until it is next saved — strip it, and the old
+ * `deletedIds` list, so a backup file never hands either over.
+ */
+export function buildExport(state, exportedAt = new Date().toISOString()) {
+  const { sync, deletedIds, ...rest } = state || {};
+  return { ...rest, exportedAt };
 }
 
 /** Coerce anything loaded from disk into a valid state object. */
@@ -93,23 +107,18 @@ export function migrate(raw) {
     scheduleMode: rs.scheduleMode === '24h' ? '24h' : 'slots',
     flatIcr: num(rs.flatIcr) ?? num(rs.icr) ?? base.settings.flatIcr,
     flatIsf: num(rs.flatIsf) ?? num(rs.isf) ?? base.settings.flatIsf,
-    slots: normalizeSlots(rs.slots || legacySlots(rs)),
-    settingsUpdatedAt: num(rs.settingsUpdatedAt) ?? 0
+    slots: normalizeSlots(rs.slots || legacySlots(rs))
   };
 
-  const sync = raw.sync && typeof raw.sync === 'object' ? raw.sync : {};
+  // Local-only: any legacy `sync` block (endpoint/username/passcode) or
+  // `deletedIds` list in stored data or an old backup is dropped here, so
+  // existing on-device data and old exports load cleanly and the old
+  // passcode is not retained or re-saved.
   return {
     version: 4,
     settings,
     quickCarbs: normalizeQuickCarbs(raw.quickCarbs || raw.quickFoods),
-    history: normalizeHistory(raw.history),
-    deletedIds: (Array.isArray(raw.deletedIds) ? raw.deletedIds : []).filter((x) => typeof x === 'string').slice(0, 500),
-    sync: {
-      endpoint: typeof sync.endpoint === 'string' && sync.endpoint ? sync.endpoint : '/api/sync',
-      username: typeof sync.username === 'string' ? sync.username : '',
-      passcode: typeof sync.passcode === 'string' ? sync.passcode : '',
-      lastSyncTs: num(sync.lastSyncTs) ?? 0
-    }
+    history: normalizeHistory(raw.history)
   };
 }
 
