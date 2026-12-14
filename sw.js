@@ -1,5 +1,5 @@
 /* GlycoBalance service worker — cache-first for the app shell. */
-const VERSION = 'glycobalance-v4.4.0';
+const VERSION = 'glycobalance-v4.5.0';
 const SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   './src/sync.js',
   './src/recovery.js',
   './src/host.js',
+  './src/telegram.js',
   './manifest.json',
   './icons/icon.svg'
 ];

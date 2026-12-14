@@ -28,6 +28,11 @@
   to = "/.netlify/functions/recover"
   status = 200
 
+[[redirects]]
+  from = "/api/telegram"
+  to = "/.netlify/functions/telegram"
+  status = 200
+
 # Service worker and app shell must never be served from a stale edge cache.
 [[headers]]
   for = "/sw.js"

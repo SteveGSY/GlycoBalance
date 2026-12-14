@@ -81,6 +81,38 @@ rule in `sync.mjs`) allows it.
 Live: **https://glycobal.netlify.app** (everything) and
 **https://stevegsy.github.io/GlycoBalance/** (calculator only).
 
+## Telegram bot (optional)
+
+`netlify/functions/telegram.mjs` answers Telegram messages with a bolus, using
+the same `calculateBolus` as the app — the 30 U cap, the hypo refusal and the
+rounding all apply. `src/telegram.js` holds the parsing and wording, with 15
+unit tests; the function itself does no maths.
+
+Set it up once:
+
+1. Message **@BotFather** in Telegram → `/newbot` → note the token.
+2. `netlify env:set TELEGRAM_TOKEN 123456:ABC...`
+3. `netlify env:set TELEGRAM_SECRET <a long random string>`
+4. Deploy, then point Telegram at the webhook:
+   `curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<site>/api/telegram&secret_token=<SECRET>"`
+
+Then message the bot:
+
+| You send | It replies |
+|---|---|
+| `9.0 60` | 7.50 U, with the meal/correction split |
+| `5.2` | correction only |
+| `3.2 40` | a hypo warning, and no dose at all |
+| `/help` | the format and the defaults |
+
+**Limits, stated plainly:** it uses one shared default profile (ICR 10, ISF 2.5,
+target 5.5 mmol/L) and stores nothing — no account, no history, no insulin on
+board. It is a calculator in a chat window, not a personal dose record. For
+that, the web app's sync is the right place.
+
+The endpoint always answers `200`, even when the send fails, so Telegram does
+not replay the same update; failures are in the function's logs.
+
 ## The database creates itself
 
 There is no migration step to run. The first `health` call (which the app makes
