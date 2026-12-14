@@ -60,6 +60,23 @@ Existing data under `glycobalance_state_v3` / `_v2` is migrated on first load:
 v2 `timeSlots` + `icr` maps become slot objects, malformed history rows are
 dropped rather than crashing the page, and quick-carb presets are normalised.
 
+## GitHub Pages (calculator only)
+
+Live: **https://stevegsy.github.io/GlycoBalance/** — the repo's Pages site,
+serving `main` at the repo root.
+
+What works there: the whole calculator, logbook, settings, themes, offline
+caching and the install prompt.
+
+What cannot work there: **cloud sync and passcode recovery**. GitHub Pages
+serves static files only, so `/api/sync` and `/api/recover` do not exist (the
+request comes back as Pages' 405 page). The app copes — sync fails with a
+readable message and local data is untouched — but use
+https://glycobal.netlify.app for sync.
+
+Pages note: the service worker's `scope` is the repo path, so the app is
+installable from `/GlycoBalance/` only, not from the domain root.
+
 ## Host it from your own GitHub repo
 
 The app is already static, so a new repo works as-is:
