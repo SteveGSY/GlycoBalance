@@ -18,6 +18,7 @@ import {
   validateClinicalSettings
 } from './calc.js';
 import { alertForResult } from './alert.js';
+import { APP_VERSION } from './version.js';
 import {
   DEFAULT_QUICK_CARBS,
   buildExport,
@@ -865,9 +866,28 @@ function bindSettings() {
 }
 
 function bindPwa() {
+  const versionEl = $('appVersion');
+  if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // If a new service worker takes over mid-session, reload once so the
+    // page never runs a mix of old and new code. Only when this page was
+    // already controlled (i.e. it's an update, not first install).
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloading) {
+        reloading = true;
+        window.location.reload();
+      }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // updateViaCache: 'none' — always check the network for a new
+      // sw.js instead of trusting the HTTP cache (which can delay
+      // updates by up to a day).
+      navigator.serviceWorker
+        .register('sw.js', { updateViaCache: 'none' })
+        .then((registration) => registration.update())
+        .catch(() => {});
     });
   }
   const bar = $('installBar');

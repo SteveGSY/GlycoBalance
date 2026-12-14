@@ -1,5 +1,19 @@
-/* GlycoBalance service worker — cache-first for the app shell. */
-const VERSION = 'glycobalance-v4.10.0';
+/* GlycoBalance service worker.
+ *
+ * Update strategy (v4.11.0): app code must never lag a deploy.
+ * HTML, JS, CSS and the manifest are NETWORK-FIRST with cache fallback,
+ * so an online load always runs the newest code as one consistent set,
+ * and the cache only serves when offline. Icons are cache-first with a
+ * background refresh — they don't change behaviour.
+ *
+ * Previously JS/CSS were cache-first with background refresh, which meant
+ * the first load after a deploy ran the OLD code under the NEW html
+ * (e.g. a new banner colour in CSS with old alert logic in JS).
+ *
+ * Keep VERSION in sync with src/version.js and package.json
+ * (test/sw.test.js checks this).
+ */
+const VERSION = 'glycobalance-v4.11.0';
 const SHELL = [
   './',
   './index.html',
@@ -8,13 +22,19 @@ const SHELL = [
   './src/calc.js',
   './src/alert.js',
   './src/state.js',
+  './src/version.js',
   './manifest.json',
   './icons/icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches
+      .open(VERSION)
+      // cache: 'reload' bypasses the HTTP cache so precaching a new
+      // version can never store stale files under the new cache name.
+      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -27,31 +47,40 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isAppCode(url, request) {
+  if (request.mode === 'navigate') return true;
+  return /\.(?:html|js|css|json)$/.test(url.pathname) || url.pathname.endsWith('/');
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  // The dev server has no cache headers; always fetch the HTML itself.
-  if (request.mode === 'navigate' && new URL(request.url).searchParams.has('sw')) {
-    // fallthrough handled below
-  }
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Navigations always try the network first: a stale cached page must never
-  // outlive a deploy, and a 2 MB HTML file costs almost nothing to fetch.
-  if (request.mode === 'navigate') {
+
+  if (isAppCode(url, request)) {
+    // Network-first: fresh code when online (revalidating past the HTTP
+    // cache), cached copy only when the network fails, so offline use
+    // still works and a reload can never mix old JS with new HTML/CSS.
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
-          const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
           return response;
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
+        .catch(() =>
+          caches
+            .match(request)
+            .then((hit) => hit || (request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+        )
     );
     return;
   }
 
-  // Static assets: cache-first with a background refresh.
+  // Icons and other static assets: cache-first with a background refresh.
   event.respondWith(
     caches.match(request).then((cached) => {
       const network = fetch(request)

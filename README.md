@@ -69,7 +69,8 @@ src/alert.js        banner wording for each result status    (no DOM)
 src/state.js        defaults, migration, localStorage          (no DOM)
 src/ui.js           the only module that touches the DOM
 test/*.test.js      unit tests (node --test)
-sw.js               offline shell, network-first for navigations
+src/version.js      app version shown in the header
+sw.js               offline shell, network-first for app code
 ```
 
 ## Run
@@ -81,6 +82,14 @@ npm run serve     # http://localhost:8080
 There are no dependencies to install and nothing to build: it is a plain
 static site. Host the folder anywhere that serves static files (or open it
 from a local server), and install it from the browser for offline use.
+
+## Updates
+App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
+load always runs the newest version as one consistent set, and the cache
+only serves offline. The running version is shown in the header
+(e.g. `v4.11.0`). If an update ever seems stuck, close the app fully and
+reopen it while online; as a last resort, clear the site's cached data
+(export a backup first — clearing site data can delete local history).
 
 ## Data compatibility
 Existing data under `glycobalance_state_v3` / `_v2` is migrated on first load:
