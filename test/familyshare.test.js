@@ -44,7 +44,7 @@ function logOn(syncState, history, fields) {
 function shareAndMark(history, syncState, options = {}) {
   const built = buildSyncShareMessage(history, SETTINGS, syncState, { now: NOW, ...options });
   assert.ok(built.text, 'expected a share message');
-  markShared(syncState, built.included, built.includedTombstones, NOW);
+  markShared(syncState, built.included, built.includedTombstones, NOW, built.settingsHash);
   return built;
 }
 function importInto(history, syncState, text) {
@@ -362,14 +362,16 @@ test('reminder decision queues behind guidance/prompt, shows otherwise', () => {
   assert.equal(shareReminderAction({ entryType: 'other' }), 'none');
 });
 
-test('family sync UI is wired: preview, merge, DIA choice, reminder', () => {
+test('family sync UI is wired: preview, merge, settings review, reminder', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.match(html, /id="syncStatus"/);
   assert.match(html, /id="sharedImportText"/);
   assert.match(html, /id="syncPreview"/);
-  assert.match(html, /id="syncMergeBtn"[^>]*>Merge into my log</);
-  assert.match(html, /id="syncAdoptSettings"/);
+  assert.match(html, /id="syncMergeBtn"[^>]*>OK — merge log and settings</);
+  assert.match(html, /id="syncSettingsList"/);
+  assert.match(html, /id="syncSettingsAcceptAll"/);
+  assert.match(html, /id="syncSettingsAcceptNone"/);
   assert.match(html, /id="shareReminder"/);
   assert.match(html, /Share update/);
   assert.match(html, /Not now/);

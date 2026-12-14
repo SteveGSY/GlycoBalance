@@ -31,11 +31,15 @@ import {
   validateKetoneInput
 } from './ketone.js';
 import {
+  applySharedSettings,
   buildSyncShareMessage,
   clipboardImportAction,
+  diffSharedSettings,
   extractShareTargetText,
   logbookSyncReminder,
   parseSyncShareMessage,
+  settingsSharePending,
+  sharedSettingsHash,
   stripShareTargetParams,
   planSyncMerge,
   shareReminderAction,
@@ -1382,6 +1386,7 @@ function renderSyncStatus() {
   if (!node && !$('logSyncReminder')) return;
   const pending =
     unsyncedEntries(state.history, syncState).length + unsyncedTombstones(syncState).length;
+  const settingsPending = settingsSharePending(state.settings, state.quickCarbs, syncState);
   const parts = [];
   if (syncState.lastSync) {
     const when = new Date(syncState.lastSync.at);
@@ -1404,8 +1409,13 @@ function renderSyncStatus() {
   parts.push(
     pending
       ? `${pending} ${pending === 1 ? 'entry' : 'entries'} not yet shared from this device.`
-      : 'Everything in this log has been shared from this device.'
+      : settingsPending
+        ? 'Settings have changed since the last share and are not yet shared.'
+        : 'Everything in this log and all settings have been shared from this device.'
   );
+  if (pending && settingsPending) {
+    parts.push('Settings have also changed since the last share.');
+  }
   if (node) node.textContent = parts.join(' ');
 
   // Slim reminder at the top of the Logbook tab: unsynced count when
@@ -1420,6 +1430,7 @@ function renderSyncStatus() {
     );
     const reminder = logbookSyncReminder({
       pending,
+      settingsPending,
       lastActivityLabel: lastActivity
         ? `last synced/shared ${new Date(lastActivity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${new Date(lastActivity).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
         : null
@@ -1483,7 +1494,8 @@ async function shareText(title, text, copiedMessage) {
 async function shareFamilyUpdate({ full = false } = {}) {
   const built = buildSyncShareMessage(state.history, state.settings, syncState, {
     full,
-    appVersion: APP_VERSION
+    appVersion: APP_VERSION,
+    quickCarbs: state.quickCarbs
   });
   if (built.tooLarge) {
     toast(
@@ -1493,7 +1505,11 @@ async function shareFamilyUpdate({ full = false } = {}) {
     return 'failed';
   }
   if (!built.text) {
-    toast(full ? 'Nothing logged yet to share' : 'Everything is already shared — no new entries');
+    toast(
+      full
+        ? 'Nothing logged yet to share'
+        : 'Everything is already shared — no new entries or settings changes'
+    );
     return 'failed';
   }
   const result = await shareText(
@@ -1502,7 +1518,7 @@ async function shareFamilyUpdate({ full = false } = {}) {
     'Family update copied — paste it into WhatsApp or any message'
   );
   if (result === 'shared') {
-    markShared(syncState, built.included, built.includedTombstones);
+    markShared(syncState, built.included, built.includedTombstones, Date.now(), built.settingsHash);
     persistSync();
   }
   return result;
@@ -1600,23 +1616,56 @@ function checkSharedMessage() {
     gapNode.hidden = !plan.gap.gap;
     gapNode.textContent = plan.gap.gap ? plan.gap.message : '';
   }
-  // Settings are never silently overwritten: adopting the sender's
-  // insulin-action time/target is an explicit choice, default off.
-  const adoptRow = $('syncAdoptRow');
-  const adoptBox = $('syncAdoptSettings');
-  const diaDiffers = Number(share.dia.toFixed(1)) !== Number(state.settings.dia.toFixed(1));
-  const targetDiffers =
-    Number(share.targetBg.toFixed(1)) !== Number(state.settings.targetBg.toFixed(1));
-  if (adoptRow && adoptBox) {
-    adoptRow.hidden = !diaDiffers && !targetDiffers;
-    adoptBox.checked = false;
+  // Settings review: every difference is listed old -> new and
+  // starts TICKED, so OK imports entries + all settings in one tap.
+  // Unticking is the opt-out per setting. Nothing applies until Merge.
+  const settingsList = $('syncSettingsList');
+  const settingsActions = $('syncSettingsActions');
+  const mergeBtn = $('syncMergeBtn');
+  if (settingsList) settingsList.replaceChildren();
+  let settingsDiff = null;
+  if (!share.settings) {
     setText(
-      'syncAdoptLabel',
-      `Use sender's insulin action ${share.dia.toFixed(1)} h and target ${share.targetBg.toFixed(1)} mmol/L ` +
-        `(yours: ${Number(state.settings.dia).toFixed(1)} h, ${Number(state.settings.targetBg).toFixed(1)} mmol/L). ` +
-        'Active insulin depends on insulin action time, so matching the sender gives the same figure. ' +
-        'Leave unticked to keep your own settings.'
+      'syncSettingsSummary',
+      'No settings in this share (sent by an older version of GlycoBalance) — ' +
+        'entries only; your settings stay as they are.'
     );
+    if (settingsActions) settingsActions.hidden = true;
+    if (mergeBtn) mergeBtn.textContent = 'OK — merge log';
+  } else {
+    settingsDiff = diffSharedSettings(state.settings, state.quickCarbs, share.settings);
+    pendingSyncImport.settingsDiff = settingsDiff;
+    if (!settingsDiff.changes.length) {
+      setText(
+        'syncSettingsSummary',
+        `Settings already match (${settingsDiff.unchangedCount} settings checked).`
+      );
+      if (settingsActions) settingsActions.hidden = true;
+      if (mergeBtn) mergeBtn.textContent = 'OK — merge log';
+    } else {
+      setText(
+        'syncSettingsSummary',
+        `${settingsDiff.changes.length} setting${settingsDiff.changes.length === 1 ? '' : 's'} ` +
+          `differ${settingsDiff.changes.length === 1 ? 's' : ''} — all ticked to start, so OK imports ` +
+          `entries and settings together. Untick any you do not want. ` +
+          `${settingsDiff.unchangedCount} settings already match.`
+      );
+      if (settingsActions) settingsActions.hidden = false;
+      if (mergeBtn) mergeBtn.textContent = 'OK — merge log and settings';
+      if (settingsList) {
+        for (const change of settingsDiff.changes) {
+          const box = el('input', { type: 'checkbox', checked: true });
+          box.dataset.settingId = change.id;
+          box.setAttribute('aria-label', `Accept setting change: ${change.label}`);
+          settingsList.append(
+            el('label', { className: 'sync-setting-change' }, [
+              box,
+              el('span', { textContent: change.label })
+            ])
+          );
+        }
+      }
+    }
   }
   const panel = $('syncPreview');
   if (panel) panel.hidden = false;
@@ -1699,9 +1748,30 @@ function mergePendingSync() {
   const fresh = planSyncMerge(state.history, share, syncState.tombstones);
   state.history = fresh.merged;
   syncState.tombstones = fresh.tombstones;
-  const adopt = $('syncAdoptSettings');
-  if (adopt && adopt.checked) {
-    state.settings = { ...state.settings, dia: share.dia, targetBg: share.targetBg };
+  // Apply only ticked settings (all ticked by default). Re-diff
+  // against current settings in case anything changed while the
+  // preview was open; accepted IDs from the preview still govern.
+  let settingsApplied = 0;
+  if (share.settings) {
+    const acceptedIds = [
+      ...document.querySelectorAll('#syncSettingsList input[type="checkbox"]:checked')
+    ].map((box) => box.dataset.settingId);
+    const applied = applySharedSettings(
+      state.settings,
+      state.quickCarbs,
+      share.settings,
+      acceptedIds
+    );
+    state.settings = applied.settings;
+    state.quickCarbs = applied.quickCarbs;
+    settingsApplied = applied.appliedCount;
+    // Settings count as synced only when the result matches the
+    // sender exactly; a subset keeps them pending to share back.
+    if (
+      sharedSettingsHash(state.settings, state.quickCarbs) === share.settingsHash
+    ) {
+      syncState.lastSharedSettingsHash = share.settingsHash;
+    }
   }
   syncState.lastSync = {
     at: Date.now(),
@@ -1718,12 +1788,17 @@ function mergePendingSync() {
   if (input) input.value = '';
   persist();
   persistSync();
+  renderSettings();
   renderSlotOptions();
+  renderQuickCarbs();
   renderHistory();
   recalculate();
   toast(
     `Merged: ${fresh.added} added, ${fresh.updated} updated/deleted, ` +
-      `${fresh.duplicates} already present`
+      `${fresh.duplicates} already present` +
+      (share.settings
+        ? `, ${settingsApplied} setting${settingsApplied === 1 ? '' : 's'} applied`
+        : '')
   );
 }
 
@@ -1922,6 +1997,16 @@ function bindSettings() {
   $('importSharedBtn').addEventListener('click', checkSharedMessage);
   $('pasteClipboardBtn').addEventListener('click', pasteFromClipboard);
   $('sharedImportText').addEventListener('input', () => setText('sharedImportError', ''));
+  $('syncSettingsAcceptAll').addEventListener('click', () => {
+    document
+      .querySelectorAll('#syncSettingsList input[type="checkbox"]')
+      .forEach((box) => { box.checked = true; });
+  });
+  $('syncSettingsAcceptNone').addEventListener('click', () => {
+    document
+      .querySelectorAll('#syncSettingsList input[type="checkbox"]')
+      .forEach((box) => { box.checked = false; });
+  });
   $('syncMergeBtn').addEventListener('click', mergePendingSync);
   $('syncCancelBtn').addEventListener('click', hideSyncPreview);
   $('shareReminderShareBtn').addEventListener('click', async () => {

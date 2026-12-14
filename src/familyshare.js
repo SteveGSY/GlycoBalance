@@ -7,11 +7,22 @@
  * no server and nothing imports automatically — paste + preview +
  * confirm is the import step.
  *
- * Message shape:
+ * Message shape (v2; v1 messages from older app versions still import,
+ * entries only, with no settings review):
  *   <readable summary + sync instructions>
- *   --- GLYCOBALANCE SHARE v1 ---
+ *   --- GLYCOBALANCE SHARE v2 ---
  *   <base64url compact JSON>.<checksum>
  *   --- END GLYCOBALANCE SHARE ---
+ *
+ * v2 also carries ALL calculation/logging settings (target, insulin
+ * action, dose step, schedule mode, flat ratios, every time slot and
+ * quick-carb presets — there are no credentials in settings, and the
+ * light/dark theme is deliberately excluded as a device-local
+ * appearance choice). Settings never apply silently: the import
+ * preview lists each difference old -> new with a tick box, and only
+ * ticked settings apply on Merge. A last-shared settings hash tracks
+ * whether local settings have changed since the last completed share,
+ * so a settings-only change still produces a share update.
  *
  * Checking algorithm:
  * - Every entry carries a stable unique ID (device-scoped for entries
@@ -40,12 +51,14 @@
  * Tombstones: [id, updatedAge].
  */
 
-import { LIMITS, computeIOB } from './calc.js';
+import { DEFAULT_SLOTS, LIMITS, computeIOB, normalizeSlots } from './calc.js';
+import { normalizeQuickCarbs } from './state.js';
 import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 import { buildLogSummary } from './share.js';
 import { APP_VERSION } from './version.js';
 
-export const SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v1 ---';
+export const SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v2 ---';
+export const LEGACY_SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v1 ---';
 export const SHARE_BLOCK_END = '--- END GLYCOBALANCE SHARE ---';
 /** One WhatsApp message must stay pasteable; sync data is never
  *  silently truncated to fit — oversize full shares are refused with
@@ -99,6 +112,275 @@ function wrapBlock(encoded) {
   const lines = [];
   for (let i = 0; i < encoded.length; i += 72) lines.push(encoded.slice(i, i + 72));
   return lines.join('\n');
+}
+
+
+/* ------------------------------------------------------ settings sync */
+
+/**
+ * All settings that travel in a family share. Audit of state:
+ * settings.{targetBg,dia,roundStep,scheduleMode,flatIcr,flatIsf,slots}
+ * plus quickCarbs presets. There is no dose-cap setting (the 30 U cap
+ * is a hard safety limit in calc.js) and no credential-like field
+ * anywhere in settings. Theme is stored separately and excluded on
+ * purpose: appearance is a per-device choice, not a clinical setting.
+ */
+export const SHARED_SETTINGS_FIELDS = Object.freeze([
+  'targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf', 'slots', 'quickCarbs'
+]);
+const ROUND_STEPS = [0.05, 0.1, 0.5, 1];
+const MAX_SHARED_SLOTS = 24;
+const MAX_SHARED_QUICK_CARBS = 20;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const cleanNum = (v, fallback, lo, hi) => clamp(finite(v) ?? fallback, lo, hi);
+
+/** Canonical settings shape used for hashing, diffing and the payload. */
+export function canonicalSharedSettings(settings, quickCarbs) {
+  const s = settings && typeof settings === 'object' ? settings : {};
+  const slots = normalizeSlots(Array.isArray(s.slots) && s.slots.length ? s.slots : DEFAULT_SLOTS)
+    .slice(0, MAX_SHARED_SLOTS)
+    .map((slot) => ({
+      id: String(slot.id).slice(0, 64),
+      name: String(slot.name).trim().slice(0, 40) || 'Slot',
+      start: TIME_RE.test(slot.start) ? slot.start : '08:00',
+      end: TIME_RE.test(slot.end) ? slot.end : '12:00',
+      icr: round(cleanNum(slot.icr, 10, LIMITS.icr.min, LIMITS.icr.max), 3),
+      isf: round(cleanNum(slot.isf, 2.5, LIMITS.isf.min, LIMITS.isf.max), 3)
+    }));
+  return {
+    targetBg: round(cleanNum(s.targetBg, 5.5, LIMITS.targetBg.min, LIMITS.targetBg.max), 3),
+    dia: round(cleanNum(s.dia, 4, LIMITS.dia.min, LIMITS.dia.max), 3),
+    roundStep: ROUND_STEPS.includes(finite(s.roundStep)) ? finite(s.roundStep) : 0.05,
+    scheduleMode: s.scheduleMode === '24h' ? '24h' : 'slots',
+    flatIcr: round(cleanNum(s.flatIcr, 10, LIMITS.icr.min, LIMITS.icr.max), 3),
+    flatIsf: round(cleanNum(s.flatIsf, 2.5, LIMITS.isf.min, LIMITS.isf.max), 3),
+    slots,
+    quickCarbs: normalizeQuickCarbs(quickCarbs)
+      .slice(0, MAX_SHARED_QUICK_CARBS)
+      .map((q) => ({
+        label: String(q.label).trim().slice(0, 40) || 'Preset',
+        carbs: clamp(Math.round(q.carbs), 1, 300)
+      }))
+  };
+}
+
+export function sharedSettingsHash(settings, quickCarbs) {
+  return shareHash(JSON.stringify(canonicalSharedSettings(settings, quickCarbs)));
+}
+
+/** True when local settings differ from the last completed share. */
+export function settingsSharePending(settings, quickCarbs, syncState) {
+  return sharedSettingsHash(settings, quickCarbs) !== (syncState && syncState.lastSharedSettingsHash);
+}
+
+function compactSharedSettings(canonical) {
+  return [
+    canonical.targetBg,
+    canonical.dia,
+    canonical.roundStep,
+    canonical.scheduleMode === '24h' ? 1 : 0,
+    canonical.flatIcr,
+    canonical.flatIsf,
+    canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf]),
+    canonical.quickCarbs.map((q) => [q.label, q.carbs])
+  ];
+}
+
+function failSettings(label) {
+  fail(`Shared data has invalid settings (${label}). Nothing was merged.`);
+}
+
+/**
+ * Strictly validate the compact settings block. Unlike migrate(),
+ * which clamps old local data so it can load, shared clinical values
+ * are rejected whole when out of range — never silently clamped into
+ * a different dose calculation.
+ */
+function validateSharedSettings(raw) {
+  if (!Array.isArray(raw) || raw.length !== 8) failSettings('shape');
+  const [targetBg, dia, roundStep, mode, flatIcr, flatIsf, slots, quickCarbs] = raw;
+  const inRange = (v, lo, hi) => finite(v) !== null && v >= lo && v <= hi;
+  if (!inRange(targetBg, LIMITS.targetBg.min, LIMITS.targetBg.max)) failSettings('target glucose');
+  if (!inRange(dia, LIMITS.dia.min, LIMITS.dia.max)) failSettings('insulin action time');
+  if (!ROUND_STEPS.includes(roundStep)) failSettings('dose step');
+  if (mode !== 0 && mode !== 1) failSettings('schedule mode');
+  if (!inRange(flatIcr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('flat carb ratio');
+  if (!inRange(flatIsf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('flat correction factor');
+  if (!Array.isArray(slots) || !slots.length || slots.length > MAX_SHARED_SLOTS) failSettings('time slots');
+  const slotIds = new Set();
+  const cleanSlots = slots.map((row) => {
+    if (!Array.isArray(row) || row.length !== 6) failSettings('time slot');
+    const [id, name, start, end, icr, isf] = row;
+    if (typeof id !== 'string' || !id || id.length > 64 || /[\s<>"']/.test(id)) failSettings('slot ID');
+    if (slotIds.has(id)) failSettings('duplicated slot ID');
+    slotIds.add(id);
+    if (typeof name !== 'string' || !name.trim() || name.length > 40) failSettings('slot name');
+    if (!TIME_RE.test(start) || !TIME_RE.test(end)) failSettings('slot times');
+    if (!inRange(icr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('slot carb ratio');
+    if (!inRange(isf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('slot correction factor');
+    return { id, name: name.trim(), start, end, icr: round(icr, 3), isf: round(isf, 3) };
+  });
+  if (!Array.isArray(quickCarbs) || !quickCarbs.length || quickCarbs.length > MAX_SHARED_QUICK_CARBS) {
+    failSettings('quick carb presets');
+  }
+  const cleanQuick = quickCarbs.map((row) => {
+    if (!Array.isArray(row) || row.length !== 2) failSettings('quick carb preset');
+    const [label, carbs] = row;
+    if (typeof label !== 'string' || !label.trim() || label.length > 40) failSettings('preset label');
+    if (!Number.isInteger(carbs) || carbs < 1 || carbs > 300) failSettings('preset carbs');
+    return { label: label.trim(), carbs };
+  });
+  return {
+    targetBg: round(targetBg, 3),
+    dia: round(dia, 3),
+    roundStep,
+    scheduleMode: mode === 1 ? '24h' : 'slots',
+    flatIcr: round(flatIcr, 3),
+    flatIsf: round(flatIsf, 3),
+    slots: cleanSlots,
+    quickCarbs: cleanQuick
+  };
+}
+
+const fmtSettingNum = (n) => String(round(n, 3));
+const fmtQuickCarbs = (list) => list.map((q) => `${q.label} ${q.carbs} g`).join(', ');
+
+/**
+ * Human-readable settings diff for the import preview. Every changed
+ * setting is one tickable item (per-field for slots); unchanged
+ * settings are counted only. All items start ticked in the UI, so
+ * OK/Merge imports entries + all settings in one tap.
+ */
+export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming) {
+  const current = canonicalSharedSettings(currentSettings, currentQuickCarbs);
+  const next = canonicalSharedSettings(
+    incoming,
+    incoming && incoming.quickCarbs
+  );
+  const changes = [];
+  let unchangedCount = 0;
+  const compare = (id, label, from, to, format = fmtSettingNum) => {
+    if (from === to) unchangedCount++;
+    else changes.push({ id, label: `${label}: ${format(from)} → ${format(to)}` });
+  };
+  compare('targetBg', 'Target glucose (mmol/L)', current.targetBg, next.targetBg);
+  compare('dia', 'Insulin action time (h)', current.dia, next.dia);
+  compare('roundStep', 'Dose rounding step (U)', current.roundStep, next.roundStep);
+  compare(
+    'scheduleMode',
+    'Ratio schedule',
+    current.scheduleMode,
+    next.scheduleMode,
+    (v) => (v === '24h' ? '24-hour flat' : 'Time-of-day slots')
+  );
+  compare('flatIcr', '24-hour carb ratio (ICR, g per unit)', current.flatIcr, next.flatIcr);
+  compare('flatIsf', '24-hour correction factor (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
+  if (JSON.stringify(current.quickCarbs) === JSON.stringify(next.quickCarbs)) unchangedCount++;
+  else {
+    changes.push({
+      id: 'quickCarbs',
+      label: `Quick carb presets: ${fmtQuickCarbs(current.quickCarbs)} → ${fmtQuickCarbs(next.quickCarbs)}`
+    });
+  }
+
+  const currentById = new Map(current.slots.map((s) => [s.id, s]));
+  const nextById = new Map(next.slots.map((s) => [s.id, s]));
+  for (const slot of next.slots) {
+    const mine = currentById.get(slot.id);
+    if (!mine) {
+      changes.push({
+        id: `slot-added:${slot.id}`,
+        label:
+          `New time slot “${slot.name}” ${slot.start}–${slot.end}, ` +
+          `ICR ${fmtSettingNum(slot.icr)} g per unit, ISF ${fmtSettingNum(slot.isf)} mmol/L per unit — add it`
+      });
+      continue;
+    }
+    compare(`slot:${slot.id}:name`, 'Time slot name', mine.name, slot.name, (v) => `“${v}”`);
+    // Meal times are one tickable setting, shown as a whole window so
+    // a shifted breakfast reads "Breakfast meal time: 06:00–10:00 →
+    // 07:00–11:00", never as two separate half-changes.
+    compare(
+      `slot:${slot.id}:times`,
+      `${mine.name} meal time`,
+      `${mine.start}–${mine.end}`,
+      `${slot.start}–${slot.end}`,
+      (v) => v
+    );
+    compare(`slot:${slot.id}:icr`, `${mine.name} carb ratio (ICR, g per unit)`, mine.icr, slot.icr);
+    compare(
+      `slot:${slot.id}:isf`,
+      `${mine.name} correction factor (ISF, mmol/L per unit)`,
+      mine.isf,
+      slot.isf
+    );
+  }
+  for (const slot of current.slots) {
+    if (!nextById.has(slot.id)) {
+      changes.push({
+        id: `slot-removed:${slot.id}`,
+        label: `Remove time slot “${slot.name}” ${slot.start}–${slot.end}`
+      });
+    }
+  }
+  const commonCurrentOrder = current.slots.filter((s) => nextById.has(s.id)).map((s) => s.id);
+  const commonNextOrder = next.slots.filter((s) => currentById.has(s.id)).map((s) => s.id);
+  if (JSON.stringify(commonCurrentOrder) === JSON.stringify(commonNextOrder)) unchangedCount++;
+  else changes.push({ id: 'slots-order', label: 'Time slot order changed to match the sender' });
+
+  return { changes, unchangedCount, current, incoming: next };
+}
+
+/**
+ * Apply only the accepted (ticked) setting changes. Rejected settings
+ * keep the recipient's values. Returns app-shaped settings/quickCarbs.
+ */
+export function applySharedSettings(currentSettings, currentQuickCarbs, incoming, acceptedIds) {
+  const accepted = new Set(acceptedIds || []);
+  const { changes, current, incoming: next } = diffSharedSettings(
+    currentSettings,
+    currentQuickCarbs,
+    incoming
+  );
+  const applied = changes.filter((c) => accepted.has(c.id)).map((c) => c.id);
+  const result = JSON.parse(JSON.stringify(current));
+  for (const field of ['targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf']) {
+    if (accepted.has(field)) result[field] = next[field];
+  }
+  if (accepted.has('quickCarbs')) result.quickCarbs = JSON.parse(JSON.stringify(next.quickCarbs));
+
+  let slots = result.slots.filter(
+    (slot) => !(accepted.has(`slot-removed:${slot.id}`) && !next.slots.some((s) => s.id === slot.id))
+  );
+  for (const slot of next.slots) {
+    const mine = slots.find((s) => s.id === slot.id);
+    if (!mine) {
+      if (accepted.has(`slot-added:${slot.id}`)) slots.push({ ...slot });
+      continue;
+    }
+    for (const field of ['name', 'icr', 'isf']) {
+      if (accepted.has(`slot:${slot.id}:${field}`)) mine[field] = slot[field];
+    }
+    if (accepted.has(`slot:${slot.id}:times`)) {
+      mine.start = slot.start;
+      mine.end = slot.end;
+    }
+  }
+  if (accepted.has('slots-order')) {
+    const rank = new Map(next.slots.map((s, i) => [s.id, i]));
+    slots = slots
+      .map((slot, i) => ({ slot, i }))
+      .sort((a, b) => (rank.get(a.slot.id) ?? 1000 + a.i) - (rank.get(b.slot.id) ?? 1000 + b.i))
+      .map(({ slot }) => slot);
+  }
+  // Never leave the app with no slot: if accepted removals emptied the
+  // list (and no addition was accepted), keep the recipient's first.
+  if (!slots.length) slots = [{ ...current.slots[0] }];
+  result.slots = slots;
+
+  const { quickCarbs, ...settings } = result;
+  return { settings, quickCarbs, applied, appliedCount: applied.length };
 }
 
 /* ------------------------------------------------------- unsynced state */
@@ -186,7 +468,7 @@ function compactPayload(entries, tombstones, meta) {
     ];
   });
   return {
-    v: 1,
+    v: 2,
     app: meta.app,
     at: meta.at,
     dev: meta.dev,
@@ -195,6 +477,8 @@ function compactPayload(entries, tombstones, meta) {
     latest: meta.latest,
     dia: meta.dia,
     target: meta.target,
+    set: compactSharedSettings(meta.settings),
+    setHash: meta.settingsHash,
     w: windows,
     d: devices,
     e: compact,
@@ -211,14 +495,19 @@ function encodePayload(payload) {
 /**
  * Build a sync share message.
  * @param {Array} history sender's full log
- * @param {object} settings sender settings (DIA/target travel in payload)
- * @param {object} syncState {deviceId, shared, tombstones, sharedTombstones}
- * @param {object} [options] {now, full=false, appVersion, maxLength}
+ * @param {object} settings sender settings (ALL settings travel)
+ * @param {object} syncState {deviceId, shared, tombstones,
+ *   sharedTombstones, lastSharedSettingsHash}
+ * @param {object} [options] {now, full=false, appVersion, maxLength,
+ *   quickCarbs}
  * @returns {{text:string|null, payload:object|null, included:Array,
  *   includedTombstones:Array, full:boolean, tooLarge:boolean,
- *   size:number, activeInsulin:number}}
+ *   size:number, activeInsulin:number, settingsHash:string,
+ *   settingsChanged:boolean}}
  *   Incremental (default): only unsynced entries + unsynced
- *   tombstones. Full: the whole history + all tombstones.
+ *   tombstones, plus settings when they changed since the last
+ *   completed share (a settings-only update is still a share).
+ *   Full: the whole history + all tombstones + settings.
  *   text is null when there is nothing to share, or tooLarge when a
  *   full log cannot fit one message (never silently truncated).
  */
@@ -226,8 +515,11 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
   const now = finite(options.now) ?? Date.now();
   const full = options.full === true;
   const maxLength = finite(options.maxLength) ?? SHARE_MESSAGE_MAX_LENGTH;
-  const dia = clamp(finite(settings && settings.dia) ?? 4, LIMITS.dia.min, LIMITS.dia.max);
-  const target = clamp(finite(settings && settings.targetBg) ?? 5.5, LIMITS.targetBg.min, LIMITS.targetBg.max);
+  const canonicalSettings = canonicalSharedSettings(settings, options.quickCarbs);
+  const settingsHash = shareHash(JSON.stringify(canonicalSettings));
+  const settingsChanged = settingsHash !== (syncState && syncState.lastSharedSettingsHash);
+  const dia = canonicalSettings.dia;
+  const target = canonicalSettings.targetBg;
   const all = (Array.isArray(history) ? history : [])
     .filter((e) => validSenderEntry(e) && e.timestamp <= now)
     .sort((a, b) => b.timestamp - a.timestamp);
@@ -237,8 +529,11 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     ? ((syncState && syncState.tombstones) || []).filter((t) => t && t.id)
     : unsyncedTombstones(syncState);
   const activeInsulin = computeIOB(all, { dia }, now);
-  if (!included.length && !includedTombstones.length) {
-    return { text: null, payload: null, included, includedTombstones, full, tooLarge: false, size: 0, activeInsulin };
+  if (!included.length && !includedTombstones.length && !full && !settingsChanged) {
+    return {
+      text: null, payload: null, included, includedTombstones, full,
+      tooLarge: false, size: 0, activeInsulin, settingsHash, settingsChanged
+    };
   }
 
   const payload = compactPayload(included, includedTombstones, {
@@ -249,7 +544,9 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     total: all.length,
     latest: all.length ? all[0].timestamp : null,
     dia,
-    target
+    target,
+    settings: canonicalSettings,
+    settingsHash
   });
 
   const footer =
@@ -270,8 +567,10 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
       footer,
       headerLabel: full
         ? null
-        : `GlycoBalance sync update — ${included.length} new/updated ${included.length === 1 ? 'entry' : 'entries'}` +
-          (includedTombstones.length ? ` and ${includedTombstones.length} deletion${includedTombstones.length === 1 ? '' : 's'}` : '')
+        : included.length || includedTombstones.length
+          ? `GlycoBalance sync update — ${included.length} new/updated ${included.length === 1 ? 'entry' : 'entries'}` +
+            (includedTombstones.length ? ` and ${includedTombstones.length} deletion${includedTombstones.length === 1 ? '' : 's'}` : '')
+          : 'GlycoBalance settings update'
     });
     const note =
       `${full ? 'Full sync share' : 'Sync update'}: ${included.length} ` +
@@ -279,9 +578,15 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
       (includedTombstones.length ? ` plus ${includedTombstones.length} deletion${includedTombstones.length === 1 ? '' : 's'}` : '') +
       `; sender log has ${all.length} ${all.length === 1 ? 'entry' : 'entries'} in total. ` +
       `Active insulin when shared: ${activeInsulin.toFixed(2)} U ` +
-      `(insulin action ${dia.toFixed(1)} h, target ${target.toFixed(1)} mmol/L).`;
+      `(insulin action ${dia.toFixed(1)} h, target ${target.toFixed(1)} mmol/L). ` +
+      'Settings included — you will review any changes before merging.';
+    const summaryText =
+      summary.text ||
+      (full
+        ? 'GlycoBalance full sync share\n\n' + footer
+        : 'GlycoBalance settings update — settings changed since the last share.\n\n' + footer);
     return [
-      summary.text || 'GlycoBalance sync update',
+      summaryText,
       '',
       note,
       SHARE_BLOCK_START,
@@ -298,9 +603,15 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     text = assemble(summaryMaxLength);
   }
   if (text.length > maxLength) {
-    return { text: null, payload, included, includedTombstones, full, tooLarge: true, size: text.length, activeInsulin };
+    return {
+      text: null, payload, included, includedTombstones, full,
+      tooLarge: true, size: text.length, activeInsulin, settingsHash, settingsChanged
+    };
   }
-  return { text, payload, included, includedTombstones, full, tooLarge: false, size: text.length, activeInsulin };
+  return {
+    text, payload, included, includedTombstones, full,
+    tooLarge: false, size: text.length, activeInsulin, settingsHash, settingsChanged
+  };
 }
 
 /* ------------------------------------------------------------ validating */
@@ -342,11 +653,13 @@ export function validateSyncPayload(payload, options = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     fail('That shared message could not be read.');
   }
-  const allowed = new Set(['v', 'app', 'at', 'dev', 'full', 'total', 'latest', 'dia', 'target', 'w', 'd', 'e', 'del', 'ids']);
+  const allowed = new Set(['v', 'app', 'at', 'dev', 'full', 'total', 'latest', 'dia', 'target', 'set', 'setHash', 'w', 'd', 'e', 'del', 'ids']);
   for (const key of Object.keys(payload)) {
     if (!allowed.has(key)) fail('Shared data contains unexpected fields.');
   }
-  if (payload.v !== 1) fail('That share was made by a newer version of GlycoBalance — update the app and try again.');
+  if (payload.v !== 1 && payload.v !== 2) {
+    fail('That share was made by a newer version of GlycoBalance — update the app and try again.');
+  }
   if (typeof payload.app !== 'string' || !/^\d+\.\d+\.\d+$/.test(payload.app)) {
     fail('Shared data has an invalid app version.');
   }
@@ -372,6 +685,22 @@ export function validateSyncPayload(payload, options = {}) {
   }
   const dia = checkNumber(payload.dia, LIMITS.dia.min, LIMITS.dia.max, 'insulin action time');
   const targetBg = checkNumber(payload.target, LIMITS.targetBg.min, LIMITS.targetBg.max, 'target glucose');
+  // Settings: v2 must carry the full validated block + its hash;
+  // v1 (older app) carries none and merges entries only.
+  let sharedSettings = null;
+  let settingsHash = null;
+  if (payload.v === 2) {
+    sharedSettings = validateSharedSettings(payload.set);
+    settingsHash = shareHash(JSON.stringify(sharedSettings));
+    if (payload.setHash !== settingsHash) {
+      fail('That shared message failed its settings integrity check — nothing was merged; ask for a fresh share.');
+    }
+    if (sharedSettings.dia !== round(dia, 3) || sharedSettings.targetBg !== round(targetBg, 3)) {
+      failSettings('insulin action/target mismatch');
+    }
+  } else if ('set' in payload || 'setHash' in payload) {
+    fail('Shared data contains unexpected fields.');
+  }
 
   const checkNames = (list, label) => {
     if (!Array.isArray(list) || list.length > 100) fail(`Shared data has invalid ${label}.`);
@@ -391,7 +720,7 @@ export function validateSyncPayload(payload, options = {}) {
   if (!Array.isArray(payload.del) || payload.del.length > MAX_PAYLOAD_ENTRIES) {
     fail('Shared data has an invalid number of deletions.');
   }
-  if (!payload.e.length && !payload.del.length) {
+  if (!payload.e.length && !payload.del.length && payload.v !== 2) {
     fail('That share contains no entries to merge.');
   }
 
@@ -483,7 +812,7 @@ export function validateSyncPayload(payload, options = {}) {
 
   entries.sort((a, b) => b.timestamp - a.timestamp);
   return {
-    version: 1,
+    version: payload.v,
     appVersion: payload.app,
     sharedAt,
     senderDevice: payload.dev,
@@ -492,6 +821,8 @@ export function validateSyncPayload(payload, options = {}) {
     senderLatest: payload.latest,
     dia,
     targetBg,
+    settings: sharedSettings,
+    settingsHash,
     entries,
     tombstones
   };
@@ -511,7 +842,12 @@ export function parseSyncShareMessage(text, options = {}) {
     if (text.length > MAX_MESSAGE_LENGTH) {
       return { ok: false, error: 'That message is too long to be a GlycoBalance share.' };
     }
-    const starts = text.split(SHARE_BLOCK_START).length - 1;
+    const startMarker = text.includes(SHARE_BLOCK_START)
+      ? SHARE_BLOCK_START
+      : LEGACY_SHARE_BLOCK_START;
+    const starts =
+      text.split(SHARE_BLOCK_START).length - 1 +
+      (text.split(LEGACY_SHARE_BLOCK_START).length - 1);
     const ends = text.split(SHARE_BLOCK_END).length - 1;
     if (starts === 0 || ends === 0) {
       return {
@@ -525,7 +861,7 @@ export function parseSyncShareMessage(text, options = {}) {
     if (starts > 1 || ends > 1) {
       return { ok: false, error: 'That paste contains more than one share — paste one message at a time.' };
     }
-    const start = text.indexOf(SHARE_BLOCK_START) + SHARE_BLOCK_START.length;
+    const start = text.indexOf(startMarker) + startMarker.length;
     const end = text.indexOf(SHARE_BLOCK_END);
     if (end <= start) return { ok: false, error: 'That shared message looks damaged — ask for a fresh share. Nothing was merged.' };
     const block = text.slice(start, end).replace(/\s+/g, '');
@@ -564,7 +900,7 @@ export function parseSyncShareMessage(text, options = {}) {
 export function hasSyncShareBlock(text) {
   return (
     typeof text === 'string' &&
-    text.includes(SHARE_BLOCK_START) &&
+    (text.includes(SHARE_BLOCK_START) || text.includes(LEGACY_SHARE_BLOCK_START)) &&
     text.includes(SHARE_BLOCK_END)
   );
 }
@@ -804,13 +1140,18 @@ export function shareReminderAction({ entryType, guidanceOpen = false, promptOpe
  * Tapping the bar opens the Sync tab either way.
  * @returns {{tone:'pending'|'synced', text:string}}
  */
-export function logbookSyncReminder({ pending = 0, lastActivityLabel = null } = {}) {
+export function logbookSyncReminder({ pending = 0, settingsPending = false, lastActivityLabel = null } = {}) {
   const count = Number.isFinite(pending) && pending > 0 ? Math.floor(pending) : 0;
   if (count > 0) {
     return {
       tone: 'pending',
-      text: `Remember to sync — ${count} ${count === 1 ? 'entry' : 'entries'} not yet shared`
+      text:
+        `Remember to sync — ${count} ${count === 1 ? 'entry' : 'entries'} not yet shared` +
+        (settingsPending ? ', settings changed' : '')
     };
+  }
+  if (settingsPending) {
+    return { tone: 'pending', text: 'Remember to sync — settings changed, not yet shared' };
   }
   if (typeof lastActivityLabel === 'string' && lastActivityLabel.trim()) {
     return { tone: 'synced', text: `Log is synced · ${lastActivityLabel.trim()}` };

@@ -314,6 +314,9 @@ export function saveState(state, storage = globalThis.localStorage) {
  *   deviceId          stable ID stamped into new entry IDs/origin
  *   seqCounter        per-device sequence for gap detection
  *   shared            entryId -> updatedAt last included in a share
+ *   lastSharedSettingsHash  hash of settings last included in a
+ *                     completed share (null = never shared); local
+ *                     settings differing from it are unsynced
  *   tombstones        permanent deletions to propagate [{id, updatedAt}]
  *   sharedTombstones  tombstone id -> updatedAt last shared
  *   lastShareAt       when this device last completed a share
@@ -325,6 +328,7 @@ export function defaultSyncState() {
     deviceId: `dev_${Math.random().toString(36).slice(2, 10)}`,
     seqCounter: 0,
     shared: {},
+    lastSharedSettingsHash: null,
     tombstones: [],
     sharedTombstones: {},
     lastShareAt: null,
@@ -363,6 +367,11 @@ export function normalizeSyncState(raw) {
       typeof raw.deviceId === 'string' && raw.deviceId ? raw.deviceId.slice(0, 64) : base.deviceId,
     seqCounter: Number.isInteger(raw.seqCounter) && raw.seqCounter >= 0 ? raw.seqCounter : 0,
     shared: cleanIdMap(raw.shared),
+    lastSharedSettingsHash:
+      typeof raw.lastSharedSettingsHash === 'string' &&
+      /^[0-9a-f]{8}$/.test(raw.lastSharedSettingsHash)
+        ? raw.lastSharedSettingsHash
+        : null,
     tombstones,
     sharedTombstones: cleanIdMap(raw.sharedTombstones),
     lastShareAt: num(raw.lastShareAt),
@@ -414,7 +423,7 @@ export function nextEntryIdentity(syncState, type, timestamp = Date.now()) {
 }
 
 /** Record that these entry/tombstone versions were shared. */
-export function markShared(syncState, entries, tombstones, sharedAt = Date.now()) {
+export function markShared(syncState, entries, tombstones, sharedAt = Date.now(), settingsHash = null) {
   for (const entry of entries || []) {
     if (entry && entry.id) {
       syncState.shared[entry.id] = num(entry.updatedAt) ?? entry.timestamp;
@@ -422,6 +431,9 @@ export function markShared(syncState, entries, tombstones, sharedAt = Date.now()
   }
   for (const t of tombstones || []) {
     if (t && t.id) syncState.sharedTombstones[t.id] = t.updatedAt;
+  }
+  if (typeof settingsHash === 'string' && /^[0-9a-f]{8}$/.test(settingsHash)) {
+    syncState.lastSharedSettingsHash = settingsHash;
   }
   syncState.lastShareAt = sharedAt;
   return syncState;

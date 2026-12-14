@@ -141,12 +141,29 @@ export a JSON backup (Settings → Data) and import it there.
     full/update, entry counts, latest entry time, hash of entry
     IDs) and a checksum; a truncated or damaged message fails its
     integrity check and merges nothing.
-  - Settings: the sender's insulin-action time (DIA) and target
-    travel in the message but never silently overwrite the
-    recipient's. If they differ, the preview offers an unticked
-    choice to adopt them, with wording that active insulin depends
-    on DIA — matching the sender gives the same active-insulin
-    figure; leaving it unticked keeps your own settings.
+  - Settings: ALL settings travel in every share — target glucose,
+    insulin-action time (DIA), dose rounding step, schedule mode,
+    24-hour flat ICR/ISF, every time slot (name, times, ICR, ISF)
+    and quick-carb presets. (There are no credentials in settings;
+    the light/dark theme is excluded as a per-device appearance
+    choice, and the 30 U dose cap is a fixed safety limit, not a
+    setting.) Settings never apply silently: the import preview
+    lists every difference old -> new ("Breakfast carb ratio (ICR):
+    10 -> 12 g per unit"), each with a tick box, ALL TICKED to
+    start, so the OK button ("OK — merge log and settings") imports
+    entries and settings in one tap; unticking a setting (or
+    "Accept none") keeps the recipient's value for it, and
+    "Accept all" re-ticks everything. Unchanged settings are
+    counted ("12 settings already match"). Changing settings
+    locally marks them unsynced (a last-shared settings hash is
+    tracked), so the next share update includes them even with no
+    new entries; the Logbook reminder and Sync status say when
+    settings are waiting to be shared. Shares from older app
+    versions (no settings block) still import entries only, and
+    the preview says so. The reverse is not true: a settings share
+    (v4.21+) needs GlycoBalance v4.21 or newer on the receiving
+    phone — an older app cannot read the new block, so family
+    should update first (the app checks for updates itself).
   - Known limits of message-based sync: it is only as current as
     the last message actually sent and merged — there is no live
     connection, so a dose logged on one phone is invisible on
@@ -241,7 +258,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.20.0`). The app also checks for a newer version itself: on
+(e.g. `v4.21.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and hourly while open, it
 fetches the static `version.json` from the same site that served it
 (no server, no cost, nothing sent). The service worker treats

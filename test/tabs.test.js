@@ -73,7 +73,8 @@ test('sync tab holds all share/import controls with their original IDs', () => {
     'syncStatus', 'shareFamilyBtn', 'shareFullBtn', 'shareSummaryBtn', 'shareBackupBtn',
     'sharedImportText', 'sharedImportError', 'pasteClipboardBtn', 'importSharedBtn',
     'syncPreview', 'syncPreviewTitle', 'syncPreviewBody', 'syncPreviewGap',
-    'syncAdoptRow', 'syncAdoptSettings', 'syncAdoptLabel', 'syncMergeBtn', 'syncCancelBtn'
+    'syncSettingsReview', 'syncSettingsSummary', 'syncSettingsList',
+    'syncSettingsAcceptAll', 'syncSettingsAcceptNone', 'syncMergeBtn', 'syncCancelBtn'
   ]) {
     assert.ok(sync.includes(`id="${syncId}"`), `${syncId} on Sync tab`);
     assert.equal(html.split(`id="${syncId}"`).length - 1, 1, `${syncId} appears once`);
