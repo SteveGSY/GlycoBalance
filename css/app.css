@@ -2038,3 +2038,31 @@ dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
 
 /* Launch focus lands on the heading without a visible ring. */
 #appTitle:focus { outline: none; }
+
+/* 15. Meal-time inputs never overlap ---------------------------------------
+   Root cause: grid/flex items default to min-width:auto, so a field
+   cannot shrink below its input's intrinsic width. iOS Safari's native
+   time input has a wide intrinsic minimum, so Start/End boxes overflowed
+   their half-width columns into each other on phones. Fields and inputs
+   may now shrink to their column, and time inputs are sized for HH:MM. */
+.field { min-width: 0; }
+input { min-width: 0; max-width: 100%; }
+.slot-box .grid-2 { gap: 10px; }
+.slot-box input[type="time"] {
+  padding-left: 10px;
+  padding-right: 6px;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+/* WebKit renders the time value in an inner field with its own minimum;
+   let it shrink with the box instead of pushing past it. */
+input[type="time"]::-webkit-datetime-edit { min-width: 0; padding: 0; }
+input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
+@media (max-width: 360px) {
+  /* Very narrow phones: slimmer slot padding buys the time boxes room;
+     Start/End stay side by side, labels above, 48px targets kept. */
+  .slot-box { padding: 12px 10px; }
+  .slot-box .grid-2 { gap: 8px; }
+  .slot-box input[type="time"] { padding-left: 8px; padding-right: 2px; font-size: 0.92rem; }
+}

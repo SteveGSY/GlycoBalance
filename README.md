@@ -403,7 +403,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.31.0`). The app also checks for a newer version itself: on
+(e.g. `v4.32.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved
