@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.16.0
+          <span class="local-pill" id="appVersion" title="App version">v4.17.0
           </span>
         </div>
       </div>
@@ -185,16 +185,48 @@
     <section id="view-log" class="view" role="tabpanel" aria-labelledby="tab-log" tabindex="0" hidden>
       <div class="card">
         <div class="card-title">
-          <span>Logbook</span>
+          <span>Family sync</span>
         </div>
-        <div class="stat-row" id="logStats"></div>
+        <p class="share-note" id="syncStatus" role="status"></p>
         <div class="share-log">
-          <button type="button" class="btn-secondary" id="shareSummaryBtn">Share log summary</button>
-          <p class="share-note">A readable text summary of the last 7 days — pick WhatsApp (or Messages, Mail…) in the share sheet. It does not import automatically anywhere.</p>
+          <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
+          <p class="share-note">Sends only entries not yet shared (plus deletions/updates), as a message — pick WhatsApp in the share sheet. Family then: copy the whole message → open GlycoBalance → Logbook → Import shared message → paste it → check the preview → Merge. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp does not import it automatically — pasting and merging is the sync step.</p>
+          <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
+          <p class="share-note">Sends the whole history in one message — use for a first sync or if family may be missing earlier entries. If the log is too large for one message, the app will say so and point you to the backup file instead of truncating sync data.</p>
+          <button type="button" class="btn-secondary" id="shareSummaryBtn">Share readable summary only</button>
+          <p class="share-note">A readable text summary of the last 7 days, with no sync data. It does not import automatically anywhere.</p>
           <button type="button" class="btn-secondary" id="shareBackupBtn">Share backup file</button>
           <p class="share-note">A backup file only imports if someone manually imports it in GlycoBalance — sending it on WhatsApp does not import it automatically.</p>
           <p class="share-note">Sharing sends your health data to whoever you pick — check the recipient before sending.</p>
         </div>
+        <div class="field shared-import">
+          <label for="sharedImportText">Import shared message</label>
+          <textarea id="sharedImportText" rows="5" placeholder="Paste the whole family-sync message here" autocomplete="off" aria-describedby="sharedImportError"></textarea>
+          <span class="field-error" id="sharedImportError" role="alert"></span>
+        </div>
+        <button type="button" class="btn-secondary" id="importSharedBtn">Check shared message</button>
+        <p class="share-note">Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
+
+        <div class="sync-preview" id="syncPreview" hidden>
+          <div class="card-title card-title--spaced"><span id="syncPreviewTitle" tabindex="-1">Merge preview</span></div>
+          <p class="share-note" id="syncPreviewBody"></p>
+          <p class="sync-gap" id="syncPreviewGap" role="alert" hidden></p>
+          <label class="sync-adopt" id="syncAdoptRow" hidden>
+            <input type="checkbox" id="syncAdoptSettings" />
+            <span id="syncAdoptLabel"></span>
+          </label>
+          <div class="grid-2">
+            <button type="button" class="btn-primary" id="syncMergeBtn">Merge into my log</button>
+            <button type="button" class="btn-secondary" id="syncCancelBtn" style="margin-top:0;">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Logbook</span>
+        </div>
+        <div class="stat-row" id="logStats"></div>
         <div id="historyList"></div>
       </div>
     </section>
@@ -293,6 +325,17 @@
   <div class="undo-bar" id="undoBar" role="status" hidden>
     <span id="undoText"></span>
     <button type="button" class="btn-mini" id="undoLogBtn">Undo</button>
+  </div>
+
+  <!-- Share reminder after every log: non-blocking, dismissible, and
+       queued behind any ketone guidance/prompt so urgent advice is
+       never covered. -->
+  <div class="share-reminder" id="shareReminder" role="status" hidden>
+    <span id="shareReminderText">Share this update with family?</span>
+    <div class="share-reminder-actions">
+      <button type="button" class="btn-mini share-reminder-share" id="shareReminderShareBtn">Share update</button>
+      <button type="button" class="btn-mini" id="shareReminderDismissBtn">Not now</button>
+    </div>
   </div>
 
   <div class="sticky-dose" id="stickyDoseBar">

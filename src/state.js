@@ -9,6 +9,14 @@ import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 export const STORAGE_KEY = 'glycobalance_state_v4';
 const LEGACY_KEYS = ['glycobalance_state_v3', 'glycobalance_state_v2'];
 export const THEME_KEY = 'glycobalance_theme';
+/**
+ * Family-sync bookkeeping (device ID, sequence counter, which entry
+ * versions have been shared, permanent-deletion tombstones, last
+ * sync). Separate from the main state/backup: syncing merges entries
+ * into the one continuous logbook, but this bookkeeping is local to
+ * this device and never travels in a backup file.
+ */
+export const SYNC_STORAGE_KEY = 'glycobalance_sync_v1';
 
 export const DEFAULT_QUICK_CARBS = Object.freeze([
   { label: 'Hypo fix', carbs: 15 },
@@ -77,6 +85,17 @@ function normalizeHistory(list) {
         typeof h.id === 'string' && h.id
           ? h.id.slice(0, 64)
           : `${h.type === 'ketone' || h.type === 'ketone-declined' ? h.type : 'dose'}_${timestamp}_${Math.random().toString(36).slice(2, 8)}`;
+      // Sync fields: updatedAt drives merge winner selection (legacy
+      // entries fall back to their timestamp); seq/origin are the
+      // per-device sequence used for gap detection. Malformed values
+      // are stripped, never trusted.
+      const updatedAtRaw = num(h.updatedAt);
+      const syncFields = {
+        updatedAt:
+          updatedAtRaw !== null && updatedAtRaw > 0 ? updatedAtRaw : deleted && deletedAtRaw ? deletedAtRaw : timestamp,
+        ...(Number.isInteger(h.seq) && h.seq > 0 ? { seq: h.seq } : {}),
+        ...(typeof h.origin === 'string' && h.origin ? { origin: h.origin.slice(0, 64) } : {})
+      };
 
       // Ketone entries are a separate type with no units, so they can
       // never feed the insulin-on-board maths. Out-of-range readings in
@@ -93,6 +112,7 @@ function normalizeHistory(list) {
           // Band is recomputed, never trusted from the file.
           band: ketoneBand(value),
           bg: bg === null ? null : Number(bg.toFixed(1)),
+          ...syncFields,
           ...deletedFields
         };
       }
@@ -107,6 +127,7 @@ function normalizeHistory(list) {
           type: 'ketone-declined',
           timestamp,
           bg: Number(bg.toFixed(1)),
+          ...syncFields,
           ...deletedFields
         };
       }
@@ -125,6 +146,7 @@ function normalizeHistory(list) {
         bg: bg === null ? null : Number(bg.toFixed(1)),
         carbs: carbs === null ? 0 : carbs,
         window: typeof h.window === 'string' ? h.window.slice(0, 40) : '',
+        ...syncFields,
         ...deletedFields
       };
     })
@@ -161,16 +183,18 @@ export function removeHistoryEntry(history, id) {
  */
 export function softDeleteHistoryEntry(history, id, deletedAt = Date.now()) {
   return (Array.isArray(history) ? history : []).map((h) =>
-    h && h.id === id ? { ...h, deleted: true, deletedAt } : h
+    h && h.id === id ? { ...h, deleted: true, deletedAt, updatedAt: deletedAt } : h
   );
 }
 
 /** Bring a soft-deleted entry back: it counts again from now on. */
-export function restoreHistoryEntry(history, id) {
+export function restoreHistoryEntry(history, id, restoredAt = Date.now()) {
   return (Array.isArray(history) ? history : []).map((h) => {
     if (!h || h.id !== id) return h;
     const { deleted, deletedAt, ...rest } = h;
-    return rest;
+    // updatedAt stamps the restore so sync merge can tell it is newer
+    // than the deletion it undoes.
+    return { ...rest, updatedAt: restoredAt };
   });
 }
 
@@ -283,6 +307,132 @@ export function saveState(state, storage = globalThis.localStorage) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Family-sync bookkeeping for this device:
+ *   deviceId          stable ID stamped into new entry IDs/origin
+ *   seqCounter        per-device sequence for gap detection
+ *   shared            entryId -> updatedAt last included in a share
+ *   tombstones        permanent deletions to propagate [{id, updatedAt}]
+ *   sharedTombstones  tombstone id -> updatedAt last shared
+ *   lastShareAt       when this device last completed a share
+ *   lastSync          {at, added, updated, duplicates, sharedAt} of
+ *                     the last merge imported here
+ */
+export function defaultSyncState() {
+  return {
+    deviceId: `dev_${Math.random().toString(36).slice(2, 10)}`,
+    seqCounter: 0,
+    shared: {},
+    tombstones: [],
+    sharedTombstones: {},
+    lastShareAt: null,
+    lastSync: null
+  };
+}
+
+function cleanIdMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw)) {
+    const n = num(value);
+    if (id && id.length <= 64 && n !== null && n > 0) out[id] = n;
+  }
+  return out;
+}
+
+export function normalizeSyncState(raw) {
+  const base = defaultSyncState();
+  if (!raw || typeof raw !== 'object') return base;
+  const tombstones = (Array.isArray(raw.tombstones) ? raw.tombstones : [])
+    .filter((t) => t && typeof t.id === 'string' && t.id && num(t.updatedAt) > 0)
+    .map((t) => ({ id: t.id.slice(0, 64), updatedAt: num(t.updatedAt) }));
+  const lastSync =
+    raw.lastSync && typeof raw.lastSync === 'object' && num(raw.lastSync.at) > 0
+      ? {
+          at: num(raw.lastSync.at),
+          added: Math.max(0, Math.floor(num(raw.lastSync.added) ?? 0)),
+          updated: Math.max(0, Math.floor(num(raw.lastSync.updated) ?? 0)),
+          duplicates: Math.max(0, Math.floor(num(raw.lastSync.duplicates) ?? 0)),
+          sharedAt: num(raw.lastSync.sharedAt)
+        }
+      : null;
+  return {
+    deviceId:
+      typeof raw.deviceId === 'string' && raw.deviceId ? raw.deviceId.slice(0, 64) : base.deviceId,
+    seqCounter: Number.isInteger(raw.seqCounter) && raw.seqCounter >= 0 ? raw.seqCounter : 0,
+    shared: cleanIdMap(raw.shared),
+    tombstones,
+    sharedTombstones: cleanIdMap(raw.sharedTombstones),
+    lastShareAt: num(raw.lastShareAt),
+    lastSync
+  };
+}
+
+export function loadSyncState(storage = globalThis.localStorage) {
+  try {
+    const raw = storage && storage.getItem(SYNC_STORAGE_KEY);
+    return normalizeSyncState(raw ? JSON.parse(raw) : null);
+  } catch {
+    return defaultSyncState();
+  }
+}
+
+/** @returns {boolean} false when the write failed. */
+export function saveSyncState(syncState, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(SYNC_STORAGE_KEY, JSON.stringify(normalizeSyncState(syncState)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearSyncState(storage = globalThis.localStorage) {
+  try {
+    storage.removeItem(SYNC_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Identity for a new entry created on this device: device-scoped
+ * stable ID plus the next per-device sequence number. Mutates the
+ * counter on syncState; caller persists it.
+ */
+export function nextEntryIdentity(syncState, type, timestamp = Date.now()) {
+  syncState.seqCounter = (Number.isInteger(syncState.seqCounter) ? syncState.seqCounter : 0) + 1;
+  const deviceShort = String(syncState.deviceId || 'dev').replace(/^dev_/, '').slice(0, 8);
+  return {
+    id: `${type}_${deviceShort}_${timestamp}_${Math.random().toString(36).slice(2, 8)}`,
+    seq: syncState.seqCounter,
+    origin: syncState.deviceId,
+    updatedAt: timestamp
+  };
+}
+
+/** Record that these entry/tombstone versions were shared. */
+export function markShared(syncState, entries, tombstones, sharedAt = Date.now()) {
+  for (const entry of entries || []) {
+    if (entry && entry.id) {
+      syncState.shared[entry.id] = num(entry.updatedAt) ?? entry.timestamp;
+    }
+  }
+  for (const t of tombstones || []) {
+    if (t && t.id) syncState.sharedTombstones[t.id] = t.updatedAt;
+  }
+  syncState.lastShareAt = sharedAt;
+  return syncState;
+}
+
+/** Remember a permanent deletion so it can propagate on next share. */
+export function recordTombstone(syncState, id, updatedAt = Date.now()) {
+  const existing = syncState.tombstones.find((t) => t.id === id);
+  if (existing) existing.updatedAt = Math.max(existing.updatedAt, updatedAt);
+  else syncState.tombstones.push({ id, updatedAt });
+  return syncState;
 }
 
 export function loadTheme(storage = globalThis.localStorage) {

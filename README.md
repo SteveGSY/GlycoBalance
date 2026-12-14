@@ -1,10 +1,16 @@
 # GlycoBalance v4
 
 UK insulin bolus calculator (mmol/L). Offline-first, **local-only** PWA:
-there is no account, no server and no cloud copy. Settings, dose history
-and quick-carb presets live in this browser's local storage on this device,
-and nothing leaves the device. To move data to another device, export a
-JSON backup (Settings → Data) and import it there.
+there is no account, no server and no cloud copy — deliberately, so
+there is no server cost and the app is independent of an internet
+connection when used as an installed PWA. Settings, dose history,
+quick-carb presets and family-sync bookkeeping live in this browser's
+local storage on this device. Calculating, logging, checking what is
+unsynced and merging an imported sync message all work fully
+offline. The only step that needs a connection is sending the sync
+message itself (e.g. WhatsApp); until then, unsynced entries simply
+wait safely on the device. To move data to another device wholesale,
+export a JSON backup (Settings → Data) and import it there.
 
 ![Calculator](docs/calculator-dark.png)
 
@@ -67,19 +73,72 @@ JSON backup (Settings → Data) and import it there.
   saving (never silently clamped), and time-slot gaps are warned about.
 - Quick-carb presets, light/dark themes, installable and fully usable
   offline.
-- Sharing the log (Logbook → Share log summary / Share backup file):
-  "Share log summary" opens the phone's share sheet with a readable
-  plain-text summary of the last 7 days (doses, ketone readings and
-  declines, newest first; deleted entries included but marked
-  [Deleted]) so it can be sent on WhatsApp, Messages, Mail and so on.
-  Where the share sheet is unavailable the summary is copied to the
-  clipboard instead. The summary is text for a person to read — it
-  does not import automatically anywhere. "Share backup file" shares
-  the JSON backup as a file through the share sheet when supported
-  (otherwise it downloads as before). A backup file only imports if
-  someone manually imports it in GlycoBalance — sending it on WhatsApp
-  does not import it automatically. Sharing sends health data to
-  whoever is picked in the share sheet, so check the recipient.
+- Family sync (Logbook → Family sync): the same continuous log on
+  family phones — for example a parent tracking a child who takes
+  insulin — synchronised by message, with no server. "Share update
+  for family" sends only entries not yet shared from this device
+  (plus deletions/updates, so they propagate), as a WhatsApp-ready
+  message: a readable summary on top and a compact importable block
+  underneath. Family copy the whole message, open GlycoBalance →
+  Logbook → Import shared message, paste it, check the merge
+  preview (new / updated-deleted / already-present counts, date
+  range, shared time) and tap Merge. Entries merge into the one
+  main logbook — active insulin, statistics and the logbook all
+  reflect the merged log. After every dose/ketone/decline log a
+  non-blocking reminder offers "Share update" / "Not now" (queued
+  behind ketone guidance, never covering it). Entries are marked
+  shared only when the share sheet completes without cancellation;
+  that detection is best-effort (the Web Share API resolving means
+  an app was chosen, not that WhatsApp definitely sent it), and a
+  cancelled share leaves entries unsynced for the next update.
+  "Share full log" sends the whole history — for a first sync or
+  when family may be missing earlier entries; if it cannot fit one
+  message the app says so and points to the backup file rather than
+  truncating sync data. The Family sync card shows last synced
+  (when, how many added/updated/already present) and how many
+  entries are not yet shared from this device. Sharing sends health
+  data to whoever is picked in the share sheet, so check the
+  recipient. WhatsApp does not import anything automatically —
+  pasting, previewing and merging is the sync step.
+  - Checking algorithm: every entry has a stable unique ID
+    (device-scoped for entries created since v4.17), so the same
+    entry is never duplicated — importing the same message twice
+    adds nothing the second time, and two phones can sync both
+    ways and converge on the same log. Each entry carries an
+    updated-at time (creation, soft-delete and restore all stamp
+    it); on merge the newer version wins, deleted beats live on a
+    tie, and permanent deletions travel as tombstones so an older
+    share cannot resurrect them. New entries carry a per-device
+    sequence number: if an update arrives but earlier entries from
+    that device are missing here, the preview warns "this looks
+    like an update, not a full log" and suggests asking for a full
+    sync share. Each message carries a manifest (sender device,
+    full/update, entry counts, latest entry time, hash of entry
+    IDs) and a checksum; a truncated or damaged message fails its
+    integrity check and merges nothing.
+  - Settings: the sender's insulin-action time (DIA) and target
+    travel in the message but never silently overwrite the
+    recipient's. If they differ, the preview offers an unticked
+    choice to adopt them, with wording that active insulin depends
+    on DIA — matching the sender gives the same active-insulin
+    figure; leaving it unticked keeps your own settings.
+  - Known limits of message-based sync: it is only as current as
+    the last message actually sent and merged — there is no live
+    connection, so a dose logged on one phone is invisible on
+    another until someone shares and the other merges. If both
+    phones edit/delete the same entry before syncing, the newer
+    updated-at wins and the older change is lost. Entries created
+    before v4.17 have no sequence number, so gap detection for
+    them relies on the empty-log/total-count check. A permanently
+    deleted entry only propagates if a share happens after the
+    deletion (its tombstone travels then). Very large logs may
+    exceed one message for a full share — use the backup file.
+- Sharing a readable summary / backup file (Logbook → Family sync):
+  "Share readable summary only" sends plain text of the last 7 days
+  with no sync data; it does not import automatically anywhere.
+  "Share backup file" shares the JSON backup as a file through the
+  share sheet when supported (otherwise it downloads). A backup
+  file only imports if someone manually imports it in GlycoBalance.
 - Data management: export a JSON backup, import with merge-not-replace
   (logbook entries merge by id; settings are replaced), clear-all behind a
   confirmation. Imported data is validated the same way as stored data:
@@ -122,7 +181,8 @@ src/calc.js         pure maths: IOB, bolus, slots, rounding   (no DOM)
 src/alert.js        banner wording for each result status    (no DOM)
 src/ketone.js       NHS ketone bands + guidance wording      (no DOM)
 src/share.js        plain-text log summary for sharing       (no DOM)
-src/state.js        defaults, migration, localStorage          (no DOM)
+src/familyshare.js  family sync messages + merge checking    (no DOM)
+src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
 test/*.test.js      unit tests (node --test)
 src/version.js      app version shown in the header
@@ -136,14 +196,20 @@ npm run serve     # http://localhost:8080
 ```
 
 There are no dependencies to install and nothing to build: it is a plain
-static site. Host the folder anywhere that serves static files (or open it
-from a local server), and install it from the browser for offline use.
+static site with no external services, fonts or CDN assets. Host the
+folder anywhere that serves static files (or open it from a local
+server), and install it from the browser for offline use. Once
+installed/loaded, calculating, logging, sync-state tracking and
+merge-importing work with no internet connection at all; only
+sending a sync message (WhatsApp etc.) needs connectivity, and
+unsynced entries wait locally until then. There is no server to run
+or pay for.
 
 ## Updates
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.16.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.17.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

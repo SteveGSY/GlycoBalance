@@ -81,7 +81,9 @@ test('long logs are capped with an honest truncation note', () => {
 test('share UI is wired in the logbook with not-auto-imported wording', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(html, /id="shareSummaryBtn"[^>]*>Share log summary</);
+  assert.match(html, /id="shareSummaryBtn"[^>]*>Share readable summary only</);
+  assert.match(html, /id="shareFamilyBtn"[^>]*>Share update for family</);
+  assert.match(html, /id="shareFullBtn"[^>]*>Share full log</);
   assert.match(html, /id="shareBackupBtn"[^>]*>Share backup file</);
   assert.match(
     html,

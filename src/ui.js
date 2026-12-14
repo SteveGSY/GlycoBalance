@@ -30,17 +30,32 @@ import {
   syncKetoneRequirement,
   validateKetoneInput
 } from './ketone.js';
+import {
+  buildSyncShareMessage,
+  parseSyncShareMessage,
+  planSyncMerge,
+  shareReminderAction,
+  unsyncedEntries,
+  unsyncedTombstones
+} from './familyshare.js';
 import { buildLogSummary } from './share.js';
 import { APP_VERSION } from './version.js';
 import {
   DEFAULT_QUICK_CARBS,
   buildExport,
+  clearSyncState,
+  defaultSyncState,
   loadState,
+  loadSyncState,
   loadTheme,
+  markShared,
   mergeHistoryEntries,
+  nextEntryIdentity,
   normalizeQuickCarbs,
+  recordTombstone,
   removeHistoryEntry,
   restoreHistoryEntry,
+  saveSyncState,
   softDeleteHistoryEntry,
   saveState,
   saveTheme
@@ -71,6 +86,18 @@ let logGuardUntil = 0;
 // or the check is explicitly declined for the exact glucose reading on
 // screen. See the pure state machine in src/ketone.js.
 let ketoneRequirement = null;
+// Family-sync bookkeeping for this device (device ID, sequence,
+// shared-entry versions, tombstones, last sync). Merged entries go
+// into state.history as one continuous log; this only tracks what
+// still needs sharing.
+let syncState = loadSyncState();
+// A checked-but-not-yet-merged import, awaiting preview confirmation.
+let pendingSyncImport = null;
+// Share reminder after every log: the entry it belongs to, a queued
+// entry waiting behind ketone guidance/prompt, and its auto-dismiss.
+let shareReminderEntryId = null;
+let pendingShareReminderEntryId = null;
+let shareReminderTimer = null;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -117,6 +144,63 @@ function confirmAction({ title, body, okLabel = 'Confirm' }) {
     dialog.addEventListener('cancel', onCancel);
     dialog.showModal();
   });
+}
+
+/* --------------------------------------------------------- share reminder */
+
+/**
+ * After every dose / ketone / decline log, remind to share an update
+ * with family. Non-blocking and dismissible, auto-dismisses, never
+ * stacks (a newer log replaces it), and queues behind the ketone
+ * guidance / forced-check prompt so urgent advice is never covered.
+ */
+function queueShareReminder(entry) {
+  if (!entry) return;
+  const action = shareReminderAction({
+    entryType: entry.type,
+    guidanceOpen: guidanceIsOpen(),
+    promptOpen: ketonePromptIsOpen()
+  });
+  if (action === 'none') return;
+  if (action === 'queue') {
+    pendingShareReminderEntryId = entry.id;
+    return;
+  }
+  showShareReminder(entry.id);
+}
+
+function showShareReminder(entryId) {
+  const bar = $('shareReminder');
+  if (!bar) return;
+  shareReminderEntryId = entryId;
+  pendingShareReminderEntryId = null;
+  setText('shareReminderText', 'Share this update with family?');
+  bar.hidden = false;
+  clearTimeout(shareReminderTimer);
+  shareReminderTimer = setTimeout(hideShareReminder, 30000);
+}
+
+function hideShareReminder() {
+  clearTimeout(shareReminderTimer);
+  shareReminderEntryId = null;
+  const bar = $('shareReminder');
+  if (bar) bar.hidden = true;
+}
+
+/** Show a queued reminder once guidance/prompt has been dismissed. */
+function flushPendingShareReminder() {
+  if (!pendingShareReminderEntryId) return;
+  if (guidanceIsOpen() || ketonePromptIsOpen()) return;
+  // Only if the entry still exists (not undone/deleted meanwhile).
+  const entry = state.history.find((h) => h.id === pendingShareReminderEntryId);
+  pendingShareReminderEntryId = null;
+  if (entry) showShareReminder(entry.id);
+}
+
+/** Undoing/deleting the logged entry cancels its reminder. */
+function cancelShareReminderForEntry(entryId) {
+  if (pendingShareReminderEntryId === entryId) pendingShareReminderEntryId = null;
+  if (shareReminderEntryId === entryId) hideShareReminder();
 }
 
 /* ----------------------------------------------------------------- theme */
@@ -175,7 +259,10 @@ function switchTab(tab) {
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
 
   if (tab === 'calc') recalculate();
-  if (tab === 'log') renderHistory();
+  if (tab === 'log') {
+    renderSyncStatus();
+    renderHistory();
+  }
   if (tab === 'settings') renderSettings();
 }
 
@@ -366,7 +453,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketonePrompt'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt'
   )) {
     node.inert = true;
   }
@@ -380,7 +467,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketonePrompt'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt'
   )) {
     node.inert = false;
   }
@@ -396,6 +483,8 @@ function hideKetoneGuidance() {
       : $('bgInput');
   guidanceReturnFocus = null;
   back?.focus({ preventScroll: true });
+  // A share reminder queued behind the guidance appears only now.
+  flushPendingShareReminder();
 }
 
 function onGuidanceKeydown(event) {
@@ -479,7 +568,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
   )) {
     node.inert = true;
   }
@@ -493,7 +582,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
   )) {
     node.inert = false;
   }
@@ -506,6 +595,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
       : $('bgInput');
   ketonePromptReturnFocus = null;
   back?.focus({ preventScroll: true });
+  flushPendingShareReminder();
 }
 
 /**
@@ -523,11 +613,12 @@ function declineKetoneCheck() {
   }
   const now = Date.now();
   const entry = {
-    id: `ketone-declined_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    ...nextEntryIdentity(syncState, 'ketone-declined', now),
     type: 'ketone-declined',
     timestamp: now,
     bg: Number(bg.toFixed(1))
   };
+  persistSync();
   state.history.unshift(entry);
   ketoneRequirement = satisfyKetoneCheck(bg, result.status, entry.id, 'ketone-declined');
   persist();
@@ -537,6 +628,7 @@ function declineKetoneCheck() {
   showUndo(entry, `Ketone check declined · glucose ${entry.bg.toFixed(1)} mmol/L`);
   toast('Decline logged — you can log your dose now');
   $('logDoseBtn')?.focus({ preventScroll: true });
+  queueShareReminder(entry);
 }
 
 let ketoneGuardUntil = 0;
@@ -561,7 +653,7 @@ function logKetone(fromPrompt = false) {
   const now = Date.now();
   const guidance = ketoneGuidance(value, now);
   const entry = {
-    id: `ketone_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    ...nextEntryIdentity(syncState, 'ketone', now),
     type: 'ketone',
     timestamp: now,
     ketones: value,
@@ -577,6 +669,7 @@ function logKetone(fromPrompt = false) {
     if (btn && !$('ketoneCard').hidden) btn.disabled = false;
   }, 2500);
 
+  persistSync();
   state.history.unshift(entry);
   // Satisfies the forced check for this exact glucose reading, whether
   // logged from the card or from the full-screen prompt.
@@ -594,6 +687,8 @@ function logKetone(fromPrompt = false) {
   }
   showKetoneGuidance(entry);
   showUndo(entry, `Logged ketones ${value.toFixed(1)} mmol/L`);
+  // Guidance is open, so this queues until it is acknowledged.
+  queueShareReminder(entry);
   // Dose/IOB are unaffected by a ketone entry; recalculate to prove it
   // on screen and keep the sticky dose current.
   recalculate();
@@ -687,6 +782,9 @@ function showUndo(entry, text) {
 function undoLog() {
   if (!lastLoggedId) return;
   const entry = state.history.find((h) => h.id === lastLoggedId);
+  // Undoing the log cancels its share reminder (including a queued
+  // one behind the guidance this undo is about to dismiss).
+  cancelShareReminderForEntry(lastLoggedId);
   state.history = removeHistoryEntry(state.history, lastLoggedId);
   // Undoing the ketone log/decline that satisfied the forced check
   // reinstates the requirement for the glucose still on screen.
@@ -736,7 +834,6 @@ function logDose() {
   const carbs = num($('carbsInput').value);
   const now = Date.now();
   const entry = {
-    id: `dose_${now}_${Math.random().toString(36).slice(2, 8)}`,
     type: 'dose',
     timestamp: now,
     units: Number(units.toFixed(2)),
@@ -748,7 +845,10 @@ function logDose() {
     toast('That dose was just logged', 'error');
     return;
   }
-
+  // Identity/sequence assigned only once the dose will really log,
+  // so refused duplicates never leave sequence gaps.
+  Object.assign(entry, nextEntryIdentity(syncState, 'dose', now));
+  persistSync();
   logGuardUntil = now + 2500;
   setLogButtonsDisabled(true);
   setTimeout(() => setLogButtonsDisabled(false), 2500);
@@ -765,6 +865,7 @@ function logDose() {
   lastSuggestion = '';
   recalculate();
   showUndo(entry);
+  queueShareReminder(entry);
 }
 
 async function deleteEntry(id) {
@@ -793,7 +894,12 @@ async function deleteEntry(id) {
       okLabel: 'Delete permanently'
     });
     if (!ok) return;
+    cancelShareReminderForEntry(id);
     state.history = removeHistoryEntry(state.history, id);
+    // Tombstone so the permanent deletion propagates on next sync
+    // share and an older share cannot resurrect the entry.
+    recordTombstone(syncState, id);
+    persistSync();
     ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, id);
     persist();
     renderHistory();
@@ -817,6 +923,7 @@ async function deleteEntry(id) {
   });
   if (!ok) return;
 
+  cancelShareReminderForEntry(id);
   state.history = softDeleteHistoryEntry(state.history, id);
   // Deleting the entry that satisfied the forced check reinstates it.
   ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, id);
@@ -1225,6 +1332,47 @@ function persist() {
   if (!saveState(state)) {
     toast('Could not save — storage is full or blocked', 'error');
   }
+  renderSyncStatus();
+}
+
+function persistSync() {
+  if (!saveSyncState(syncState)) {
+    toast('Could not save sync state — storage is full or blocked', 'error');
+  }
+  renderSyncStatus();
+}
+
+/** Last-synced / unsynced indicator in the Family sync card. */
+function renderSyncStatus() {
+  const node = $('syncStatus');
+  if (!node) return;
+  const pending =
+    unsyncedEntries(state.history, syncState).length + unsyncedTombstones(syncState).length;
+  const parts = [];
+  if (syncState.lastSync) {
+    const when = new Date(syncState.lastSync.at);
+    parts.push(
+      `Last synced ${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ` +
+        `${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} — ` +
+        `${syncState.lastSync.added} added, ${syncState.lastSync.updated} updated, ` +
+        `${syncState.lastSync.duplicates} already present.`
+    );
+  } else {
+    parts.push('Not synced yet on this device.');
+  }
+  if (syncState.lastShareAt) {
+    const when = new Date(syncState.lastShareAt);
+    parts.push(
+      `Last share sent ${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ` +
+        `${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
+    );
+  }
+  parts.push(
+    pending
+      ? `${pending} ${pending === 1 ? 'entry' : 'entries'} not yet shared from this device.`
+      : 'Everything in this log has been shared from this device.'
+  );
+  node.textContent = parts.join(' ');
 }
 
 function exportData() {
@@ -1241,11 +1389,72 @@ function exportData() {
 }
 
 /**
- * Share the readable log summary via the native share sheet, so
- * WhatsApp (or Messages, Mail…) can be picked there. The text is for
- * a person to read — it does not import automatically anywhere.
- * Fallback where the Web Share API is unavailable: copy to clipboard.
- * Cancelling the share sheet is silent, not an error.
+ * Hand text to the native share sheet (WhatsApp, Messages, Mail…),
+ * falling back to the clipboard. Returns 'shared' | 'copied' |
+ * 'cancelled' | 'failed'. Cancelling is silent, not an error.
+ */
+async function shareText(title, text, copiedMessage) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text });
+      return 'shared';
+    } catch (err) {
+      if (err && err.name === 'AbortError') return 'cancelled';
+      toast('Sharing failed — try copying instead', 'error');
+      return 'failed';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(copiedMessage);
+    return 'copied';
+  } catch {
+    toast('Sharing is not available in this browser', 'error');
+    return 'failed';
+  }
+}
+
+/**
+ * Share a family-sync update (or the full log): readable summary
+ * plus the importable sync block family merge into their logbook.
+ * Entries are marked synced only when the share sheet completes
+ * without cancellation. That detection is best-effort: the Web
+ * Share API resolving means an app was chosen, not that the message
+ * was definitely sent in WhatsApp — duplicates are harmless either
+ * way because merge dedupes by entry ID. A cancelled share leaves
+ * entries unsynced, so the next update includes them again.
+ */
+async function shareFamilyUpdate({ full = false } = {}) {
+  const built = buildSyncShareMessage(state.history, state.settings, syncState, {
+    full,
+    appVersion: APP_VERSION
+  });
+  if (built.tooLarge) {
+    toast(
+      'This log is too large for one message — share the backup file instead. Nothing was truncated.',
+      'error'
+    );
+    return 'failed';
+  }
+  if (!built.text) {
+    toast(full ? 'Nothing logged yet to share' : 'Everything is already shared — no new entries');
+    return 'failed';
+  }
+  const result = await shareText(
+    full ? 'GlycoBalance full log sync' : 'GlycoBalance family update',
+    built.text,
+    'Family update copied — paste it into WhatsApp or any message'
+  );
+  if (result === 'shared') {
+    markShared(syncState, built.included, built.includedTombstones);
+    persistSync();
+  }
+  return result;
+}
+
+/**
+ * Share the readable log summary only (no importable data) via the
+ * native share sheet. It does not import automatically anywhere.
  */
 async function shareLogSummary() {
   const { text } = buildLogSummary(state.history);
@@ -1253,21 +1462,11 @@ async function shareLogSummary() {
     toast('Nothing logged in the last 7 days to share');
     return;
   }
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'GlycoBalance log', text });
-    } catch (err) {
-      if (err && err.name === 'AbortError') return; // user cancelled
-      toast('Sharing failed — try copying instead', 'error');
-    }
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('Log summary copied — paste it into WhatsApp or any message');
-  } catch {
-    toast('Sharing is not available in this browser', 'error');
-  }
+  await shareText(
+    'GlycoBalance log',
+    text,
+    'Log summary copied — paste it into WhatsApp or any message'
+  );
 }
 
 /**
@@ -1292,6 +1491,118 @@ async function shareBackupFile() {
     return;
   }
   exportData();
+}
+
+/* ----------------------------------------------------- family sync merge */
+
+function formatSyncWhen(timestamp) {
+  const when = new Date(timestamp);
+  return `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function hideSyncPreview() {
+  pendingSyncImport = null;
+  const panel = $('syncPreview');
+  if (panel) panel.hidden = true;
+}
+
+/**
+ * Check a pasted family-sync message and show the merge preview.
+ * Nothing merges until Merge is tapped. Corrupt/truncated messages
+ * are rejected whole by the parser (checksum + manifest).
+ */
+function checkSharedMessage() {
+  const input = $('sharedImportText');
+  const result = parseSyncShareMessage(input ? input.value : '');
+  if (!result.ok) {
+    hideSyncPreview();
+    setText('sharedImportError', result.error);
+    toast(result.error, 'error');
+    input?.focus({ preventScroll: true });
+    return;
+  }
+  setText('sharedImportError', '');
+  const share = result.share;
+  const plan = planSyncMerge(state.history, share, syncState.tombstones);
+  pendingSyncImport = { share, plan };
+
+  const rangeText = plan.range
+    ? `Entries from ${formatSyncWhen(plan.range.from)} to ${formatSyncWhen(plan.range.to)}. `
+    : '';
+  setText(
+    'syncPreviewBody',
+    `${share.full ? 'Full sync share' : 'Sync update'} shared ${formatSyncWhen(share.sharedAt)} ` +
+      `from GlycoBalance v${share.appVersion}. ${rangeText}` +
+      `${plan.added} new ${plan.added === 1 ? 'entry' : 'entries'}, ` +
+      `${plan.updated} updated/deleted, ${plan.duplicates} already present ` +
+      `(duplicates are skipped, never doubled). ` +
+      `Sender log has ${share.senderTotal} ${share.senderTotal === 1 ? 'entry' : 'entries'} in total. ` +
+      'Merging makes one continuous log; active insulin, statistics and the logbook will reflect the merged log.'
+  );
+  const gapNode = $('syncPreviewGap');
+  if (gapNode) {
+    gapNode.hidden = !plan.gap.gap;
+    gapNode.textContent = plan.gap.gap ? plan.gap.message : '';
+  }
+  // Settings are never silently overwritten: adopting the sender's
+  // insulin-action time/target is an explicit choice, default off.
+  const adoptRow = $('syncAdoptRow');
+  const adoptBox = $('syncAdoptSettings');
+  const diaDiffers = Number(share.dia.toFixed(1)) !== Number(state.settings.dia.toFixed(1));
+  const targetDiffers =
+    Number(share.targetBg.toFixed(1)) !== Number(state.settings.targetBg.toFixed(1));
+  if (adoptRow && adoptBox) {
+    adoptRow.hidden = !diaDiffers && !targetDiffers;
+    adoptBox.checked = false;
+    setText(
+      'syncAdoptLabel',
+      `Use sender's insulin action ${share.dia.toFixed(1)} h and target ${share.targetBg.toFixed(1)} mmol/L ` +
+        `(yours: ${Number(state.settings.dia).toFixed(1)} h, ${Number(state.settings.targetBg).toFixed(1)} mmol/L). ` +
+        'Active insulin depends on insulin action time, so matching the sender gives the same figure. ' +
+        'Leave unticked to keep your own settings.'
+    );
+  }
+  const panel = $('syncPreview');
+  if (panel) panel.hidden = false;
+  panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('syncPreviewTitle')?.focus({ preventScroll: true });
+}
+
+/** Apply the previewed merge into the one continuous logbook. */
+function mergePendingSync() {
+  if (!pendingSyncImport) return;
+  const { share, plan } = pendingSyncImport;
+  // Re-plan against current history in case anything changed while
+  // the preview was open.
+  const fresh = planSyncMerge(state.history, share, syncState.tombstones);
+  state.history = fresh.merged;
+  syncState.tombstones = fresh.tombstones;
+  const adopt = $('syncAdoptSettings');
+  if (adopt && adopt.checked) {
+    state.settings = { ...state.settings, dia: share.dia, targetBg: share.targetBg };
+  }
+  syncState.lastSync = {
+    at: Date.now(),
+    added: fresh.added,
+    updated: fresh.updated,
+    duplicates: fresh.duplicates,
+    sharedAt: share.sharedAt
+  };
+  // A merged entry that satisfied a forced ketone check may have
+  // been deleted by the merge; safest is to re-ask for this reading.
+  ketoneRequirement = null;
+  hideSyncPreview();
+  const input = $('sharedImportText');
+  if (input) input.value = '';
+  persist();
+  persistSync();
+  renderSlotOptions();
+  renderHistory();
+  recalculate();
+  toast(
+    `Merged: ${fresh.added} added, ${fresh.updated} updated/deleted, ` +
+      `${fresh.duplicates} already present`
+  );
 }
 
 async function importData(file) {
@@ -1349,17 +1660,23 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted) and all settings will be permanently deleted. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings and family-sync bookkeeping will be permanently deleted. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
   const { defaultState } = await import('./state.js');
   state = defaultState();
   ketoneRequirement = null;
+  syncState = defaultSyncState();
+  clearSyncState();
+  hideSyncPreview();
+  hideShareReminder();
+  pendingShareReminderEntryId = null;
   persist();
   renderSlotOptions();
   renderQuickCarbs();
   renderSettings();
+  renderSyncStatus();
   renderHistory();
   recalculate();
   toast('All local data cleared');
@@ -1472,8 +1789,22 @@ function bindSettings() {
   });
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
+  $('shareFamilyBtn').addEventListener('click', () => shareFamilyUpdate());
+  $('shareFullBtn').addEventListener('click', () => shareFamilyUpdate({ full: true }));
   $('shareSummaryBtn').addEventListener('click', shareLogSummary);
   $('shareBackupBtn').addEventListener('click', shareBackupFile);
+  $('importSharedBtn').addEventListener('click', checkSharedMessage);
+  $('sharedImportText').addEventListener('input', () => setText('sharedImportError', ''));
+  $('syncMergeBtn').addEventListener('click', mergePendingSync);
+  $('syncCancelBtn').addEventListener('click', hideSyncPreview);
+  $('shareReminderShareBtn').addEventListener('click', async () => {
+    const result = await shareFamilyUpdate();
+    // Cancelling the share sheet keeps the reminder and entries stay
+    // unsynced; a completed share dismisses it. Clipboard copy also
+    // dismisses the prompt but does not mark entries synced.
+    if (result === 'shared' || result === 'copied') hideShareReminder();
+  });
+  $('shareReminderDismissBtn').addEventListener('click', hideShareReminder);
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', (e) => {
@@ -1530,6 +1861,8 @@ function init() {
   // (e.g. a legacy account block from an older version) does not linger in
   // localStorage. Silent: a blocked store is reported on the next real save.
   saveState(state);
+  // Persist sync bookkeeping (device ID on first run).
+  saveSyncState(syncState);
   applyTheme(loadTheme());
   $('themeToggle').addEventListener('click', cycleTheme);
 
@@ -1540,6 +1873,7 @@ function init() {
 
   renderSlotOptions();
   renderQuickCarbs();
+  renderSyncStatus();
   renderHistory();
   updateIOBDisplay();
 
@@ -1550,6 +1884,7 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       recalculate();
+      renderSyncStatus();
     }
   });
   // Live refresh: recalculate (not just the IOB clock) so the recommended
@@ -1557,7 +1892,11 @@ function init() {
   // boundary passes. recalculate() never rewrites glucose/carbs, and only
   // writes the actual-dose field while it is untouched, so typing is safe.
   setInterval(() => {
-    if (document.visibilityState === 'visible' && currentTab === 'calc') recalculate();
+    if (document.visibilityState !== 'visible') return;
+    if (currentTab === 'calc') recalculate();
+    // Merged-log active insulin is the calculator's IOB, refreshed
+    // above; the logbook sync status stays current while open.
+    if (currentTab === 'log') renderSyncStatus();
   }, 30000);
 
 }

@@ -63,7 +63,9 @@ function formatEntry(entry) {
 /**
  * Build the shareable summary for the last `days` days.
  * @param {Array} history  logbook entries (any order)
- * @param {object} [options] { now = Date.now(), days = 7, maxLength = 3500 }
+ * @param {object} [options] { now = Date.now(), days = 7, maxLength = 3500,
+ *   footer } — footer overrides the closing line (the family-share
+ *   message in familyshare.js uses its own import instructions).
  * @returns {{text: string|null, count: number, truncated: number}}
  *   text is null when there is nothing in range to share.
  */
@@ -81,12 +83,16 @@ export function buildLogSummary(history, options = {}) {
   if (!lines.length) return { text: null, count: 0, truncated: 0 };
 
   const header =
-    `GlycoBalance log — last ${days} days (${formatDay(new Date(from))} to ${formatDay(new Date(now))})\n` +
-    `${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}, newest first. ` +
+    (typeof options.headerLabel === 'string' && options.headerLabel
+      ? options.headerLabel
+      : `GlycoBalance log — last ${days} days (${formatDay(new Date(from))} to ${formatDay(new Date(now))})`) +
+    `\n${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}, newest first. ` +
     'Entries marked [Deleted] do not count as active insulin.';
   const footer =
-    'Shared from GlycoBalance. This is a readable summary for a person — ' +
-    'it does not import automatically anywhere.';
+    typeof options.footer === 'string'
+      ? options.footer
+      : 'Shared from GlycoBalance. This is a readable summary for a person — ' +
+        'it does not import automatically anywhere.';
 
   // Cap the length for a chat message: keep the newest entries and say
   // plainly how many older ones were left out.
