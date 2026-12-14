@@ -36,8 +36,11 @@ import {
   buildExport,
   loadState,
   loadTheme,
+  mergeHistoryEntries,
   normalizeQuickCarbs,
   removeHistoryEntry,
+  restoreHistoryEntry,
+  softDeleteHistoryEntry,
   saveState,
   saveTheme
 } from './state.js';
@@ -774,22 +777,46 @@ async function deleteEntry(id) {
   });
   const isKetone = entry.type === 'ketone';
   const isDeclined = entry.type === 'ketone-declined';
+  const what = isKetone
+    ? `Ketones ${entry.ketones.toFixed(1)} mmol/L logged at ${when}.`
+    : isDeclined
+      ? `Ketone check declined at glucose ${entry.bg.toFixed(1)} mmol/L, logged at ${when}.`
+      : `${entry.units.toFixed(2)} U logged at ${when}.`;
+
+  if (entry.deleted === true) {
+    // Second, separate step: permanent removal of an already-deleted
+    // entry. This is the only per-entry way to make it disappear.
+    const ok = await confirmAction({
+      title: 'Delete this entry permanently?',
+      body: `${what} It is already marked Deleted and does not count towards active insulin or statistics. Permanent deletion removes it from the logbook for good and cannot be undone.`,
+      okLabel: 'Delete permanently'
+    });
+    if (!ok) return;
+    state.history = removeHistoryEntry(state.history, id);
+    ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, id);
+    persist();
+    renderHistory();
+    recalculate();
+    toast('Entry deleted permanently');
+    return;
+  }
+
   const ok = await confirmAction({
     title: isKetone
       ? 'Delete this ketone reading?'
       : isDeclined
         ? 'Delete this ketone decline?'
         : 'Delete this dose?',
-    body: isKetone
-      ? `Ketones ${entry.ketones.toFixed(1)} mmol/L logged at ${when}.`
-      : isDeclined
-        ? `Ketone check declined at glucose ${entry.bg.toFixed(1)} mmol/L, logged at ${when}.`
-        : `${entry.units.toFixed(2)} U logged at ${when}.`,
+    body:
+      `${what} It will stay in the logbook marked Deleted, so you can see it was deleted and restore it if needed. ` +
+      (isKetone || isDeclined
+        ? 'It will no longer count as a completed ketone check.'
+        : 'It will stop counting towards active insulin and dose statistics straight away.'),
     okLabel: 'Delete'
   });
   if (!ok) return;
 
-  state.history = removeHistoryEntry(state.history, id);
+  state.history = softDeleteHistoryEntry(state.history, id);
   // Deleting the entry that satisfied the forced check reinstates it.
   ketoneRequirement = clearKetoneRequirementForEntry(ketoneRequirement, id);
   persist();
@@ -797,10 +824,34 @@ async function deleteEntry(id) {
   recalculate();
   toast(
     entry.type === 'ketone'
-      ? 'Ketone reading deleted'
+      ? 'Ketone reading deleted — shown in logbook as Deleted'
       : entry.type === 'ketone-declined'
-        ? 'Ketone decline deleted'
-        : 'Dose deleted'
+        ? 'Ketone decline deleted — shown in logbook as Deleted'
+        : 'Dose deleted — no longer counts as active insulin'
+  );
+}
+
+function restoreEntry(id) {
+  const entry = state.history.find((h) => h.id === id);
+  if (!entry || entry.deleted !== true) return;
+  state.history = restoreHistoryEntry(state.history, id);
+  // Restoring the ketone log/decline satisfies the forced check again
+  // if the glucose still on screen is the reading it belonged to.
+  if (entry.type === 'ketone' || entry.type === 'ketone-declined') {
+    const bg = num($('bgInput') && $('bgInput').value);
+    if (bg !== null && entry.bg !== null && entry.bg !== undefined && Number(bg.toFixed(1)) === Number(entry.bg.toFixed(1))) {
+      ketoneRequirement = satisfyKetoneCheck(bg, 'high', entry.id, entry.type) || ketoneRequirement;
+    }
+  }
+  persist();
+  renderHistory();
+  recalculate();
+  toast(
+    entry.type === 'ketone'
+      ? 'Ketone reading restored'
+      : entry.type === 'ketone-declined'
+        ? 'Ketone decline restored'
+        : 'Dose restored — counts as active insulin again'
   );
 }
 
@@ -834,6 +885,16 @@ function renderHistory() {
     return;
   }
 
+  const deletedCount = state.history.filter((h) => h.deleted === true).length;
+  if (deletedCount) {
+    list.append(
+      el('p', {
+        className: 'log-deleted-note',
+        textContent: `${deletedCount} deleted ${deletedCount === 1 ? 'entry is' : 'entries are'} shown below marked Deleted — deleted entries do not count towards active insulin or statistics.`
+      })
+    );
+  }
+
   for (const item of state.history) {
     const when = new Date(item.timestamp);
     const details = [
@@ -861,22 +922,66 @@ function renderHistory() {
       if (item.window) main.append(el('span', { className: 'log-window', textContent: `(${item.window})` }));
     }
 
-    const del = el('button', { type: 'button', className: 'btn-danger', textContent: 'Delete' });
+    const isDeleted = item.deleted === true;
+    let mainRow = main;
+    if (isDeleted) {
+      // Badge sits beside the struck-through text, not inside it, so
+      // the line-through never crosses the word Deleted itself.
+      mainRow = el('div', { className: 'log-main-row' }, [
+        main,
+        el('span', { className: 'log-deleted-badge', textContent: 'Deleted' })
+      ]);
+      if (item.deletedAt) {
+        const deletedWhen = new Date(item.deletedAt);
+        details.push(
+          `deleted ${deletedWhen.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${deletedWhen.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+        );
+      }
+    }
+
+    const actions = el('div', { className: 'log-actions' });
+    if (isDeleted) {
+      const restore = el('button', { type: 'button', className: 'btn-mini log-restore', textContent: 'Restore' });
+      restore.setAttribute(
+        'aria-label',
+        isKetone
+          ? `Restore deleted ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
+          : isDeclined
+            ? `Restore deleted ketone check decline from ${details[0]}`
+            : `Restore deleted ${item.units.toFixed(2)} unit dose from ${details[0]}`
+      );
+      restore.addEventListener('click', () => restoreEntry(item.id));
+      actions.append(restore);
+    }
+    const del = el('button', {
+      type: 'button',
+      className: 'btn-danger',
+      textContent: isDeleted ? 'Delete permanently' : 'Delete'
+    });
     del.setAttribute(
       'aria-label',
-      isKetone
-        ? `Delete ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
-        : isDeclined
-          ? `Delete ketone check decline from ${details[0]}`
-          : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
+      isDeleted
+        ? `Delete permanently the deleted entry from ${details[0]}`
+        : isKetone
+          ? `Delete ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
+          : isDeclined
+            ? `Delete ketone check decline from ${details[0]}`
+            : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
     );
     del.addEventListener('click', () => deleteEntry(item.id));
+    actions.append(del);
 
     list.append(
-      el('div', { className: 'log-item' + (isKetone ? ' log-item-ketone' : isDeclined ? ' log-item-ketone-declined' : '') }, [
-        el('div', {}, [main, el('div', { className: 'log-sub', textContent: details.join(' · ') })]),
-        del
-      ])
+      el(
+        'div',
+        {
+          className:
+            'log-item' +
+            (isKetone ? ' log-item-ketone' : isDeclined ? ' log-item-ketone-declined' : '') +
+            (isDeleted ? ' log-item-deleted' : '')
+        },
+        [el('div', {}, [mainRow, el('div', { className: 'log-sub', textContent: details.join(' · ') })]), actions]
+      )
     );
   }
 }
@@ -1148,6 +1253,7 @@ async function importData(file) {
   ).length;
   const incomingKetones = incomingRows.filter((h) => h && h.type === 'ketone').length;
   const incomingDeclined = incomingRows.filter((h) => h && h.type === 'ketone-declined').length;
+  const incomingDeleted = incomingRows.filter((h) => h && h.deleted === true).length;
   const incomingText =
     `${incomingDoses} dose${incomingDoses === 1 ? '' : 's'}` +
     (incomingKetones
@@ -1155,6 +1261,9 @@ async function importData(file) {
       : '') +
     (incomingDeclined
       ? ` and ${incomingDeclined} ketone decline${incomingDeclined === 1 ? '' : 's'}`
+      : '') +
+    (incomingDeleted
+      ? `, including ${incomingDeleted} deleted ${incomingDeleted === 1 ? 'entry' : 'entries'} (deleted entries stay deleted and never count as active insulin)`
       : '');
   const ok = await confirmAction({
     title: 'Import this backup?',
@@ -1165,9 +1274,10 @@ async function importData(file) {
 
   const { migrate } = await import('./state.js');
   const next = migrate(parsed);
-  const byId = new Map(state.history.map((h) => [h.id, h]));
-  for (const h of next.history) byId.set(h.id, h);
-  state.history = [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
+  // Deleted wins over live for the same entry, whichever side it is
+  // on: an old backup can never resurrect a deleted dose into
+  // insulin on board. See mergeHistoryEntries in state.js.
+  state.history = mergeHistoryEntries(state.history, next.history);
   ketoneRequirement = null;
   state.settings = next.settings;
   state.quickCarbs = next.quickCarbs;
@@ -1184,7 +1294,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} and all settings will be deleted. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted) and all settings will be permanently deleted. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;

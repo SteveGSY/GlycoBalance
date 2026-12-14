@@ -63,6 +63,16 @@ function normalizeHistory(list) {
       const timestamp = num(h.timestamp);
       if (timestamp === null || timestamp <= 0) return null;
       const bg = num(h.bg);
+      // Soft-delete flag: only boolean true counts. Anything else
+      // ("true", 1, objects from a hostile/old file) is stripped, so a
+      // malformed row loads as a normal live entry rather than a
+      // half-deleted one. deletedAt is kept only when it is a sane
+      // timestamp; a deleted entry without one still stays deleted.
+      const deleted = h.deleted === true;
+      const deletedAtRaw = num(h.deletedAt);
+      const deletedFields = deleted
+        ? { deleted: true, deletedAt: deletedAtRaw !== null && deletedAtRaw > 0 ? deletedAtRaw : null }
+        : {};
       const id =
         typeof h.id === 'string' && h.id
           ? h.id.slice(0, 64)
@@ -82,7 +92,8 @@ function normalizeHistory(list) {
           ketones: value,
           // Band is recomputed, never trusted from the file.
           band: ketoneBand(value),
-          bg: bg === null ? null : Number(bg.toFixed(1))
+          bg: bg === null ? null : Number(bg.toFixed(1)),
+          ...deletedFields
         };
       }
 
@@ -95,7 +106,8 @@ function normalizeHistory(list) {
           id,
           type: 'ketone-declined',
           timestamp,
-          bg: Number(bg.toFixed(1))
+          bg: Number(bg.toFixed(1)),
+          ...deletedFields
         };
       }
 
@@ -112,14 +124,17 @@ function normalizeHistory(list) {
         units: Number(Math.min(units, LIMITS.units.max).toFixed(2)),
         bg: bg === null ? null : Number(bg.toFixed(1)),
         carbs: carbs === null ? 0 : carbs,
-        window: typeof h.window === 'string' ? h.window.slice(0, 40) : ''
+        window: typeof h.window === 'string' ? h.window.slice(0, 40) : '',
+        ...deletedFields
       };
     })
     .filter(Boolean)
     .sort((a, b) => b.timestamp - a.timestamp);
-  // One row per id (newest wins): duplicates would double-count IOB.
-  const seen = new Set();
-  return rows.filter((h) => (seen.has(h.id) ? false : (seen.add(h.id), true)));
+  // One row per id: duplicates would double-count IOB. If copies of
+  // the same entry disagree about deletion, deleted wins (see
+  // mergeHistoryEntries) so a deleted dose can never be resurrected
+  // into insulin on board by a duplicate row.
+  return mergeHistoryEntries([], rows);
 }
 
 /**
@@ -133,9 +148,65 @@ export function buildExport(state, exportedAt = new Date().toISOString()) {
   return { ...rest, exportedAt };
 }
 
-/** History without one entry (undo / delete). Returns a new array. */
+/** History without one entry (undo / permanent delete). New array. */
 export function removeHistoryEntry(history, id) {
   return (Array.isArray(history) ? history : []).filter((h) => h && h.id !== id);
+}
+
+/**
+ * Soft-delete one entry: it stays in the logbook, marked deleted, and
+ * stops counting towards insulin on board and statistics (calc.js
+ * excludes deleted entries). Undo-after-logging is different — that
+ * removes the entry entirely via removeHistoryEntry.
+ */
+export function softDeleteHistoryEntry(history, id, deletedAt = Date.now()) {
+  return (Array.isArray(history) ? history : []).map((h) =>
+    h && h.id === id ? { ...h, deleted: true, deletedAt } : h
+  );
+}
+
+/** Bring a soft-deleted entry back: it counts again from now on. */
+export function restoreHistoryEntry(history, id) {
+  return (Array.isArray(history) ? history : []).map((h) => {
+    if (!h || h.id !== id) return h;
+    const { deleted, deletedAt, ...rest } = h;
+    return rest;
+  });
+}
+
+/**
+ * Merge two history lists by id (import merge, and de-duplication
+ * within one list). Merge rule for copies of the same entry:
+ *   - deleted beats live, whichever side it came from, so importing
+ *     an older backup can never resurrect a deleted dose into
+ *     insulin on board, and importing a backup where it was deleted
+ *     deletes the live copy here;
+ *   - if both copies are deleted, the newer deletedAt wins;
+ *   - if both are live, the incoming copy wins (existing behaviour).
+ * Result is newest-first by entry timestamp.
+ */
+export function mergeHistoryEntries(existing, incoming) {
+  const byId = new Map();
+  const consider = (entry, isIncoming) => {
+    if (!entry || !entry.id) return;
+    const current = byId.get(entry.id);
+    if (!current) {
+      byId.set(entry.id, entry);
+      return;
+    }
+    const currentDeleted = current.deleted === true;
+    const entryDeleted = entry.deleted === true;
+    if (entryDeleted && !currentDeleted) byId.set(entry.id, entry);
+    else if (currentDeleted && entryDeleted) {
+      if ((num(entry.deletedAt) ?? 0) > (num(current.deletedAt) ?? 0)) byId.set(entry.id, entry);
+    } else if (!currentDeleted && !entryDeleted && isIncoming) {
+      byId.set(entry.id, entry);
+    }
+    // Live incoming over deleted current: keep deleted (never resurrect).
+  };
+  for (const h of Array.isArray(existing) ? existing : []) consider(h, false);
+  for (const h of Array.isArray(incoming) ? incoming : []) consider(h, true);
+  return [...byId.values()].sort((a, b) => b.timestamp - a.timestamp);
 }
 
 /** Coerce anything loaded from disk into a valid state object. */

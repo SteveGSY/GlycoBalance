@@ -30,8 +30,9 @@ JSON backup (Settings → Data) and import it there.
   the logbook ("Ketone check declined", with the glucose; it never
   affects insulin on board or dose statistics). Changing the glucose
   value resets the requirement — a new reading over 14 needs its own
-  check or decline — and undoing/deleting the ketone log or decline
-  reinstates it. After logging ketones the guidance screen still shows;
+  check or decline — and undoing or deleting the ketone log or decline
+  reinstates it (restoring a deleted one satisfies it again if the same
+  glucose reading is still on screen). After logging ketones the guidance screen still shows;
   the dose is never logged automatically behind it, so Log dose is
   tapped again after acknowledging the guidance (same after declining).
   Typing glucose never interrupts; enforcement is only on logging a dose.
@@ -47,7 +48,19 @@ JSON backup (Settings → Data) and import it there.
   level, levels are a guide, and your own care team's plan comes first. See
   [NHS guidance on diabetic ketoacidosis](https://www.nhs.uk/conditions/diabetic-ketoacidosis/).
 - Dose logbook with today / 7-day summaries, an undo option after logging,
-  and a guard against double-tap double-logging.
+  and a guard against double-tap double-logging. Deleting a logbook entry
+  (dose, ketone reading or ketone decline) is a soft delete: the entry
+  stays visible in the logbook, greyed and struck through with a Deleted
+  badge and the time it was deleted, and it stops counting towards
+  active insulin (insulin on board) and dose statistics straight away,
+  even inside the insulin-action window. Restore brings it back and it
+  counts again. A deleted entry can be removed for good with the
+  separate "Delete permanently" button on it, and clear-all wipes
+  everything including deleted entries. Deleted entries are included in
+  backups; on import, deleted beats live for the same entry whichever
+  side it came from, so an older backup can never resurrect a deleted
+  dose into insulin on board. Undo straight after logging is different:
+  it removes the just-logged entry entirely.
 - Phone-friendly calculator: glucose/carbs steppers, a sticky recommended-
   dose bar, and a live refresh every 30 seconds as insulin on board decays.
   Out-of-range clinical settings are rejected with an explanation when
@@ -116,7 +129,7 @@ from a local server), and install it from the browser for offline use.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.14.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.15.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

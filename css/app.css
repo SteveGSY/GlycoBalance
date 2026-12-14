@@ -1262,3 +1262,46 @@ html.guidance-open, body.guidance-open {
 @media print {
   .ketone-card, .ketone-guidance, .ketone-prompt { display: none !important; }
 }
+
+/* Soft-deleted logbook entries: greyed and struck through, but the
+   Deleted badge carries the meaning in words (not colour alone) and
+   text stays at the normal muted contrast so it remains readable in
+   both themes. */
+.log-deleted-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 4px 0 2px;
+}
+.log-item-deleted .log-main {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.log-item-deleted .log-window { color: var(--muted); }
+.log-deleted-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+.log-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.log-actions .btn-mini,
+.log-actions .btn-danger { min-height: 44px; }
+.log-main-row { display: flex; align-items: center; flex-wrap: wrap; }
