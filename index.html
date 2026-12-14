@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.27.0
+          <span class="local-pill" id="appVersion" title="App version">v4.28.0
           </span>
         </div>
       </div>
@@ -139,7 +139,6 @@
       <div class="card">
         <div class="card-title">
           <span>Bolus calculator</span>
-          <span id="activeWindowBadge" class="active-window-badge">—</span>
         </div>
 
         <div class="grid-calc-inputs">
@@ -169,31 +168,33 @@
           <div class="quick-carbs" id="quickCarbsRow"></div>
         </div>
 
-        <table class="dose-table">
-          <caption class="sr-only">Bolus breakdown</caption>
-          <tbody>
-            <tr>
-              <th scope="row">Meal insulin <span class="muted" id="icrUsed">1 U : 10 g</span></th>
-              <td id="mealUnitsCell">0.00 U</td>
-            </tr>
-            <tr>
-              <th scope="row">Correction <span class="muted" id="isfUsed">1 U : 2.5 mmol/L</span></th>
-              <td id="correctionUnitsCell">0.00 U</td>
-            </tr>
-            <tr>
-              <th scope="row">Less insulin on board <span class="muted" id="iobTimingCell"></span></th>
-              <td id="iobCell">0.00 U</td>
-            </tr>
-          </tbody>
-        </table>
-
+        <!-- Recommended dose summary: one card, each fact once.
+             Meal window + range on top, dose dominant in the centre,
+             aligned breakdown rows, ratios as one quiet line. -->
         <div class="dose-hero" id="doseHero">
-          <div class="dose-hero-main">
-            <span class="dose-hero-label">Recommended dose</span>
+          <div class="dose-hero-head">
             <span class="meal-window-title" id="mealWindowTitle">—</span>
-            <span class="meal-window-detail" id="mealWindowDetail">—</span>
+            <span class="meal-window-range" id="mealWindowRange"></span>
           </div>
-          <span class="dose-hero-value" id="totalCell">0.00 U</span>
+          <div class="dose-hero-centre">
+            <span class="dose-hero-label">Recommended dose</span>
+            <span class="dose-hero-value" id="totalCell">0.00 U</span>
+          </div>
+          <dl class="dose-breakdown" aria-label="Bolus breakdown">
+            <div class="dose-breakdown-row">
+              <dt>Meal insulin</dt>
+              <dd id="mealUnitsCell">0.00 U</dd>
+            </div>
+            <div class="dose-breakdown-row">
+              <dt>Correction</dt>
+              <dd id="correctionUnitsCell">0.00 U</dd>
+            </div>
+            <div class="dose-breakdown-row">
+              <dt>Less insulin on board <span class="dose-breakdown-note" id="iobTimingCell"></span></dt>
+              <dd id="iobCell">0.00 U</dd>
+            </div>
+          </dl>
+          <p class="meal-window-detail" id="mealWindowDetail">—</p>
         </div>
 
         <p class="field-error" id="calcWarning" role="status"></p>
@@ -389,7 +390,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.27.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.28.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>

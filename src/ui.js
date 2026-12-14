@@ -862,16 +862,14 @@ function recalculate() {
   // itself, refreshed on every recalculation incl. the 30s tick, so it
   // follows window boundaries and settings changes automatically.
   const mealWindow = mealWindowDisplay(result);
-  setText('activeWindowBadge', mealWindow.title);
   setText('mealWindowTitle', mealWindow.title);
-  setSegmentedText('mealWindowDetail', mealWindow.detail);
+  setText('mealWindowRange', mealWindow.range);
+  setSegmentedText('mealWindowDetail', mealWindow.ratios);
   setText('stickyWindow', mealWindow.sticky);
   const hero = $('doseHero');
   if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
     hero.setAttribute('aria-label', mealWindow.ariaLabel);
   }
-  setText('icrUsed', `1 U : ${result.icr} g`);
-  setText('isfUsed', `1 U : ${result.isf} mmol/L`);
   setText('mealUnitsCell', `${result.mealUnits.toFixed(2)} U`);
   setText('correctionUnitsCell', `${result.correctionUnits > 0 ? '+' : ''}${result.correctionUnits.toFixed(2)} U`);
   setText('iobCell', `−${result.iob.toFixed(2)} U`);
@@ -908,7 +906,7 @@ function updateIOBDisplay() {
       'iobMeta',
       `No insulin on board · ${breakdown.diaHours.toFixed(1)} h action · Updated ${clock(now.getTime())}`
     );
-    setText('iobTimingCell', '· none active');
+    setText('iobTimingCell', 'None active');
   } else {
     const count = breakdown.doses.length;
     setSegmentedText(
@@ -918,7 +916,7 @@ function updateIOBDisplay() {
     );
     setText(
       'iobTimingCell',
-      `· all finished in ${formatDurationMs(breakdown.remainingMs)} (by ${clock(breakdown.finishesAt)})`
+      `All finished in ${formatDurationMs(breakdown.remainingMs)} (by ${clock(breakdown.finishesAt)})`
     );
   }
   // Per-dose timing, collapsible so the card stays compact with many

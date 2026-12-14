@@ -94,7 +94,7 @@ test('resolveActiveSlot selection metadata matches the slot maths uses', () => {
   assert.equal(resolveActiveSlot(settings, at(12), 'nope').name, 'Lunch');
 });
 
-test('hero, badge and sticky bar carry the meal window prominently', () => {
+test('dose summary card and sticky bar carry the meal window prominently', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
@@ -102,15 +102,17 @@ test('hero, badge and sticky bar carry the meal window prominently', () => {
   assert.match(html, /id="mealWindowTitle"/);
   assert.match(html, /id="mealWindowDetail"/);
   assert.match(html, /id="stickyWindow"/);
-  assert.match(html, /class="active-window-badge"/);
-  assert.doesNotMatch(html, /id="activeWindowBadge" class="muted"/);
+  // No duplicate window badge in the card title: the summary card
+  // head is the one place the window is named in the dose area.
+  assert.doesNotMatch(html, /activeWindowBadge/);
+  assert.match(html, /id="mealWindowRange"/);
 
   // Large, bold title; detail readable; status ink reused on hero.
-  assert.match(css, /\.meal-window-title \{[^}]*font-size: 1\.45rem;[^}]*font-weight: 850;/s);
-  assert.match(css, /\.meal-window-detail \{[^}]*font-size: 0\.92rem;/s);
+  assert.match(css, /\.meal-window-title \{[^}]*font-size: 1\.3rem;[^}]*font-weight: 850;/s);
+  assert.match(css, /\.meal-window-detail \{[^}]*font-size: 0\.84rem;/s);
   for (const status of ['in-range', 'below-target', 'high', 'hypo', 'ketone']) {
-    assert.match(css, new RegExp(`\\.dose-hero\\.${status} \\.meal-window-title`));
-    assert.match(css, new RegExp(`\\.dose-hero\\.${status} \\.meal-window-detail`));
+    // Status ink is inherited by the whole card (AA pairing).
+    assert.match(css, new RegExp(`\\.dose-hero\\.${status} \\{[^}]*color: var\\(--status-${status}-ink\\);`));
   }
 
   // Rendered from the calculation result on every recalculation.

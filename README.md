@@ -25,6 +25,10 @@ export a JSON backup (Settings → Data) and import it there.
   neutral (ketone card hidden, that reading's ketone/stacking state
   reset) with focus back in the glucose field.
 
+- Recommended dose is one clean summary card: meal window and its time
+  range on top, the dose as the single dominant number in the centre,
+  aligned meal/correction/insulin-on-board breakdown rows underneath, and
+  the ratios used as one quiet line — each fact shown once.
 - Meal + correction bolus with insulin on board (linear decay over your
   configured insulin-action time), time-of-day ratio slots or a 24-hour
   flat ratio, and rounding to your pen/pump dose step. The insulin-on-board
@@ -355,7 +359,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.27.0`). The app also checks for a newer version itself: on
+(e.g. `v4.28.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

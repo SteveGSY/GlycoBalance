@@ -713,97 +713,131 @@ input[aria-invalid="true"] { border-color: var(--red); }
 }
 .slot-warning:empty { display: none; }
 
-/* 6. Tables & history ------------------------------------------------------ */
-.dose-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-.dose-table th { text-align: left; font-weight: 600; color: var(--text-secondary); padding: 9px 2px; border-bottom: 1px solid var(--border); }
-.dose-table td { padding: 9px 2px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
-.dose-table td:last-child { text-align: right; font-weight: 700; color: var(--text); }
-.dose-table tr:last-child th, .dose-table tr:last-child td { border-bottom: none; }
-
-/* Active meal window in the calculator card title: a clear pill, not
-   small grey text, so Lunch / Tea / Supper is obvious at a glance. */
-.active-window-badge {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  padding: 4px 12px;
-  white-space: nowrap;
-  max-width: 62%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Hero recommended dose: the number that matters, breakdown stays small.
-   The meal window in force sits large beside it, with its time range
-   and the ratios this calculation used. */
+/* 6. Recommended dose summary & history -----------------------------------
+   One clean card, each fact once: meal window + range on top, the dose
+   dominant in the centre, aligned breakdown rows, ratios as one quiet
+   line. Status colour fills the card; every text element inherits the
+   verified status ink so contrast holds on every background. */
 .dose-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: var(--space-3);
-  padding: 16px 18px;
+  margin-top: var(--space-4);
+  padding: 18px 20px 16px;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+  text-align: center;
 }
-.dose-hero-main {
+.dose-hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.meal-window-title {
+  font-size: 1.3rem;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.meal-window-range {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.meal-window-range:empty { display: none; }
+.dose-hero-centre {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
-  min-width: 0;
+  padding: 14px 0 12px;
 }
 .dose-hero-label {
   font-size: 0.74rem;
   text-transform: uppercase;
-  letter-spacing: 0.075em;
+  letter-spacing: 0.09em;
   font-weight: 750;
-  color: var(--text-secondary);
+  opacity: 0.85;
 }
-.meal-window-title {
-  font-size: 1.45rem;
+.dose-hero-value {
+  font-size: 3.4rem;
   font-weight: 850;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  overflow-wrap: anywhere;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dose-breakdown {
+  margin: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  text-align: left;
+}
+.dose-breakdown-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.dose-breakdown-row:last-child { border-bottom: none; }
+.dose-breakdown dt {
+  font-size: 0.92rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.dose-breakdown-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.8rem;
+  font-weight: 550;
+  opacity: 0.85;
+}
+.dose-breakdown-note:empty { display: none; }
+.dose-breakdown dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
 }
 .meal-window-detail {
-  font-size: 0.92rem;
-  font-weight: 650;
-  line-height: 1.35;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
+  margin: 10px 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.45;
+  opacity: 0.88;
+  text-wrap: balance;
 }
-@media (max-width: 420px) {
-  .dose-hero { align-items: flex-start; }
-  .meal-window-title { font-size: 1.3rem; }
-  .dose-hero-value { font-size: 2.25rem; }
-}
-/* Hero panel takes the same saturated status colour as the banner, so the
-   status is visible next to the dose even when the banner is scrolled off. */
-.dose-hero.in-range { background: var(--status-in-range-bg); border: 3px solid var(--status-in-range-edge); border-left-width: 12px; }
-.dose-hero.in-range .dose-hero-label, .dose-hero.in-range .dose-hero-value, .dose-hero.in-range .meal-window-title, .dose-hero.in-range .meal-window-detail { color: var(--status-in-range-ink); }
-.dose-hero.below-target { background: var(--status-below-target-bg); border: 3px solid var(--status-below-target-edge); border-left-width: 12px; }
-.dose-hero.below-target .dose-hero-label, .dose-hero.below-target .dose-hero-value, .dose-hero.below-target .meal-window-title, .dose-hero.below-target .meal-window-detail { color: var(--status-below-target-ink); }
-.dose-hero.high { background: var(--status-high-bg); border: 3px solid var(--status-high-edge); border-left-width: 12px; }
-.dose-hero.high .dose-hero-label, .dose-hero.high .dose-hero-value, .dose-hero.high .meal-window-title, .dose-hero.high .meal-window-detail { color: var(--status-high-ink); }
-.dose-hero.hypo { background: var(--status-hypo-bg); border: 3px solid var(--status-hypo-edge); border-left-width: 12px; }
-.dose-hero.hypo .dose-hero-label, .dose-hero.hypo .dose-hero-value, .dose-hero.hypo .meal-window-title, .dose-hero.hypo .meal-window-detail { color: var(--status-hypo-ink); }
-.dose-hero.ketone { background: var(--status-ketone-bg); border: 3px solid var(--status-ketone-edge); border-left-width: 12px; }
-.dose-hero.ketone .dose-hero-label, .dose-hero.ketone .dose-hero-value, .dose-hero.ketone .meal-window-title, .dose-hero.ketone .meal-window-detail { color: var(--status-ketone-ink); }
-.dose-hero-value {
-  font-size: 2.6rem;
-  font-weight: 850;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: var(--accent);
-  white-space: nowrap;
+/* Saturated status colour fills the card; ink is the AA-verified pairing
+   for that background in both themes. */
+.dose-hero.in-range { background: var(--status-in-range-bg); border: 3px solid var(--status-in-range-edge); color: var(--status-in-range-ink); }
+.dose-hero.below-target { background: var(--status-below-target-bg); border: 3px solid var(--status-below-target-edge); color: var(--status-below-target-ink); }
+.dose-hero.high { background: var(--status-high-bg); border: 3px solid var(--status-high-edge); color: var(--status-high-ink); }
+.dose-hero.hypo { background: var(--status-hypo-bg); border: 3px solid var(--status-hypo-edge); color: var(--status-hypo-ink); }
+.dose-hero.ketone { background: var(--status-ketone-bg); border: 3px solid var(--status-ketone-edge); color: var(--status-ketone-ink); }
+/* On saturated status backgrounds, secondary text keeps full ink
+   opacity so AA contrast is preserved; hierarchy is size/weight. */
+.dose-hero.in-range .meal-window-range, .dose-hero.in-range .dose-hero-label,
+.dose-hero.in-range .meal-window-detail, .dose-hero.in-range .dose-breakdown-note,
+.dose-hero.below-target .meal-window-range, .dose-hero.below-target .dose-hero-label,
+.dose-hero.below-target .meal-window-detail, .dose-hero.below-target .dose-breakdown-note,
+.dose-hero.high .meal-window-range, .dose-hero.high .dose-hero-label,
+.dose-hero.high .meal-window-detail, .dose-hero.high .dose-breakdown-note,
+.dose-hero.hypo .meal-window-range, .dose-hero.hypo .dose-hero-label,
+.dose-hero.hypo .meal-window-detail, .dose-hero.hypo .dose-breakdown-note,
+.dose-hero.ketone .meal-window-range, .dose-hero.ketone .dose-hero-label,
+.dose-hero.ketone .meal-window-detail, .dose-hero.ketone .dose-breakdown-note { opacity: 1; }
+@media (max-width: 380px) {
+  .dose-hero { padding: 16px 16px 14px; }
+  .meal-window-title { font-size: 1.15rem; }
+  .dose-hero-value { font-size: 2.9rem; }
 }
 
 .log-item {
@@ -1679,18 +1713,9 @@ p, .share-note, .safety-note, .ketone-intro, .install-intro,
 .seg:last-child { margin-right: 0; }
 
 /* Value + unit always stay together. */
-.dose-table td:last-child,
+.dose-breakdown dd,
 .stat-value, .iob-value, .dose-hero-value, .sticky-dose-value,
 .log-main, .local-pill, #liveClock, .badge-uk { white-space: nowrap; }
-.dose-table th .muted {
-  display: block;
-  margin-top: 1px;
-  font-size: 0.8rem;
-  font-weight: 550;
-  white-space: nowrap;
-}
-.dose-table th, .dose-table td { vertical-align: middle; }
-.dose-table td:last-child { padding-left: 12px; }
 
 /* Buttons: centred, balanced labels, never hyphenated or cramped. */
 .btn-primary, .btn-secondary, .btn-mini, .btn-danger, .chip, .seg-btn,
@@ -1771,10 +1796,7 @@ p, .share-note, .safety-note, .ketone-intro, .install-intro,
   .share-reminder-actions .btn-mini { white-space: normal; }
   .alert-banner { padding: 14px; gap: 11px; border-left-width: 8px; }
   .alert-icon { width: 40px; height: 40px; }
-  .dose-hero { padding: 14px; border-left-width: 8px; }
-  .dose-hero.in-range, .dose-hero.below-target, .dose-hero.high,
-  .dose-hero.hypo, .dose-hero.ketone { border-left-width: 8px; }
-  .meal-window-detail { font-size: 0.88rem; }
+  .dose-hero { padding: 16px 16px 14px; }
   .log-actions .btn-mini, .log-actions .btn-danger { font-size: 0.78rem; padding-left: 10px; padding-right: 10px; }
   .setup-choice-option, .setup-confirm { padding-left: 8px; padding-right: 8px; }
   .setup-card .grid-2 { grid-template-columns: 1fr; }

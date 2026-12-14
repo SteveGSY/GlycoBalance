@@ -208,6 +208,8 @@ export function mealWindowDisplay(result) {
   return {
     kind,
     title,
+    range: kind === 'all-day' ? '' : range,
+    ratios: kind === 'all-day' ? `Same ratios all day · ${ratios}` : ratios,
     detail,
     // Sticky bar has room for the window name beside the dose; the
     // gap-fallback wording is too long there, so it keeps the slot name

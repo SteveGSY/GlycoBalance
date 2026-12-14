@@ -48,10 +48,10 @@ test('polish: values never split from units, headings balance', () => {
   assert.match(css, /text-wrap: pretty;/);
   assert.match(
     css,
-    /\.dose-table td:last-child,[\s\S]*?\.log-main, \.local-pill, #liveClock, \.badge-uk \{ white-space: nowrap; \}/
+    /\.dose-breakdown dd,[\s\S]*?\.log-main, \.local-pill, #liveClock, \.badge-uk \{ white-space: nowrap; \}/
   );
-  // Breakdown ratio note sits on its own tidy line under the label.
-  assert.match(css, /\.dose-table th \.muted \{[^}]*display: block;[^}]*white-space: nowrap;/s);
+  // Breakdown note sits on its own tidy line under the label.
+  assert.match(css, /\.dose-breakdown-note \{[^}]*display: block;/s);
   // Buttons: balanced, centred, never hyphenated.
   assert.match(css, /\.btn-primary, \.btn-secondary[\s\S]*?hyphens: none;/);
 });
