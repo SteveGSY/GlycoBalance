@@ -22,6 +22,7 @@ import {
   saveTheme
 } from './state.js';
 import { mergeResponse, recoveryStatus, resetWithRecovery, setupRecovery, sync } from './sync.js';
+import { defaultEndpoint, detectHost, probeServer } from './host.js';
 import {
   STRENGTH_LABELS,
   groupCode,
@@ -649,15 +650,67 @@ function setSyncBadge(status, label, detail = '') {
   setText('syncError', detail);
 }
 
+/**
+ * Is sync possible from here? Decided once at start-up by probing the API.
+ * @type {{available:boolean, checked:boolean, reason:string}}
+ */
+let serverState = { available: false, checked: false, reason: '' };
+
+/** Where this copy of the app is served from. */
+const host = detectHost(typeof location !== 'undefined' ? location.href : '');
+
 function renderSyncForm() {
   $('syncUsername').value = state.sync.username;
   $('syncPasscode').value = state.sync.passcode;
   $('syncEndpoint').value = state.sync.endpoint;
+  renderHostNotice();
+
+  // A static-only copy has no server: hide the sync and recovery UI entirely
+  // rather than offering buttons that cannot work.
+  const usable = serverState.available;
+  for (const id of ['syncForm', 'recoveryCard', 'forgotBtn']) {
+    const node = $(id);
+    if (node) node.hidden = !usable;
+  }
+  if (!usable) {
+    if ($('forgotCard')) $('forgotCard').hidden = true;
+    setSyncBadge('off', 'Offline only', '');
+    return;
+  }
   setSyncBadge(
     state.sync.username ? 'online' : '',
     state.sync.username ? 'Signed in' : 'Saved on this device',
     ''
   );
+}
+
+/** Explain, in place, why sync is missing on this copy. */
+function renderHostNotice() {
+  const box = $('hostNotice');
+  if (!box) return;
+  if (serverState.available) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const title = $('hostNoticeTitle');
+  const body = $('hostNoticeBody');
+  if (title) {
+    title.textContent =
+      host.kind === 'pages'
+        ? 'Cloud sync is not available on GitHub Pages'
+        : host.kind === 'local'
+          ? 'Cloud sync is not available in this local copy'
+          : 'Cloud sync is not available here';
+  }
+  if (body) {
+    body.textContent =
+      host.kind === 'pages'
+        ? 'This is a static copy of the app on GitHub Pages, which serves files only — there is no server to store your data, so sync and passcode recovery are switched off here. Everything else works, and your doses stay on this device.'
+        : serverState.checked
+          ? `${serverState.reason}. Sync and passcode recovery are switched off here; everything else works and your doses stay on this device.`
+          : 'Checking where this copy is hosted…';
+  }
 }
 
 function queueSync() {
@@ -668,6 +721,10 @@ function queueSync() {
 
 async function runSync(manual) {
   if (syncing) return;
+  if (!serverState.available) {
+    if (manual) toast('Sync is not available on this copy of the app', 'error');
+    return;
+  }
   if (!state.sync.username || !state.sync.passcode) {
     if (manual) toast('Enter a username and passcode first', 'error');
     return;
@@ -1080,6 +1137,26 @@ function bindSync() {
   $('printCodeBtn').addEventListener('click', () => window.print());
 }
 
+/**
+ * Start-up check: where is this copy hosted, and does it have a sync server?
+ * Runs once, before any sync is attempted. On a static-only host it switches
+ * the sync and recovery UI off and says so, instead of failing every 2 minutes.
+ */
+async function checkServer() {
+  renderHostNotice();
+  const endpoint = state.sync.endpoint || defaultEndpoint(host.kind);
+  serverState = await probeServer(globalThis.fetch, endpoint);
+
+  // A static copy cannot sync at all; do not even try.
+  if (!serverState.available && serverState.checked) {
+    clearTimeout(syncTimer);
+    renderSyncForm();
+    return;
+  }
+  renderSyncForm();
+  if (state.sync.username) refreshRecoveryStatus();
+}
+
 function bindPwa() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => {
@@ -1111,6 +1188,7 @@ function init() {
   bindSettings();
   bindSync();
   bindPwa();
+  checkServer();
 
   renderSlotOptions();
   renderQuickCarbs();
@@ -1125,14 +1203,14 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       recalculate();
-      if (state.sync.username) runSync(false);
+      if (state.sync.username && serverState.available) runSync(false);
     }
   });
   setInterval(() => {
     if (document.visibilityState === 'visible') updateIOBDisplay();
   }, 30000);
   setInterval(() => {
-    if (state.sync.username && state.sync.passcode && document.visibilityState === 'visible') runSync(false);
+    if (state.sync.username && state.sync.passcode && serverState.available && document.visibilityState === 'visible') runSync(false);
   }, 120000);
 
   // Save settings when the user leaves the settings tab, so edits are not lost.

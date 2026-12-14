@@ -135,6 +135,8 @@ function maskEmail(email) {
 
 /* ---------------------------------------------------------------- handler */
 
+// The tables recovery needs. Creating them here as well as in sync.mjs means a
+// fresh database works whichever endpoint is called first.
 async function ensureSchema(sql) {
   await sql`CREATE TABLE IF NOT EXISTS gb_accounts (username TEXT PRIMARY KEY, passcode_hash TEXT NOT NULL, settings_json JSONB, quick_foods_json JSONB, updated_at TIMESTAMPTZ DEFAULT NOW())`;
   await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS failed_attempts INT NOT NULL DEFAULT 0`;

@@ -308,6 +308,14 @@ body {
 
 .card-title--spaced { margin-top: 18px; }
 
+/* Shown instead of the sync form when this copy of the app has no server. */
+.host-notice {
+  border-left: 3px solid var(--warn, #d9a13b);
+}
+.host-notice .card-title {
+  color: var(--text);
+}
+
 .view[hidden] { display: none; }
 
 .alert-banner {

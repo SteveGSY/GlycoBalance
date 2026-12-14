@@ -47,8 +47,49 @@ function buildHeaders(origin, extra = {}) {
     Vary: "Origin",
     ...extra
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  // A GitHub Pages copy of the app calls this API cross-origin. Those URLs are
+  // github.io and cannot read the database, so they are allowed by pattern.
+  const isPagesCopy = !!origin && /^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin);
+  if (origin && (ALLOWED_ORIGINS.has(origin) || isPagesCopy)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
+}
+
+// The tables this app needs. Created on demand so a brand-new site (or a new
+// clone of the repo deployed somewhere else) gets a working database without
+// anyone running a migration by hand.
+async function ensureSchema(sql) {
+  await sql`CREATE TABLE IF NOT EXISTS gb_accounts (username TEXT PRIMARY KEY, passcode_hash TEXT NOT NULL, settings_json JSONB, quick_foods_json JSONB, failed_attempts INT NOT NULL DEFAULT 0, last_failed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT NOW())`;
+  // Existing installs predate these columns; add them if they are missing.
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS failed_attempts INT NOT NULL DEFAULT 0`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS last_failed_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS recovery_email TEXT`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS recovery_code_hash TEXT`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS recovery_created_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS recovery_used_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS failed_recovery INT NOT NULL DEFAULT 0`;
+  await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS last_failed_recovery_at TIMESTAMPTZ`;
+  await sql`CREATE TABLE IF NOT EXISTS gb_dose_logs (id TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES gb_accounts(username) ON DELETE CASCADE, payload_json JSONB NOT NULL, logged_ts BIGINT NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`;
+}
+
+/**
+ * Health check: is this function running, and is its database reachable and
+ * fully set up? The client asks this at start-up to decide whether to offer
+ * sync, and it is what creates the schema on a fresh database.
+ */
+async function health(headers) {
+  try {
+    const db = getDatabase();
+    await ensureSchema(db.sql);
+    return new Response(
+      JSON.stringify({ ok: true, server: "glycobalance-sync", database: "ready", schema: "ready" }),
+      { status: 200, headers }
+    );
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ ok: false, error: `Sync server is up but its database is not ready: ${err?.message || "unknown error"}` }),
+      { status: 503, headers }
+    );
+  }
 }
 
 export default async function handler(req) {
@@ -63,6 +104,8 @@ try {
 } catch (_) {
   return new Response(JSON.stringify({ error: "Invalid JSON request body." }), { status: 400, headers });
 }
+
+if (body?.action === "health") return await health(headers);
 
 const username = String(body?.username || "").trim().toLowerCase();
 const passcode = String(body?.passcode || "");
@@ -91,11 +134,7 @@ const passHash = hashPasscode(username, passcode);
 const db = getDatabase();
 const sql = db.sql;
 
-await sql`CREATE TABLE IF NOT EXISTS gb_accounts (username TEXT PRIMARY KEY, passcode_hash TEXT NOT NULL, settings_json JSONB, quick_foods_json JSONB, failed_attempts INT NOT NULL DEFAULT 0, last_failed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT NOW())`;
-// Existing installs predate the failure counters; add them if they are missing.
-await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS failed_attempts INT NOT NULL DEFAULT 0`;
-await sql`ALTER TABLE gb_accounts ADD COLUMN IF NOT EXISTS last_failed_at TIMESTAMPTZ`;
-await sql`CREATE TABLE IF NOT EXISTS gb_dose_logs (id TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES gb_accounts(username) ON DELETE CASCADE, payload_json JSONB NOT NULL, logged_ts BIGINT NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`;
+await ensureSchema(sql);
 
 // The in-memory limiter resets whenever the function instance is recycled, so
 // the account's failure count is also kept in the database: that survives a

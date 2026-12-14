@@ -256,7 +256,12 @@
 
     <!-- Sync ------------------------------------------------------------- -->
     <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
-      <div class="card">
+      <div class="card host-notice" id="hostNotice" hidden>
+        <div class="card-title"><span id="hostNoticeTitle">Cloud sync is not available here</span></div>
+        <p class="muted" id="hostNoticeBody" style="margin:0;font-size:0.83rem;"></p>
+      </div>
+
+      <div class="card" id="syncForm">
         <div class="card-title"><span>Cloud sync (optional)</span></div>
         <p class="muted" style="margin:0 0 12px;font-size:0.83rem;">
           Use the same username and passcode on each device to keep settings and doses in step. Without this, the app works entirely offline.
