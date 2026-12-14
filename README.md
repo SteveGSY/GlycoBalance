@@ -82,14 +82,21 @@ export a JSON backup (Settings → Data) and import it there.
   instructions again at most once every 30 days ("Not now" snoozes it
   another month); running installed silences it for good. Settings →
   Install as an app always has the steps for the current device.
-- Family sync (Logbook → Family sync): the same continuous log on
+- Four tabs — Calculator, Logbook, Sync, Settings. The Logbook tab
+  is the log alone (statistics and entries, easy to see) with one
+  slim reminder line at the top: "Remember to sync" with the
+  number of entries not yet shared when any are waiting, or a calm
+  "Log is synced" state with the last sync/share time. Tapping it
+  opens the Sync tab, which holds all family-sync, share and
+  import controls.
+- Family sync (Sync tab): the same continuous log on
   family phones — for example a parent tracking a child who takes
   insulin — synchronised by message, with no server. "Share update
   for family" sends only entries not yet shared from this device
   (plus deletions/updates, so they propagate), as a WhatsApp-ready
   message: a readable summary on top and a compact importable block
   underneath. Fastest import: on iPhone, copy the whole message in
-  WhatsApp, open GlycoBalance → Logbook and tap "Paste from
+  WhatsApp, open GlycoBalance → Sync tab and tap "Paste from
   clipboard" — the merge preview opens straight away. On Android,
   share the message to the installed GlycoBalance app (Web Share
   Target) and the preview opens; the shared text is stripped from
@@ -112,7 +119,7 @@ export a JSON backup (Settings → Data) and import it there.
   "Share full log" sends the whole history — for a first sync or
   when family may be missing earlier entries; if it cannot fit one
   message the app says so and points to the backup file rather than
-  truncating sync data. The Family sync card shows last synced
+  truncating sync data. The Family sync card on the Sync tab shows last synced
   (when, how many added/updated/already present) and how many
   entries are not yet shared from this device. Sharing sends health
   data to whoever is picked in the share sheet, so check the
@@ -151,7 +158,7 @@ export a JSON backup (Settings → Data) and import it there.
     deleted entry only propagates if a share happens after the
     deletion (its tombstone travels then). Very large logs may
     exceed one message for a full share — use the backup file.
-- Sharing a readable summary / backup file (Logbook → Family sync):
+- Sharing a readable summary / backup file (Sync tab):
   "Share readable summary only" sends plain text of the last 7 days
   with no sync data; it does not import automatically anywhere.
   "Share backup file" shares the JSON backup as a file through the
@@ -234,7 +241,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.19.0`). The app also checks for a newer version itself: on
+(e.g. `v4.20.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and hourly while open, it
 fetches the static `version.json` from the same site that served it
 (no server, no cost, nothing sent). The service worker treats

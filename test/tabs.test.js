@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { logbookSyncReminder } from '../src/familyshare.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+
+function section(id) {
+  const start = html.indexOf(`<section id="${id}"`);
+  assert.notEqual(start, -1, `${id} section exists`);
+  const end = html.indexOf('</section>', start);
+  return html.slice(start, end);
+}
+
+test('logbook sync reminder shows unsynced count when entries are waiting', () => {
+  assert.deepEqual(logbookSyncReminder({ pending: 3 }), {
+    tone: 'pending',
+    text: 'Remember to sync — 3 entries not yet shared'
+  });
+  assert.deepEqual(logbookSyncReminder({ pending: 1, lastActivityLabel: 'last synced/shared 14 Dec 11:00' }), {
+    tone: 'pending',
+    text: 'Remember to sync — 1 entry not yet shared'
+  });
+});
+
+test('logbook sync reminder is calm when everything is shared', () => {
+  assert.deepEqual(
+    logbookSyncReminder({ pending: 0, lastActivityLabel: 'last synced/shared 14 Dec 11:00' }),
+    { tone: 'synced', text: 'Log is synced · last synced/shared 14 Dec 11:00' }
+  );
+  assert.deepEqual(logbookSyncReminder({ pending: 0 }), {
+    tone: 'synced',
+    text: 'Remember to sync — share updates with family from the Sync tab'
+  });
+  // Hostile counts never produce a nonsense reminder.
+  for (const pending of [-2, NaN, Infinity, '3', null, undefined]) {
+    assert.equal(logbookSyncReminder({ pending }).tone, 'synced');
+  }
+});
+
+test('four tabs in order: Calculator, Logbook, Sync, Settings', () => {
+  const tabs = [...html.matchAll(/class="nav-btn" role="tab" data-tab="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabs, ['calc', 'log', 'sync', 'settings']);
+  for (const name of tabs) {
+    assert.match(html, new RegExp(`id="tab-${name}"`));
+    assert.match(html, new RegExp(`aria-controls="view-${name}"`));
+    assert.match(html, new RegExp(`<section id="view-${name}" class="view" role="tabpanel" aria-labelledby="tab-${name}"`));
+  }
+  assert.match(ui, /const TABS = \['calc', 'log', 'sync', 'settings'\];/);
+  // Tab bar fits four across; targets stay at least 44px (52px here).
+  assert.match(css, /grid-template-columns: repeat\(4, 1fr\);/);
+  assert.match(css, /\.nav-btn \{[^}]*min-height: 52px;/s);
+});
+
+test('logbook tab is the log alone with the sync reminder on top', () => {
+  const log = section('view-log');
+  assert.ok(log.indexOf('id="logSyncReminder"') < log.indexOf('id="logStats"'));
+  assert.ok(log.indexOf('id="logSyncReminder"') < log.indexOf('id="historyList"'));
+  assert.match(log, /Remember to sync/);
+  for (const syncId of [
+    'syncStatus', 'shareFamilyBtn', 'shareFullBtn', 'shareSummaryBtn', 'shareBackupBtn',
+    'sharedImportText', 'pasteClipboardBtn', 'importSharedBtn', 'syncPreview'
+  ]) {
+    assert.ok(!log.includes(`id="${syncId}"`), `${syncId} not cluttering the logbook`);
+  }
+});
+
+test('sync tab holds all share/import controls with their original IDs', () => {
+  const sync = section('view-sync');
+  for (const syncId of [
+    'syncStatus', 'shareFamilyBtn', 'shareFullBtn', 'shareSummaryBtn', 'shareBackupBtn',
+    'sharedImportText', 'sharedImportError', 'pasteClipboardBtn', 'importSharedBtn',
+    'syncPreview', 'syncPreviewTitle', 'syncPreviewBody', 'syncPreviewGap',
+    'syncAdoptRow', 'syncAdoptSettings', 'syncAdoptLabel', 'syncMergeBtn', 'syncCancelBtn'
+  ]) {
+    assert.ok(sync.includes(`id="${syncId}"`), `${syncId} on Sync tab`);
+    assert.equal(html.split(`id="${syncId}"`).length - 1, 1, `${syncId} appears once`);
+  }
+});
+
+test('routing: reminder tap and share-target import open the Sync tab', () => {
+  assert.match(ui, /\$\('logSyncReminder'\)\.addEventListener\('click', \(\) => switchTab\('sync'\)\);/);
+  const shareTarget = ui.slice(ui.indexOf('function handleShareTargetOnLoad'));
+  assert.match(shareTarget.slice(0, 900), /switchTab\('sync'\);/);
+  assert.ok(!shareTarget.slice(0, 900).includes("switchTab('log')"));
+  // Sticky dose bar remains Calculator-only; settings auto-save on
+  // leave is untouched by the extra tab.
+  assert.match(ui, /sticky\.hidden = tab !== 'calc';/);
+  assert.match(ui, /currentTab === 'settings' && tab !== 'settings' && settingsDirty\(\)/);
+  // Share message directions point at the Sync tab now.
+  const family = readFileSync(new URL('../src/familyshare.js', import.meta.url), 'utf8');
+  assert.match(family, /Sync tab → Import shared message/);
+  assert.ok(!family.includes('Logbook → Import shared message'));
+});

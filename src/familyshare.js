@@ -254,7 +254,7 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
 
   const footer =
     'Family sync: copy this whole message, open GlycoBalance, go to ' +
-    'Logbook → Import shared message, paste it, check the preview and ' +
+    'Sync tab → Import shared message, paste it, check the preview and ' +
     'tap Merge. WhatsApp does not import it automatically — pasting ' +
     'and merging is the sync step. Please do not edit the block below.';
   // Readable summary: included entries for an update; last 7 days for
@@ -793,4 +793,27 @@ export function shareReminderAction({ entryType, guidanceOpen = false, promptOpe
     return 'none';
   }
   return guidanceOpen || promptOpen ? 'queue' : 'show';
+}
+
+/**
+ * Quick sync reminder shown as one slim line at the top of the
+ * Logbook tab (the sync controls themselves live on the Sync tab).
+ * Pure: the caller supplies the unsynced count and, when everything
+ * is shared, a pre-formatted last-activity label (last merge or last
+ * share sent) so wording is testable without clock/locale effects.
+ * Tapping the bar opens the Sync tab either way.
+ * @returns {{tone:'pending'|'synced', text:string}}
+ */
+export function logbookSyncReminder({ pending = 0, lastActivityLabel = null } = {}) {
+  const count = Number.isFinite(pending) && pending > 0 ? Math.floor(pending) : 0;
+  if (count > 0) {
+    return {
+      tone: 'pending',
+      text: `Remember to sync — ${count} ${count === 1 ? 'entry' : 'entries'} not yet shared`
+    };
+  }
+  if (typeof lastActivityLabel === 'string' && lastActivityLabel.trim()) {
+    return { tone: 'synced', text: `Log is synced · ${lastActivityLabel.trim()}` };
+  }
+  return { tone: 'synced', text: 'Remember to sync — share updates with family from the Sync tab' };
 }

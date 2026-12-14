@@ -34,6 +34,7 @@ import {
   buildSyncShareMessage,
   clipboardImportAction,
   extractShareTargetText,
+  logbookSyncReminder,
   parseSyncShareMessage,
   stripShareTargetParams,
   planSyncMerge,
@@ -256,7 +257,7 @@ function cycleTheme() {
 
 /* ------------------------------------------------------------------- tabs */
 
-const TABS = ['calc', 'log', 'settings'];
+const TABS = ['calc', 'log', 'sync', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
@@ -287,9 +288,12 @@ function switchTab(tab) {
 
   if (tab === 'calc') recalculate();
   if (tab === 'log') {
+    // Logbook is the log alone, with the slim sync reminder on top;
+    // renderSyncStatus keeps that reminder's count current.
     renderSyncStatus();
     renderHistory();
   }
+  if (tab === 'sync') renderSyncStatus();
   if (tab === 'settings') renderSettings();
 }
 
@@ -1375,7 +1379,7 @@ function persistSync() {
 /** Last-synced / unsynced indicator in the Family sync card. */
 function renderSyncStatus() {
   const node = $('syncStatus');
-  if (!node) return;
+  if (!node && !$('logSyncReminder')) return;
   const pending =
     unsyncedEntries(state.history, syncState).length + unsyncedTombstones(syncState).length;
   const parts = [];
@@ -1402,7 +1406,29 @@ function renderSyncStatus() {
       ? `${pending} ${pending === 1 ? 'entry' : 'entries'} not yet shared from this device.`
       : 'Everything in this log has been shared from this device.'
   );
-  node.textContent = parts.join(' ');
+  if (node) node.textContent = parts.join(' ');
+
+  // Slim reminder at the top of the Logbook tab: unsynced count when
+  // anything is waiting, calm synced state otherwise. Tapping it
+  // opens the Sync tab (bound in bindSettings).
+  const reminderBar = $('logSyncReminder');
+  const reminderText = $('logSyncReminderText');
+  if (reminderBar && reminderText) {
+    const lastActivity = Math.max(
+      syncState.lastSync ? syncState.lastSync.at : 0,
+      syncState.lastShareAt || 0
+    );
+    const reminder = logbookSyncReminder({
+      pending,
+      lastActivityLabel: lastActivity
+        ? `last synced/shared ${new Date(lastActivity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${new Date(lastActivity).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+        : null
+    });
+    reminderText.textContent = reminder.text;
+    reminderBar.classList.toggle('is-pending', reminder.tone === 'pending');
+    reminderBar.classList.toggle('is-synced', reminder.tone === 'synced');
+    reminderBar.setAttribute('aria-label', `${reminder.text}. Open the Sync tab.`);
+  }
 }
 
 function exportData() {
@@ -1641,7 +1667,7 @@ async function pasteFromClipboard() {
 /**
  * Android Web Share Target: text shared into the installed PWA
  * arrives as URL params. Clean the URL first so the payload does
- * not linger in the address bar/history, then open the Logbook
+ * not linger in the address bar/history, then open the Sync tab
  * preview. Still requires a Merge tap — never auto-merges.
  * iOS Safari has no PWA share target; iPhone uses clipboard paste.
  */
@@ -1657,7 +1683,7 @@ function handleShareTargetOnLoad() {
   } catch {
     // Cleaning the URL is best-effort; import still proceeds.
   }
-  switchTab('log');
+  switchTab('sync');
   const input = $('sharedImportText');
   if (input) input.value = sharedText;
   checkSharedMessage();
@@ -1888,6 +1914,7 @@ function bindSettings() {
   });
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
+  $('logSyncReminder').addEventListener('click', () => switchTab('sync'));
   $('shareFamilyBtn').addEventListener('click', () => shareFamilyUpdate());
   $('shareFullBtn').addEventListener('click', () => shareFamilyUpdate({ full: true }));
   $('shareSummaryBtn').addEventListener('click', shareLogSummary);
@@ -2302,8 +2329,9 @@ function init() {
     if (document.visibilityState !== 'visible') return;
     if (currentTab === 'calc') recalculate();
     // Merged-log active insulin is the calculator's IOB, refreshed
-    // above; the logbook sync status stays current while open.
-    if (currentTab === 'log') renderSyncStatus();
+    // above; the logbook sync reminder and Sync tab status stay
+    // current while either is open.
+    if (currentTab === 'log' || currentTab === 'sync') renderSyncStatus();
   }, 30000);
 
 }

@@ -216,8 +216,8 @@ body {
   max-width: var(--max-width);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
   padding: 8px 12px;
 }
 
@@ -231,8 +231,9 @@ body {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 650;
+  white-space: nowrap;
   letter-spacing: 0.01em;
   padding: 8px 4px 7px;
   min-height: 52px;
@@ -1339,6 +1340,41 @@ html.guidance-open, body.guidance-open {
   line-height: 1.5;
   margin: 4px 0 2px;
 }
+/* Slim sync reminder at the top of the Logbook tab. One line, whole
+   bar is the tap target to the Sync tab. Pending = amber tint with
+   full-strength text; synced = calm surface. Meaning is in the
+   words, not colour alone. */
+.log-sync-reminder {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: var(--space-4);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.log-sync-reminder.is-pending {
+  color: var(--text);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+  border-left-color: var(--amber);
+}
+.log-sync-reminder:focus-visible { outline: none; box-shadow: var(--focus); }
+.log-sync-reminder-chevron { font-size: 1.15rem; line-height: 1; flex: 0 0 auto; }
 .share-log { margin: 6px 0 10px; }
 .share-note {
   font-size: 0.8rem;
@@ -1451,5 +1487,5 @@ html.guidance-open, body.guidance-open {
 .share-reminder .btn-mini { min-height: 44px; padding: 8px 14px; }
 .share-reminder-share { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @media print {
-  .share-reminder, .sync-preview { display: none !important; }
+  .share-reminder, .sync-preview, .log-sync-reminder { display: none !important; }
 }

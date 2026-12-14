@@ -29,6 +29,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
         Logbook
       </button>
+      <button class="nav-btn" role="tab" data-tab="sync" aria-selected="false" aria-controls="view-sync" id="tab-sync" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+        Sync
+      </button>
       <button class="nav-btn" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" id="tab-settings" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
         Settings
@@ -52,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.19.0
+          <span class="local-pill" id="appVersion" title="App version">v4.20.0
           </span>
         </div>
       </div>
@@ -198,6 +202,25 @@
 
     <!-- Logbook ---------------------------------------------------------- -->
     <section id="view-log" class="view" role="tabpanel" aria-labelledby="tab-log" tabindex="0" hidden>
+      <!-- Quick sync reminder: one slim line at the top of the logbook.
+           Tapping it opens the Sync tab. Text/count are set by
+           renderSyncStatus via logbookSyncReminder(). -->
+      <button type="button" class="log-sync-reminder" id="logSyncReminder">
+        <span id="logSyncReminderText">Remember to sync</span>
+        <span class="log-sync-reminder-chevron" aria-hidden="true">›</span>
+      </button>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Logbook</span>
+        </div>
+        <div class="stat-row" id="logStats"></div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- Sync ------------------------------------------------------------- -->
+    <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
       <div class="card">
         <div class="card-title">
           <span>Family sync</span>
@@ -205,7 +228,7 @@
         <p class="share-note" id="syncStatus" role="status"></p>
         <div class="share-log">
           <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
-          <p class="share-note">Sends only entries not yet shared (plus deletions/updates), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Logbook → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
+          <p class="share-note">Sends only entries not yet shared (plus deletions/updates), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
           <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
           <p class="share-note">Sends the whole history in one message — use for a first sync or if family may be missing earlier entries. If the log is too large for one message, the app will say so and point you to the backup file instead of truncating sync data.</p>
           <button type="button" class="btn-secondary" id="shareSummaryBtn">Share readable summary only</button>
@@ -238,14 +261,6 @@
             <button type="button" class="btn-secondary" id="syncCancelBtn" style="margin-top:0;">Cancel</button>
           </div>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <span>Logbook</span>
-        </div>
-        <div class="stat-row" id="logStats"></div>
-        <div id="historyList"></div>
       </div>
     </section>
 
