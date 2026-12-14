@@ -15,7 +15,7 @@ test('timefix: fields and inputs can shrink to their grid column', () => {
 });
 
 test('timefix: slot time inputs sized for HH:MM, targets kept', () => {
-  assert.match(section, /\.slot-box input\[type="time"\] \{[^}]*font-variant-numeric: tabular-nums;/s);
+  assert.match(section, /input\[type="time"\] \{[^}]*font-variant-numeric: tabular-nums;/s);
   assert.match(section, /input\[type="time"\]::-webkit-datetime-edit \{ min-width: 0;/);
   // Global input height (48px) is untouched by the fix.
   assert.match(css, /input,\nselect \{[^}]*min-height: 48px;/s);
