@@ -18,7 +18,11 @@ export a JSON backup (Settings → Data) and import it there.
 
 - Meal + correction bolus with insulin on board (linear decay over your
   configured insulin-action time), time-of-day ratio slots or a 24-hour
-  flat ratio, and rounding to your pen/pump dose step.
+  flat ratio, and rounding to your pen/pump dose step. The insulin-on-board
+  card shows how long until it has all finished (and the clock time), and
+  a collapsible per-dose timing list: each active dose's units logged,
+  time logged, remaining units, how long it has been active and how long
+  it has left. Deleted and fully expired doses are not listed.
 - Safety guardrails: hard input limits, a hypo state that refuses to
   calculate, a below-target warning, an over-target banner (with a
   check-ketones prompt above 14 mmol/L), and any recommendation above 30 U
@@ -298,7 +302,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.24.0`). The app also checks for a newer version itself: on
+(e.g. `v4.25.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

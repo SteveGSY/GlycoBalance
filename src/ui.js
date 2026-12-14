@@ -8,6 +8,8 @@ import {
   calculateBolus,
   findOverlappingSlots,
   findSlotGaps,
+  formatDurationMs,
+  iobBreakdown,
   isRecentDuplicateDose,
   mealWindowDisplay,
   minutesToTime,
@@ -823,17 +825,54 @@ function recalculate() {
 
 function updateIOBDisplay() {
   const now = new Date();
-  const iob = calculateBolus(
-    { bg: null, carbs: 0, slotId: 'auto', history: state.history },
-    state.settings,
-    now
-  ).iob;
-  setText('iobDisplay', iob.toFixed(2));
-  setText(
-    'iobMeta',
-    `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${Number(state.settings.dia).toFixed(1)} h action`
-  );
-  setText('liveClock', now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+  const breakdown = iobBreakdown(state.history, state.settings, now.getTime());
+  const clock = (ms) =>
+    new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  setText('iobDisplay', breakdown.total.toFixed(2));
+  if (!breakdown.doses.length) {
+    setText(
+      'iobMeta',
+      `No insulin on board · ${breakdown.diaHours.toFixed(1)} h action · Updated ${clock(now.getTime())}`
+    );
+    setText('iobTimingCell', '· none active');
+  } else {
+    const count = breakdown.doses.length;
+    setText(
+      'iobMeta',
+      `All finished in ${formatDurationMs(breakdown.remainingMs)}, by ${clock(breakdown.finishesAt)} · ` +
+        `${count} active dose${count === 1 ? '' : 's'} · ${breakdown.diaHours.toFixed(1)} h action`
+    );
+    setText(
+      'iobTimingCell',
+      `· all finished in ${formatDurationMs(breakdown.remainingMs)} (by ${clock(breakdown.finishesAt)})`
+    );
+  }
+  // Per-dose timing, collapsible so the card stays compact with many
+  // doses. The open/closed state is left untouched across the 30s
+  // refresh, so reading it is never interrupted.
+  const details = $('iobDetails');
+  const list = $('iobDoseList');
+  if (details && list) {
+    details.hidden = breakdown.doses.length === 0;
+    setText(
+      'iobDetailsSummary',
+      `Per-dose timing (${breakdown.doses.length} dose${breakdown.doses.length === 1 ? '' : 's'})`
+    );
+    list.replaceChildren(
+      ...breakdown.doses.map((dose) => {
+        const li = document.createElement('li');
+        li.textContent = dose.future
+          ? `${dose.units.toFixed(2)} U logged for ${clock(dose.timestamp)} — starts in ` +
+            `${formatDurationMs(dose.startsInMs)} · ${dose.remainingUnits.toFixed(2)} U left · ` +
+            `finishes ${clock(dose.expiresAt)}`
+          : `${dose.units.toFixed(2)} U logged ${clock(dose.timestamp)} — ` +
+            `${dose.remainingUnits.toFixed(2)} U left · active for ${formatDurationMs(dose.ageMs)} · ` +
+            `${formatDurationMs(dose.remainingMs)} left (finishes ${clock(dose.expiresAt)})`;
+        return li;
+      })
+    );
+  }
+  setText('liveClock', clock(now.getTime()));
 }
 
 function setLogButtonsDisabled(disabled) {

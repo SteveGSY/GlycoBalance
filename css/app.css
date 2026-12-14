@@ -457,7 +457,7 @@ body {
 .iob-card {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 14px 16px;
 }
@@ -477,7 +477,26 @@ body {
   letter-spacing: -0.02em;
 }
 .iob-value small { font-size: 0.85rem; font-weight: 700; margin-left: 2px; }
-.iob-meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+.iob-meta { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-top: 3px; line-height: 1.4; }
+.iob-main { min-width: 0; flex: 1; }
+.iob-details { margin-top: 8px; }
+.iob-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.iob-dose-list {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.iob-dose-list li { margin-bottom: 4px; }
 
 /* 5. Forms & controls ------------------------------------------------------ */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }

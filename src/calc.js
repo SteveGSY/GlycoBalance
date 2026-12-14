@@ -209,32 +209,86 @@ export function mealWindowDisplay(result) {
 }
 
 /**
- * Linear-decay insulin on board.
- * Entries in the future (clock skew, bad import) count in full rather than
- * being ignored, and every non-finite value is skipped.
+ * Human duration for insulin timing, e.g. "45 min", "2 h 15 min",
+ * "3 h", "<1 min". Zero/negative (exactly expired) is "0 min".
+ * Rounds to the nearest minute; a positive sub-minute remainder
+ * never displays as zero while insulin is still active.
  */
-export function computeIOB(history, settings, nowMs = Date.now()) {
+export function formatDurationMs(ms) {
+  const n = num(ms);
+  if (n === null || n <= 0) return '0 min';
+  if (n < 60 * 1000) return '<1 min';
+  const totalMinutes = Math.round(n / (60 * 1000));
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+}
+
+/**
+ * Per-dose insulin-on-board timing, using exactly the linear-decay
+ * model computeIOB has always used — this only exposes the working:
+ *   remaining units = units * (1 - elapsed / DIA)
+ * Deleted, ketone and ketone-declined entries never contribute, and a
+ * dose at/past its expiry contributes nothing and is not listed.
+ * Future-dated entries (clock skew, bad import) count in full, as
+ * before: age is reported as 0 with `future: true` and
+ * `startsInMs`, and expiry is timestamp + DIA, so the display can
+ * say "starts in …" instead of showing a negative age.
+ * Doses are newest first. `finishesAt` is when the last contributing
+ * dose expires (null when nothing is active).
+ */
+export function iobBreakdown(history, settings, nowMs = Date.now()) {
   const diaHours = clamp(num(settings && settings.dia) ?? 4, LIMITS.dia.min, LIMITS.dia.max);
   const diaMs = diaHours * 3600 * 1000;
-  let total = 0;
+  const doses = [];
   for (const item of Array.isArray(history) ? history : []) {
-    // Ketone and ketone-declined entries carry no insulin and must
-    // never count as IOB. A soft-deleted dose stays visible in the
-    // logbook but must never count as active insulin, even inside
-    // the insulin-action window.
     if (!item || item.deleted === true) continue;
     if (item.type === 'ketone' || item.type === 'ketone-declined') continue;
     const units = num(item.units);
     const ts = num(item && item.timestamp);
     if (!units || units <= 0 || !ts || ts <= 0) continue;
     const elapsed = nowMs - ts;
-    if (elapsed <= 0) {
-      total += units;
-    } else if (elapsed < diaMs) {
-      total += units * (1 - elapsed / diaMs);
-    }
+    if (elapsed >= diaMs) continue; // fully expired, incl. exactly at expiry
+    const future = elapsed < 0;
+    const remainingUnits = future ? units : units * (1 - elapsed / diaMs);
+    const expiresAt = ts + diaMs;
+    doses.push({
+      id: item.id ?? null,
+      timestamp: ts,
+      units,
+      remainingUnits: Number(remainingUnits.toFixed(2)),
+      _rawRemaining: remainingUnits,
+      ageMs: future ? 0 : elapsed,
+      startsInMs: future ? -elapsed : 0,
+      remainingMs: expiresAt - nowMs,
+      expiresAt,
+      future
+    });
   }
-  return Math.max(0, Number(total.toFixed(2)));
+  doses.sort((a, b) => b.timestamp - a.timestamp);
+  const total = Math.max(
+    0,
+    Number(doses.reduce((sum, d) => sum + d._rawRemaining, 0).toFixed(2))
+  );
+  for (const d of doses) delete d._rawRemaining;
+  const finishesAt = doses.length ? Math.max(...doses.map((d) => d.expiresAt)) : null;
+  return {
+    total,
+    diaHours,
+    doses,
+    finishesAt,
+    remainingMs: finishesAt === null ? 0 : Math.max(0, finishesAt - nowMs)
+  };
+}
+
+/**
+ * Linear-decay insulin on board.
+ * Entries in the future (clock skew, bad import) count in full rather than
+ * being ignored, and every non-finite value is skipped.
+ */
+export function computeIOB(history, settings, nowMs = Date.now()) {
+  return iobBreakdown(history, settings, nowMs).total;
 }
 
 /**

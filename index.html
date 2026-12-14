@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.24.0
+          <span class="local-pill" id="appVersion" title="App version">v4.25.0
           </span>
         </div>
       </div>
@@ -123,10 +123,14 @@
       </div>
 
       <div class="card iob-card">
-        <div>
+        <div class="iob-main">
           <div class="iob-label">Insulin on board</div>
           <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
           <div class="iob-meta" id="iobMeta">—</div>
+          <details class="iob-details" id="iobDetails" hidden>
+            <summary id="iobDetailsSummary">Per-dose timing</summary>
+            <ul class="iob-dose-list" id="iobDoseList"></ul>
+          </details>
         </div>
         <button type="button" class="btn-mini" id="refreshIobBtn">Refresh</button>
       </div>
@@ -176,7 +180,7 @@
               <td id="correctionUnitsCell">0.00 U</td>
             </tr>
             <tr>
-              <th scope="row">Less insulin on board</th>
+              <th scope="row">Less insulin on board <span class="muted" id="iobTimingCell"></span></th>
               <td id="iobCell">0.00 U</td>
             </tr>
           </tbody>
@@ -365,7 +369,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.24.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.25.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" style="margin:0 0 8px;">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
