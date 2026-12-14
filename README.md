@@ -67,6 +67,19 @@ JSON backup (Settings → Data) and import it there.
   saving (never silently clamped), and time-slot gaps are warned about.
 - Quick-carb presets, light/dark themes, installable and fully usable
   offline.
+- Sharing the log (Logbook → Share log summary / Share backup file):
+  "Share log summary" opens the phone's share sheet with a readable
+  plain-text summary of the last 7 days (doses, ketone readings and
+  declines, newest first; deleted entries included but marked
+  [Deleted]) so it can be sent on WhatsApp, Messages, Mail and so on.
+  Where the share sheet is unavailable the summary is copied to the
+  clipboard instead. The summary is text for a person to read — it
+  does not import automatically anywhere. "Share backup file" shares
+  the JSON backup as a file through the share sheet when supported
+  (otherwise it downloads as before). A backup file only imports if
+  someone manually imports it in GlycoBalance — sending it on WhatsApp
+  does not import it automatically. Sharing sends health data to
+  whoever is picked in the share sheet, so check the recipient.
 - Data management: export a JSON backup, import with merge-not-replace
   (logbook entries merge by id; settings are replaced), clear-all behind a
   confirmation. Imported data is validated the same way as stored data:
@@ -108,6 +121,7 @@ css/app.css         design tokens + styles
 src/calc.js         pure maths: IOB, bolus, slots, rounding   (no DOM)
 src/alert.js        banner wording for each result status    (no DOM)
 src/ketone.js       NHS ketone bands + guidance wording      (no DOM)
+src/share.js        plain-text log summary for sharing       (no DOM)
 src/state.js        defaults, migration, localStorage          (no DOM)
 src/ui.js           the only module that touches the DOM
 test/*.test.js      unit tests (node --test)
@@ -129,7 +143,7 @@ from a local server), and install it from the browser for offline use.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.15.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.16.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

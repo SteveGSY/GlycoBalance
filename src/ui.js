@@ -30,6 +30,7 @@ import {
   syncKetoneRequirement,
   validateKetoneInput
 } from './ketone.js';
+import { buildLogSummary } from './share.js';
 import { APP_VERSION } from './version.js';
 import {
   DEFAULT_QUICK_CARBS,
@@ -1239,6 +1240,60 @@ function exportData() {
   toast('Backup exported');
 }
 
+/**
+ * Share the readable log summary via the native share sheet, so
+ * WhatsApp (or Messages, Mail…) can be picked there. The text is for
+ * a person to read — it does not import automatically anywhere.
+ * Fallback where the Web Share API is unavailable: copy to clipboard.
+ * Cancelling the share sheet is silent, not an error.
+ */
+async function shareLogSummary() {
+  const { text } = buildLogSummary(state.history);
+  if (!text) {
+    toast('Nothing logged in the last 7 days to share');
+    return;
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'GlycoBalance log', text });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // user cancelled
+      toast('Sharing failed — try copying instead', 'error');
+    }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Log summary copied — paste it into WhatsApp or any message');
+  } catch {
+    toast('Sharing is not available in this browser', 'error');
+  }
+}
+
+/**
+ * Share the JSON backup as a file via the native share sheet when
+ * supported, otherwise fall back to the download export. Sending the
+ * file (e.g. on WhatsApp) does not import it automatically — it only
+ * imports if someone manually imports it in GlycoBalance.
+ */
+async function shareBackupFile() {
+  const filename = `glycobalance-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([JSON.stringify(buildExport(state), null, 2)], filename, {
+    type: 'application/json'
+  });
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: 'GlycoBalance backup', files: [file] });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // user cancelled
+      toast('Sharing failed — downloading the backup instead', 'error');
+      exportData();
+    }
+    return;
+  }
+  exportData();
+}
+
 async function importData(file) {
   let parsed;
   try {
@@ -1417,6 +1472,8 @@ function bindSettings() {
   });
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
+  $('shareSummaryBtn').addEventListener('click', shareLogSummary);
+  $('shareBackupBtn').addEventListener('click', shareBackupFile);
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', (e) => {

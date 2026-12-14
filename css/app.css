@@ -1273,6 +1273,13 @@ html.guidance-open, body.guidance-open {
   line-height: 1.5;
   margin: 4px 0 2px;
 }
+.share-log { margin: 6px 0 10px; }
+.share-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 6px 0 2px;
+}
 .log-item-deleted .log-main {
   color: var(--muted);
   text-decoration: line-through;
