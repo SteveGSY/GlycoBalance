@@ -60,22 +60,35 @@ Existing data under `glycobalance_state_v3` / `_v2` is migrated on first load:
 v2 `timeSlots` + `icr` maps become slot objects, malformed history rows are
 dropped rather than crashing the page, and quick-carb presets are normalised.
 
-## GitHub Pages (calculator only)
+## Where it runs, and what works there
 
-Live: **https://stevegsy.github.io/GlycoBalance/** — the repo's Pages site,
-serving `main` at the repo root.
+The app checks at start-up where it is hosted, and whether that host has a
+server, before offering sync (`src/host.js`):
 
-What works there: the whole calculator, logbook, settings, themes, offline
-caching and the install prompt.
+| Host | Calculator, logbook, offline, install | Cloud sync | Passcode recovery |
+|---|---|---|---|
+| Netlify (static + functions) | yes | yes | yes |
+| GitHub Pages | yes | **no** — a notice replaces the sync form | no |
+| Local (`npm start`, `file://`) | yes | no, unless the endpoint is set to a live API | no |
 
-What cannot work there: **cloud sync and passcode recovery**. GitHub Pages
-serves static files only, so `/api/sync` and `/api/recover` do not exist (the
-request comes back as Pages' 405 page). The app copes — sync fails with a
-readable message and local data is untouched — but use
-https://glycobal.netlify.app for sync.
+The check is a `POST {action:"health"}` to the sync endpoint. A JSON answer
+means functions are running; the host's own HTML 404/405 means static files
+only, and the sync and recovery UI is hidden rather than left to fail. On
+GitHub Pages the endpoint defaults to the deployed API, so a Pages copy can
+still sync if that API is up and its `ALLOWED_ORIGINS` (or the `*.github.io`
+rule in `sync.mjs`) allows it.
 
-Pages note: the service worker's `scope` is the repo path, so the app is
-installable from `/GlycoBalance/` only, not from the domain root.
+Live: **https://glycobal.netlify.app** (everything) and
+**https://stevegsy.github.io/GlycoBalance/** (calculator only).
+
+## The database creates itself
+
+There is no migration step to run. The first `health` call (which the app makes
+at start-up) runs `ensureSchema()`: it creates `gb_accounts` and `gb_dose_logs`
+and adds any missing columns with `ADD COLUMN IF NOT EXISTS`. So deploying this
+repo to a **new Netlify site** gives that site a working database on first
+load, with nothing to do by hand. The tables are per site, so a new site starts
+empty.
 
 ## Host it from your own GitHub repo
 
