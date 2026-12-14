@@ -72,7 +72,16 @@ export a JSON backup (Settings → Data) and import it there.
   Out-of-range clinical settings are rejected with an explanation when
   saving (never silently clamped), and time-slot gaps are warned about.
 - Quick-carb presets, light/dark themes, installable and fully usable
-  offline.
+  offline. The first time the app is ever opened in a browser it shows
+  how to install it as an app on that phone (iPhone/iPad: Safari →
+  Share → Add to Home Screen; Android: Install button when Chrome
+  offers it, otherwise menu → Install app; desktop: install icon/menu
+  where available). If it is already running installed, no install
+  guidance is shown. Afterwards, if it is still not running as an
+  installed app, a non-blocking reminder offers the install
+  instructions again at most once every 30 days ("Not now" snoozes it
+  another month); running installed silences it for good. Settings →
+  Install as an app always has the steps for the current device.
 - Family sync (Logbook → Family sync): the same continuous log on
   family phones — for example a parent tracking a child who takes
   insulin — synchronised by message, with no server. "Share update
@@ -191,6 +200,8 @@ src/alert.js        banner wording for each result status    (no DOM)
 src/ketone.js       NHS ketone bands + guidance wording      (no DOM)
 src/share.js        plain-text log summary for sharing       (no DOM)
 src/familyshare.js  family sync messages + merge checking    (no DOM)
+src/install.js      install guidance, reminder + update logic (no DOM)
+version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
 test/*.test.js      unit tests (node --test)
@@ -214,13 +225,27 @@ sending a sync message (WhatsApp etc.) needs connectivity, and
 unsynced entries wait locally until then. There is no server to run
 or pay for.
 
-## Updates
+## Installing and updates
+First open in a browser shows install guidance for that phone (see
+above); the monthly reminder and Settings → Install as an app cover
+later. Installing is optional — the calculator works in the browser —
+but the installed app is full-screen and reliably offline.
+
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.18.0`). If an update ever seems stuck, close the app fully and
-reopen it while online; as a last resort, clear the site's cached data
-(export a backup first — clearing site data can delete local history).
+(e.g. `v4.19.0`). The app also checks for a newer version itself: on
+load, when it returns to the foreground, and hourly while open, it
+fetches the static `version.json` from the same site that served it
+(no server, no cost, nothing sent). The service worker treats
+`version.json` as network-only so it can never be served stale;
+offline, the check simply stays silent. If a newer version exists, a
+banner offers "Update now" (checks the service worker, then reloads);
+"Not now" snoozes the banner for a day, and the banner never covers
+ketone guidance — it waits until that is dismissed. If an update ever
+seems stuck, close the app fully and reopen it while online; as a last
+resort, clear the site's cached data (export a backup first — clearing
+site data can delete local history).
 
 ## Data compatibility
 Existing data under `glycobalance_state_v3` / `_v2` is migrated on first load:

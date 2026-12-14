@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.18.0
+          <span class="local-pill" id="appVersion" title="App version">v4.19.0
           </span>
         </div>
       </div>
@@ -61,9 +61,24 @@
       </button>
     </header>
 
-    <div class="install-bar" id="installBar">
-      <span>Install GlycoBalance for full-screen, offline use.</span>
-      <button type="button" class="btn-mini" id="installBtn">Install</button>
+    <!-- Monthly install reminder: only when not running as an installed
+         app, at most once every 30 days. Non-blocking. -->
+    <div class="install-bar" id="installBar" hidden>
+      <span id="installBarText">GlycoBalance works best installed as an app — full-screen and offline, with its own Home Screen icon.</span>
+      <span class="install-bar-actions">
+        <button type="button" class="btn-mini install-bar-show" id="installShowBtn">Show install instructions</button>
+        <button type="button" class="btn-mini" id="installDismissBtn">Not now</button>
+      </span>
+    </div>
+
+    <!-- Version update banner: shown when version.json on the same
+         origin reports a newer version. Dismissing snoozes it a day. -->
+    <div class="install-bar update-bar" id="updateBar" role="status" hidden>
+      <span id="updateBarText">A new version of GlycoBalance is available.</span>
+      <span class="install-bar-actions">
+        <button type="button" class="btn-mini install-bar-show" id="updateNowBtn">Update now</button>
+        <button type="button" class="btn-mini" id="updateDismissBtn">Not now</button>
+      </span>
     </div>
 
     <!-- Calculator ------------------------------------------------------- -->
@@ -316,9 +331,11 @@
 
       <div class="card">
         <div class="card-title"><span>Install as an app</span></div>
-        <div class="pwa-box">
-          <strong>iPhone / iPad (Safari):</strong> Share → Add to Home Screen.<br />
-          <strong>Android / desktop (Chrome or Edge):</strong> browser menu → Install app.
+        <div class="pwa-box" id="settingsInstallBox">
+          <p id="settingsInstallText" style="margin:0 0 8px;">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device either way — there is no account and no server.</p>
+          <ol class="install-steps" id="settingsInstallSteps"></ol>
+          <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install GlycoBalance</button>
+          <p class="share-note" id="settingsInstallNote"></p>
         </div>
       </div>
     </section>
@@ -415,6 +432,26 @@
       <button type="button" class="ketone-guidance-dismiss" id="ketonePromptLog">Log ketones</button>
       <button type="button" class="ketone-guidance-undo ketone-prompt-decline" id="ketonePromptDecline">I understand — I don’t want to do a ketone test</button>
       <button type="button" class="ketone-guidance-undo" id="ketonePromptBack">Not now — back to calculator</button>
+    </div>
+  </div>
+
+  <!-- First-run install guidance: shown the first time the app is ever
+       opened in a browser (never when already running installed, and
+       never again after dismissal — the monthly reminder bar takes
+       over from there). Sits below the ketone guidance overlay
+       (z-index 4000) so urgent advice is never covered. -->
+  <div class="install-overlay" id="installOverlay" role="dialog" aria-modal="true"
+       aria-labelledby="installTitle" aria-describedby="installIntro" hidden>
+    <div class="install-card">
+      <p class="install-eyebrow">Welcome to GlycoBalance</p>
+      <h2 class="install-title" id="installTitle" tabindex="-1">Install GlycoBalance as an app</h2>
+      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this device. There is no account, no server and nothing to pay for.</p>
+      <ol class="install-steps" id="installSteps"></ol>
+      <p class="install-note" id="installNote"></p>
+      <div class="install-actions">
+        <button type="button" class="btn-primary" id="installPrimaryBtn">Continue</button>
+        <button type="button" class="btn-secondary" id="installContinueBtn" hidden>Use in the browser for now</button>
+      </div>
     </div>
   </div>
 

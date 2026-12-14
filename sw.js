@@ -1,6 +1,6 @@
 /* GlycoBalance service worker.
  *
- * Update strategy (v4.18.0): app code must never lag a deploy.
+ * Update strategy (v4.19.0): app code must never lag a deploy.
  * HTML, JS, CSS and the manifest are NETWORK-FIRST with cache fallback,
  * so an online load always runs the newest code as one consistent set,
  * and the cache only serves when offline. Icons are cache-first with a
@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.18.0';
+const VERSION = 'glycobalance-v4.19.0';
 const SHELL = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const SHELL = [
   './src/ketone.js',
   './src/share.js',
   './src/familyshare.js',
+  './src/install.js',
   './src/state.js',
   './src/version.js',
   './manifest.json',
@@ -60,6 +61,14 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // version.json is the update check: NETWORK-ONLY, never cached and
+  // never served stale. Offline it simply fails and the app stays
+  // silent — a cached copy would defeat the whole check.
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   if (isAppCode(url, request)) {
     // Network-first: fresh code when online (revalidating past the HTTP

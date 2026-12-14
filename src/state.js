@@ -452,3 +452,57 @@ export function saveTheme(theme, storage = globalThis.localStorage) {
     /* ignore */
   }
 }
+
+/**
+ * Install / update bookkeeping for this device: when the first-run
+ * install guidance was seen, when the monthly install reminder last
+ * showed, and until when the update banner is snoozed. Separate from
+ * the main state on purpose — these flags are local to this browser,
+ * never travel in a backup export, and carry no health data.
+ */
+export const INSTALL_STORAGE_KEY = 'glycobalance_install_v1';
+
+export function defaultInstallState() {
+  return { firstRunSeenAt: null, lastRemindedAt: null, updateSnoozedUntil: null };
+}
+
+export function normalizeInstallState(raw) {
+  const base = defaultInstallState();
+  if (!raw || typeof raw !== 'object') return base;
+  const time = (value) => {
+    const n = num(value);
+    return n !== null && n > 0 ? n : null;
+  };
+  return {
+    firstRunSeenAt: time(raw.firstRunSeenAt),
+    lastRemindedAt: time(raw.lastRemindedAt),
+    updateSnoozedUntil: time(raw.updateSnoozedUntil)
+  };
+}
+
+export function loadInstallState(storage = globalThis.localStorage) {
+  try {
+    const raw = storage && storage.getItem(INSTALL_STORAGE_KEY);
+    return normalizeInstallState(raw ? JSON.parse(raw) : null);
+  } catch {
+    return defaultInstallState();
+  }
+}
+
+/** @returns {boolean} false when the write failed. */
+export function saveInstallState(installState, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(INSTALL_STORAGE_KEY, JSON.stringify(normalizeInstallState(installState)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearInstallState(storage = globalThis.localStorage) {
+  try {
+    storage.removeItem(INSTALL_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}

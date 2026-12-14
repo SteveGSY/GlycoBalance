@@ -845,18 +845,84 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .dialog-actions button { margin-top: 0; min-height: 48px; }
 
 .install-bar {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 10px;
   justify-content: space-between;
+  flex-wrap: wrap;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding: 10px 12px;
   margin-bottom: 14px;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
-.install-bar.show { display: flex; }
+.install-bar[hidden] { display: none; }
+.install-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.install-bar .install-bar-show {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.update-bar { border-width: 2px; }
+
+/* First-run install guidance. Below ketone guidance (4000) so urgent
+   advice is never covered; above toast (2000) and sticky dose (1500). */
+.install-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3500;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(3, 7, 18, 0.72);
+  padding:
+    calc(env(safe-area-inset-top) + 16px)
+    calc(env(safe-area-inset-right) + 16px)
+    calc(env(safe-area-inset-bottom) + 16px)
+    calc(env(safe-area-inset-left) + 16px);
+  box-sizing: border-box;
+}
+.install-overlay[hidden] { display: none; }
+.install-card {
+  width: 100%;
+  max-width: var(--max-width);
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px 20px;
+  box-sizing: border-box;
+}
+.install-eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.install-title { margin: 0 0 10px; font-size: 1.45rem; line-height: 1.2; }
+.install-title:focus { outline: none; }
+.install-intro, .install-note {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.install-steps {
+  margin: 0 0 14px;
+  padding-left: 1.4em;
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+.install-steps li { margin-bottom: 8px; }
+.install-actions { display: grid; gap: 4px; }
+.pwa-box .install-steps { font-size: 0.9rem; }
 
 /* 9. Utilities ------------------------------------------------------------- */
 .sr-only {
@@ -890,7 +956,7 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 }
 
 @media print {
-  .top-nav, .toast, .theme-toggle, .install-bar { display: none !important; }
+  .top-nav, .toast, .theme-toggle, .install-bar, .install-overlay { display: none !important; }
   body { background: #fff; color: #000; }
   .card { box-shadow: none; border-color: #ccc; }
 }
@@ -908,7 +974,7 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 
 
 @media print {
-  .top-nav, .toast, .theme-toggle, .install-bar { display: none !important; }
+  .top-nav, .toast, .theme-toggle, .install-bar, .install-overlay { display: none !important; }
 }
 
 /* 11. Quick wins: steppers, sticky dose, undo ------------------------------ */

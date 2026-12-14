@@ -42,12 +42,25 @@ import {
   unsyncedTombstones
 } from './familyshare.js';
 import { buildLogSummary } from './share.js';
+import {
+  UPDATE_CHECK_INTERVAL_MS,
+  UPDATE_SNOOZE_MS,
+  detectInstallPlatform,
+  installInstructions,
+  isStandaloneDisplay,
+  shouldShowFirstRunInstall,
+  shouldShowInstallReminder,
+  updateBannerDecision
+} from './install.js';
 import { APP_VERSION } from './version.js';
 import {
   DEFAULT_QUICK_CARBS,
   buildExport,
+  clearInstallState,
   clearSyncState,
+  defaultInstallState,
   defaultSyncState,
+  loadInstallState,
   loadState,
   loadSyncState,
   loadTheme,
@@ -58,6 +71,7 @@ import {
   recordTombstone,
   removeHistoryEntry,
   restoreHistoryEntry,
+  saveInstallState,
   saveSyncState,
   softDeleteHistoryEntry,
   saveState,
@@ -101,6 +115,16 @@ let pendingSyncImport = null;
 let shareReminderEntryId = null;
 let pendingShareReminderEntryId = null;
 let shareReminderTimer = null;
+// Install guidance / monthly reminder / update-banner snooze flags.
+// Local to this browser, never exported (see state.js).
+let installState = loadInstallState();
+// Service worker registration, kept so the update banner can ask it
+// to check for a new worker before reloading.
+let swRegistration = null;
+// A newer version found while ketone guidance was open: the banner
+// waits until the guidance is dismissed, never covering it.
+let pendingUpdateVersion = null;
+let installReturnFocus = null;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -456,7 +480,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay'
   )) {
     node.inert = true;
   }
@@ -470,7 +494,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #installOverlay'
   )) {
     node.inert = false;
   }
@@ -488,6 +512,7 @@ function hideKetoneGuidance() {
   back?.focus({ preventScroll: true });
   // A share reminder queued behind the guidance appears only now.
   flushPendingShareReminder();
+  flushPendingUpdateBanner();
 }
 
 function onGuidanceKeydown(event) {
@@ -571,7 +596,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay'
   )) {
     node.inert = true;
   }
@@ -585,7 +610,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #installOverlay'
   )) {
     node.inert = false;
   }
@@ -599,6 +624,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   ketonePromptReturnFocus = null;
   back?.focus({ preventScroll: true });
   flushPendingShareReminder();
+  flushPendingUpdateBanner();
 }
 
 /**
@@ -1112,6 +1138,7 @@ function renderSettings() {
 
   draftCarbs = state.quickCarbs.map((q) => ({ ...q }));
   renderCarbsEditor();
+  renderInstallSettings();
 }
 
 function setScheduleMode(mode) {
@@ -1729,7 +1756,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings and family-sync bookkeeping will be permanently deleted. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so the first-run install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -1738,6 +1765,9 @@ async function clearAll() {
   ketoneRequirement = null;
   syncState = defaultSyncState();
   clearSyncState();
+  installState = defaultInstallState();
+  clearInstallState();
+  pendingUpdateVersion = null;
   hideSyncPreview();
   hideShareReminder();
   pendingShareReminderEntryId = null;
@@ -1885,6 +1915,309 @@ function bindSettings() {
   $('clearBtn').addEventListener('click', clearAll);
 }
 
+
+/* ------------------------------------------- install + version updates */
+
+/** True when running as an installed app (home-screen / standalone). */
+function isInstalledApp() {
+  return isStandaloneDisplay({
+    displayModeStandalone: Boolean(
+      window.matchMedia && window.matchMedia('(display-mode: standalone)').matches
+    ),
+    navigatorStandalone: navigator.standalone === true
+  });
+}
+
+function installPlatform() {
+  return detectInstallPlatform({
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints
+  });
+}
+
+function persistInstallState() {
+  saveInstallState(installState);
+}
+
+function fillInstallSteps(listId, instructions) {
+  const list = $(listId);
+  if (!list) return;
+  list.replaceChildren(...instructions.steps.map((step) => el('li', { textContent: step })));
+}
+
+/**
+ * First-run install guidance. Shown once, the first time the app is
+ * ever opened in a browser; never when already running installed
+ * (then first run is recorded silently with nothing intrusive).
+ * Dismissing counts as the monthly reminder, so the reminder bar
+ * stays away for 30 days. The overlay sits below ketone guidance.
+ */
+function maybeShowFirstRunInstall() {
+  const standalone = isInstalledApp();
+  if (!shouldShowFirstRunInstall({ firstRunSeenAt: installState.firstRunSeenAt, standalone })) {
+    if (standalone && !installState.firstRunSeenAt) {
+      installState.firstRunSeenAt = Date.now();
+      persistInstallState();
+    }
+    return false;
+  }
+  showInstallOverlay();
+  return true;
+}
+
+function showInstallOverlay() {
+  const overlay = $('installOverlay');
+  if (!overlay) return;
+  const instructions = installInstructions(installPlatform(), {
+    canPrompt: Boolean(deferredInstall)
+  });
+  setText('installTitle', instructions.title);
+  fillInstallSteps('installSteps', instructions);
+  setText('installNote', instructions.note);
+  const primary = $('installPrimaryBtn');
+  const secondary = $('installContinueBtn');
+  if (deferredInstall) {
+    primary.textContent = 'Install GlycoBalance';
+    secondary.hidden = false;
+  } else {
+    primary.textContent = 'Continue';
+    secondary.hidden = true;
+  }
+  installReturnFocus = document.activeElement;
+  overlay.hidden = false;
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog'
+  )) {
+    node.inert = true;
+  }
+  $('installTitle')?.focus({ preventScroll: true });
+}
+
+function hideInstallOverlay() {
+  const overlay = $('installOverlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog'
+  )) {
+    node.inert = false;
+  }
+  // First-run dismissal counts as reminded: no monthly bar for 30 days.
+  const now = Date.now();
+  if (!installState.firstRunSeenAt) installState.firstRunSeenAt = now;
+  installState.lastRemindedAt = now;
+  persistInstallState();
+  const back =
+    installReturnFocus && document.contains(installReturnFocus) && !installReturnFocus.disabled
+      ? installReturnFocus
+      : $('bgInput');
+  installReturnFocus = null;
+  back?.focus({ preventScroll: true });
+  flushPendingUpdateBanner();
+}
+
+async function promptInstall() {
+  if (!deferredInstall) return false;
+  const promptEvent = deferredInstall;
+  deferredInstall = null;
+  try {
+    promptEvent.prompt();
+    await promptEvent.userChoice;
+  } catch {
+    /* user dismissed the native prompt; instructions remain */
+  }
+  renderInstallSettings();
+  return true;
+}
+
+/**
+ * Monthly install reminder: a non-blocking bar, only when not running
+ * installed and 30+ days since first run / last reminder. "Not now"
+ * snoozes it another month; showing instructions also resets the
+ * month (the overlay dismissal stamps lastRemindedAt).
+ */
+function maybeShowInstallReminder() {
+  const bar = $('installBar');
+  if (!bar) return;
+  const show = shouldShowInstallReminder({
+    standalone: isInstalledApp(),
+    firstRunSeenAt: installState.firstRunSeenAt,
+    lastRemindedAt: installState.lastRemindedAt,
+    now: Date.now()
+  });
+  bar.hidden = !show;
+}
+
+function renderInstallSettings() {
+  const box = $('settingsInstallBox');
+  if (!box) return;
+  const standalone = isInstalledApp();
+  const button = $('settingsInstallBtn');
+  if (standalone) {
+    setText(
+      'settingsInstallText',
+      'GlycoBalance is installed and running as an app on this device — full-screen and offline, with your data stored here and no server involved.'
+    );
+    fillInstallSteps('settingsInstallSteps', { steps: [] });
+    setText('settingsInstallNote', '');
+    if (button) button.hidden = true;
+    return;
+  }
+  const instructions = installInstructions(installPlatform(), {
+    canPrompt: Boolean(deferredInstall)
+  });
+  setText('settingsInstallText', instructions.title + '.');
+  fillInstallSteps('settingsInstallSteps', instructions);
+  setText('settingsInstallNote', instructions.note);
+  if (button) button.hidden = !deferredInstall;
+}
+
+/**
+ * Version update check: fetch the static version.json from the same
+ * origin (GitHub Pages — no server, no cost) with cache:'no-store'.
+ * Offline or any failure is silent. A newer version shows the update
+ * banner, queued behind ketone guidance/prompt if either is open.
+ */
+async function checkForVersionUpdate() {
+  if (navigator.onLine === false) return;
+  let remoteVersion = null;
+  try {
+    const response = await fetch('version.json', { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    remoteVersion = data && typeof data.version === 'string' ? data.version : null;
+  } catch {
+    return; // offline / not hosted with version.json: stay silent
+  }
+  const decision = updateBannerDecision({
+    currentVersion: APP_VERSION,
+    remoteVersion,
+    snoozedUntil: installState.updateSnoozedUntil,
+    now: Date.now(),
+    guidanceOpen: guidanceIsOpen() || ketonePromptIsOpen()
+  });
+  if (decision === 'show') showUpdateBanner(remoteVersion);
+  else if (decision === 'queue') pendingUpdateVersion = remoteVersion;
+}
+
+function showUpdateBanner(remoteVersion) {
+  const bar = $('updateBar');
+  if (!bar) return;
+  setText(
+    'updateBarText',
+    `A new version of GlycoBalance is available (v${remoteVersion}) — tap to update. Your log and settings stay on this device.`
+  );
+  bar.hidden = false;
+}
+
+function flushPendingUpdateBanner() {
+  if (!pendingUpdateVersion) return;
+  if (guidanceIsOpen() || ketonePromptIsOpen()) return;
+  const version = pendingUpdateVersion;
+  pendingUpdateVersion = null;
+  // Re-check the snooze at flush time in case it was set meanwhile.
+  const decision = updateBannerDecision({
+    currentVersion: APP_VERSION,
+    remoteVersion: version,
+    snoozedUntil: installState.updateSnoozedUntil,
+    now: Date.now(),
+    guidanceOpen: false
+  });
+  if (decision === 'show') showUpdateBanner(version);
+}
+
+async function applyVersionUpdate() {
+  // Ask the service worker to check for a new worker, then reload so
+  // the newest code loads as one consistent set (network-first).
+  try {
+    if (swRegistration) await swRegistration.update();
+    else if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration) await registration.update();
+    }
+  } catch {
+    /* reload anyway: network-first fetch picks up new code */
+  }
+  window.location.reload();
+}
+
+function bindInstallAndUpdates() {
+  $('installPrimaryBtn')?.addEventListener('click', async () => {
+    if (deferredInstall) await promptInstall();
+    hideInstallOverlay();
+  });
+  $('installContinueBtn')?.addEventListener('click', hideInstallOverlay);
+  $('installShowBtn')?.addEventListener('click', () => {
+    const bar = $('installBar');
+    if (bar) bar.hidden = true;
+    showInstallOverlay();
+  });
+  $('installDismissBtn')?.addEventListener('click', () => {
+    installState.lastRemindedAt = Date.now();
+    persistInstallState();
+    const bar = $('installBar');
+    if (bar) bar.hidden = true;
+  });
+  $('settingsInstallBtn')?.addEventListener('click', async () => {
+    await promptInstall();
+    maybeShowInstallReminder();
+  });
+  $('updateNowBtn')?.addEventListener('click', applyVersionUpdate);
+  $('updateDismissBtn')?.addEventListener('click', () => {
+    installState.updateSnoozedUntil = Date.now() + UPDATE_SNOOZE_MS;
+    persistInstallState();
+    pendingUpdateVersion = null;
+    const bar = $('updateBar');
+    if (bar) bar.hidden = true;
+  });
+  document.addEventListener('keydown', (event) => {
+    const overlay = $('installOverlay');
+    if (!overlay || overlay.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      hideInstallOverlay();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = [...overlay.querySelectorAll('button:not([disabled])')].filter(
+      (node) => !node.hidden && node.getClientRects().length > 0
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('installTitle'))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    renderInstallSettings();
+    // If the first-run overlay is already open (prompt arrived late),
+    // refresh its steps so the Install button appears.
+    const overlay = $('installOverlay');
+    if (overlay && !overlay.hidden) showInstallOverlay();
+    else maybeShowInstallReminder();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    const bar = $('installBar');
+    if (bar) bar.hidden = true;
+    renderInstallSettings();
+  });
+  // Check on load, on return to foreground, and hourly while open.
+  checkForVersionUpdate();
+  setInterval(checkForVersionUpdate, UPDATE_CHECK_INTERVAL_MS);
+}
+
 function bindPwa() {
   const versionEl = $('appVersion');
   if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
@@ -1906,24 +2239,14 @@ function bindPwa() {
       // updates by up to a day).
       navigator.serviceWorker
         .register('sw.js', { updateViaCache: 'none' })
-        .then((registration) => registration.update())
+        .then((registration) => {
+          swRegistration = registration;
+          return registration.update();
+        })
         .catch(() => {});
     });
   }
-  const bar = $('installBar');
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstall = e;
-    if (bar) bar.classList.add('show');
-  });
-  $('installBtn')?.addEventListener('click', async () => {
-    if (!deferredInstall) return;
-    deferredInstall.prompt();
-    await deferredInstall.userChoice;
-    deferredInstall = null;
-    bar?.classList.remove('show');
-  });
-  window.addEventListener('appinstalled', () => bar?.classList.remove('show'));
+  bindInstallAndUpdates();
 }
 
 function init() {
@@ -1951,13 +2274,24 @@ function init() {
   switchTab(TABS.includes(initial) ? initial : 'calc');
   // A message shared into the app (Android share target) opens the
   // merge preview; it never merges without the Merge tap.
-  handleShareTargetOnLoad();
+  const sharedImport = handleShareTargetOnLoad();
+  renderInstallSettings();
+  // First-ever open: install guidance, unless already running
+  // installed or a shared-message preview needs attention first
+  // (then it waits until the next open). Otherwise the monthly
+  // install reminder, at most once every 30 days when not installed.
+  if (!sharedImport) maybeShowFirstRunInstall();
+  maybeShowInstallReminder();
 
   window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       recalculate();
       renderSyncStatus();
+      // Returning to the foreground: check for a newer version and
+      // whether the monthly install reminder is due.
+      checkForVersionUpdate();
+      maybeShowInstallReminder();
     }
   });
   // Live refresh: recalculate (not just the IOB clock) so the recommended
