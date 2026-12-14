@@ -1654,3 +1654,142 @@ html.guidance-open, body.guidance-open {
 @media print {
   .stacking-prompt { display: none !important; }
 }
+
+/* 13. Professional polish: tidy wrapping at phone widths -------------------
+   Values never split from their units, "a · b · c" lines wrap as whole
+   segments, headings balance instead of leaving orphan words, and
+   button rows stack rather than cramp on narrow screens. Presentation
+   only: no wording, colour or behaviour changes. */
+
+/* Balanced headings/titles, no orphaned last words in prose. */
+h1, h2, h3,
+.card-title, .alert-title, .install-title, .ketone-guidance-title,
+.meal-window-title, dialog h2 { text-wrap: balance; }
+p, .share-note, .safety-note, .ketone-intro, .install-intro,
+.install-note, .setup-help, .log-deleted-note, .sync-gap,
+.settings-error, .field-error, .iob-stacking-warning { text-wrap: pretty; }
+
+/* Unbreakable "a · b · c" segments (see segmentedNodes in ui.js). */
+.seg {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  margin-right: 0.32em;
+}
+.seg:last-child { margin-right: 0; }
+
+/* Value + unit always stay together. */
+.dose-table td:last-child,
+.stat-value, .iob-value, .dose-hero-value, .sticky-dose-value,
+.log-main, .local-pill, #liveClock, .badge-uk { white-space: nowrap; }
+.dose-table th .muted {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.8rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.dose-table th, .dose-table td { vertical-align: middle; }
+.dose-table td:last-child { padding-left: 12px; }
+
+/* Buttons: centred, balanced labels, never hyphenated or cramped. */
+.btn-primary, .btn-secondary, .btn-mini, .btn-danger, .chip, .seg-btn,
+.ketone-guidance-call, .ketone-guidance-dismiss, .ketone-guidance-undo {
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  hyphens: none;
+}
+.chip { max-width: 100%; overflow-wrap: break-word; }
+.chip-clear { font-weight: 750; color: var(--text); border-color: var(--border-strong); }
+
+/* Grid children: secondary buttons lose their stacked margin so paired
+   buttons align on one baseline. */
+.grid-2 > .btn-secondary, .grid-2 > .btn-primary { margin-top: 0; align-self: end; }
+.align-end { align-items: end; }
+.note-text { margin: 0 0 8px; font-size: 0.86rem; line-height: 1.55; }
+.text-danger { color: var(--red); }
+.dialog-actions .btn-danger { font-size: 0.9rem; }
+
+/* Header: brand and pills wrap as units, never mid-word. */
+.brand h1 { overflow-wrap: normal; }
+.status-line { row-gap: 6px; }
+
+/* Alert banner: text column can shrink; icon never squeezes it. */
+.alert-banner > div:last-child { min-width: 0; }
+.alert-title, .alert-sub { overflow-wrap: break-word; }
+
+/* IOB: summary segments and per-dose lines stay tidy. */
+.iob-meta, .iob-dose-list li { overflow-wrap: break-word; }
+.iob-dose-list { padding-left: 1.1em; }
+.iob-dose-list li { padding-left: 2px; }
+.iob-card > .btn-mini { flex: 0 0 auto; }
+
+/* Logbook rows: text column shrinks, actions keep one-line labels. */
+.log-item { align-items: flex-start; }
+.log-text { min-width: 0; flex: 1 1 auto; }
+.log-main-row { gap: 4px 8px; }
+.log-deleted-badge { margin-left: 0; }
+.log-sub { line-height: 1.45; overflow-wrap: break-word; }
+.log-actions .btn-mini, .log-actions .btn-danger {
+  white-space: nowrap;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+/* Stats stay three-across at every phone width — no orphan third tile. */
+.stat { padding: 10px; min-width: 0; }
+.stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-value { font-size: 1rem; }
+
+/* Sync preview setting changes: label text wraps beside the tick box. */
+.sync-setting-change span { min-width: 0; overflow-wrap: break-word; }
+.sync-setting-change { align-items: center; }
+
+/* Slot / preset editors: labels one line, inputs aligned. */
+.slot-box .field > label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-top .btn-danger { flex: 0 0 auto; }
+
+/* Sticky bar / undo / share reminder: label truncates, dose never wraps. */
+.sticky-dose-main { min-width: 0; flex: 1 1 auto; }
+.undo-bar > span, .share-reminder > span { min-width: 0; text-wrap: balance; }
+
+/* Narrow phones (~320–430px): stack paired button rows and the
+   calculator input pair rather than squeezing labels and steppers. */
+@media (max-width: 430px) {
+  .container { padding-left: 12px; padding-right: 12px; }
+  .card { padding: 16px 14px; }
+  .grid-calc-inputs { grid-template-columns: 1fr; }
+  .ketone-card .grid-2,
+  #view-sync .grid-2,
+  .sync-preview .grid-2,
+  #view-calc .grid-2.mt-3 { grid-template-columns: 1fr; }
+  .install-bar { flex-direction: column; align-items: stretch; }
+  .install-bar-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .install-bar-actions .btn-mini { white-space: normal; }
+  .undo-bar, .share-reminder { flex-direction: column; align-items: stretch; text-align: center; }
+  .share-reminder-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .share-reminder-actions .btn-mini { white-space: normal; }
+  .alert-banner { padding: 14px; gap: 11px; border-left-width: 8px; }
+  .alert-icon { width: 40px; height: 40px; }
+  .dose-hero { padding: 14px; border-left-width: 8px; }
+  .dose-hero.in-range, .dose-hero.below-target, .dose-hero.high,
+  .dose-hero.hypo, .dose-hero.ketone { border-left-width: 8px; }
+  .meal-window-detail { font-size: 0.88rem; }
+  .log-actions .btn-mini, .log-actions .btn-danger { font-size: 0.78rem; padding-left: 10px; padding-right: 10px; }
+  .setup-choice-option, .setup-confirm { padding-left: 8px; padding-right: 8px; }
+  .setup-card .grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Targets card: two-up before labels start truncating. */
+@media (max-width: 460px) {
+  .targets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .targets-grid .field:nth-child(3) { grid-column: 1 / -1; }
+}
+@media (max-width: 380px) {
+  /* Supersede the older two-up stats rule: three tidy tiles. */
+  .stat-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat { padding: 8px; }
+  .stat-value { font-size: 0.92rem; }
+  .nav-btn { font-size: 0.66rem; padding-left: 2px; padding-right: 2px; }
+  .brand h1 { font-size: 1.12rem; }
+}

@@ -364,6 +364,28 @@ function setText(id, text) {
   if (node) node.textContent = text;
 }
 
+/**
+ * Paint "a · b · c" text as unbreakable segments, so a value never
+ * splits from its unit and a line never starts with the separator:
+ * each segment (with its trailing separator) wraps as one tidy unit.
+ * The visible text is identical to the plain string.
+ */
+function segmentedNodes(text) {
+  const parts = String(text).split(' · ');
+  if (parts.length < 2) return [document.createTextNode(String(text))];
+  return parts.map((part, i) => {
+    const span = document.createElement('span');
+    span.className = 'seg';
+    span.textContent = i < parts.length - 1 ? `${part} ·` : part;
+    return span;
+  });
+}
+
+function setSegmentedText(id, text) {
+  const node = $(id);
+  if (node) node.replaceChildren(...segmentedNodes(text));
+}
+
 function renderSlotOptions() {
   const sel = $('slotSelect');
   if (!sel) return;
@@ -389,6 +411,27 @@ function renderSlotOptions() {
   sel.value = [...sel.options].some((o) => o.value === previous) ? previous : 'auto';
 }
 
+/**
+ * Clear resets the calculator to neutral: blood glucose, carbohydrates
+ * and the dose-actually-taken override all go, field errors clear, the
+ * status banner/hero return to neutral, the ketone card hides, and any
+ * forced-ketone/stacking state for that reading resets (recalculate()
+ * re-syncs the ketone requirement against the now-blank glucose).
+ * Focus returns to the glucose field, ready for the next reading.
+ */
+function clearCalculatorInputs() {
+  for (const id of ['bgInput', 'carbsInput', 'actualDoseInput']) {
+    const input = $(id);
+    if (input) input.value = '';
+  }
+  lastSuggestion = '';
+  showFieldError('bgError', '');
+  showFieldError('carbsError', '');
+  showFieldError('doseError', '');
+  recalculate();
+  $('bgInput')?.focus({ preventScroll: true });
+}
+
 function renderQuickCarbs() {
   const row = $('quickCarbsRow');
   if (!row) return;
@@ -405,11 +448,13 @@ function renderQuickCarbs() {
     });
     row.append(btn);
   }
-  const clear = el('button', { type: 'button', className: 'chip', textContent: 'Clear' });
-  clear.addEventListener('click', () => {
-    $('carbsInput').value = '';
-    recalculate();
+  const clear = el('button', {
+    type: 'button',
+    className: 'chip chip-clear',
+    textContent: 'Clear glucose + carbs'
   });
+  clear.setAttribute('aria-label', 'Clear blood glucose, carbohydrates and dose actually taken');
+  clear.addEventListener('click', clearCalculatorInputs);
   row.append(clear);
 }
 
@@ -445,7 +490,7 @@ function renderAlert(result) {
   const sticky = $('stickyDoseBar');
   if (sticky) sticky.className = 'sticky-dose' + (cls ? ' ' + cls : '');
   setText('alertTitle', title);
-  setText('alertSub', sub);
+  setSegmentedText('alertSub', sub);
   renderKetoneCard(bg, result.status);
 }
 
@@ -819,7 +864,7 @@ function recalculate() {
   const mealWindow = mealWindowDisplay(result);
   setText('activeWindowBadge', mealWindow.title);
   setText('mealWindowTitle', mealWindow.title);
-  setText('mealWindowDetail', mealWindow.detail);
+  setSegmentedText('mealWindowDetail', mealWindow.detail);
   setText('stickyWindow', mealWindow.sticky);
   const hero = $('doseHero');
   if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
@@ -859,14 +904,14 @@ function updateIOBDisplay() {
     new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   setText('iobDisplay', breakdown.total.toFixed(2));
   if (!breakdown.doses.length) {
-    setText(
+    setSegmentedText(
       'iobMeta',
       `No insulin on board · ${breakdown.diaHours.toFixed(1)} h action · Updated ${clock(now.getTime())}`
     );
     setText('iobTimingCell', '· none active');
   } else {
     const count = breakdown.doses.length;
-    setText(
+    setSegmentedText(
       'iobMeta',
       `All finished in ${formatDurationMs(breakdown.remainingMs)}, by ${clock(breakdown.finishesAt)} · ` +
         `${count} active dose${count === 1 ? '' : 's'} · ${breakdown.diaHours.toFixed(1)} h action`
@@ -890,13 +935,14 @@ function updateIOBDisplay() {
     list.replaceChildren(
       ...breakdown.doses.map((dose) => {
         const li = document.createElement('li');
-        li.textContent = dose.future
+        const liText = dose.future
           ? `${dose.units.toFixed(2)} U logged for ${clock(dose.timestamp)} — starts in ` +
             `${formatDurationMs(dose.startsInMs)} · ${dose.remainingUnits.toFixed(2)} U left · ` +
             `finishes ${clock(dose.expiresAt)}`
           : `${dose.units.toFixed(2)} U logged ${clock(dose.timestamp)} — ` +
             `${dose.remainingUnits.toFixed(2)} U left · active for ${formatDurationMs(dose.ageMs)} · ` +
             `${formatDurationMs(dose.remainingMs)} left (finishes ${clock(dose.expiresAt)})`;
+        li.replaceChildren(...segmentedNodes(liText));
         return li;
       })
     );
@@ -1399,7 +1445,13 @@ function renderHistory() {
             (isKetone ? ' log-item-ketone' : isDeclined ? ' log-item-ketone-declined' : '') +
             (isDeleted ? ' log-item-deleted' : '')
         },
-        [el('div', {}, [mainRow, el('div', { className: 'log-sub', textContent: details.join(' · ') })]), actions]
+        [
+          el('div', { className: 'log-text' }, [
+            mainRow,
+            el('div', { className: 'log-sub' }, segmentedNodes(details.join(' · ')))
+          ]),
+          actions
+        ]
       )
     );
   }
@@ -1511,8 +1563,8 @@ function renderSlotsEditor() {
         field('End', timeInput('js-slot-end', slot.end, `Slot ${i + 1} end time`))
       ]),
       el('div', { className: 'grid-2' }, [
-        field('ICR — 1 U per … g', numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio`)),
-        field('ISF — 1 U lowers …', numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction factor`))
+        field('ICR (g per unit)', numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio`)),
+        field('ISF (mmol/L per unit)', numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction factor`))
       ])
     ]);
     // Object.assign cannot set data-* attributes, so set the id properly:

@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.26.0
+          <span class="local-pill" id="appVersion" title="App version">v4.27.0
           </span>
         </div>
       </div>
@@ -108,7 +108,7 @@
       <div class="card ketone-card" id="ketoneCard" hidden>
         <div class="card-title"><span>Log ketones</span></div>
         <p class="ketone-intro" id="ketoneIntro">Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here. A dose cannot be logged for this reading until ketones are logged or the check is declined.</p>
-        <div class="grid-2" style="align-items:end;">
+        <div class="grid-2 align-end">
           <div class="field">
             <label for="ketoneInput">Blood ketones (mmol/L)</label>
             <div class="stepper">
@@ -198,7 +198,7 @@
 
         <p class="field-error" id="calcWarning" role="status"></p>
 
-        <div class="grid-2 mt-3" style="align-items:end;">
+        <div class="grid-2 mt-3 align-end">
           <div class="field">
             <label for="actualDoseInput">Dose actually taken (U)</label>
             <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="0.00" autocomplete="off" aria-describedby="doseError" />
@@ -253,7 +253,7 @@
         </div>
         <div class="grid-2">
           <button type="button" class="btn-primary" id="pasteClipboardBtn">Paste from clipboard</button>
-          <button type="button" class="btn-secondary" id="importSharedBtn" style="margin-top:0;">Check shared message</button>
+          <button type="button" class="btn-secondary" id="importSharedBtn">Check shared message</button>
         </div>
         <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open GlycoBalance, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed GlycoBalance app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
 
@@ -264,14 +264,14 @@
           <div class="sync-settings-review" id="syncSettingsReview">
             <p class="share-note" id="syncSettingsSummary" role="status"></p>
             <div class="grid-2" id="syncSettingsActions" hidden>
-              <button type="button" class="btn-secondary" id="syncSettingsAcceptAll" style="margin-top:0;">Accept all</button>
-              <button type="button" class="btn-secondary" id="syncSettingsAcceptNone" style="margin-top:0;">Accept none</button>
+              <button type="button" class="btn-secondary" id="syncSettingsAcceptAll">Accept all</button>
+              <button type="button" class="btn-secondary" id="syncSettingsAcceptNone">Accept none</button>
             </div>
             <div id="syncSettingsList"></div>
           </div>
           <div class="grid-2">
             <button type="button" class="btn-primary" id="syncMergeBtn">OK — merge log and settings</button>
-            <button type="button" class="btn-secondary" id="syncCancelBtn" style="margin-top:0;">Cancel</button>
+            <button type="button" class="btn-secondary" id="syncCancelBtn">Cancel</button>
           </div>
         </div>
       </div>
@@ -369,17 +369,17 @@
 
       <div class="card">
         <div class="card-title"><span>Data</span></div>
-        <p class="muted" style="margin:0 0 10px;font-size:0.82rem;">Everything is stored on this device. Export a backup before clearing your browser data.</p>
+        <p class="muted note-text">Everything is stored on this device. Export a backup before clearing your browser data.</p>
         <button type="button" class="btn-secondary" id="exportBtn">Export data (JSON)</button>
         <button type="button" class="btn-secondary" id="importBtn">Import data…</button>
         <input type="file" id="importFile" accept="application/json,.json" class="sr-only" />
-        <button type="button" class="btn-secondary" id="clearBtn" style="color:var(--red);">Clear all data…</button>
+        <button type="button" class="btn-secondary text-danger" id="clearBtn">Clear all data…</button>
       </div>
 
       <div class="card">
         <div class="card-title"><span>Install as an app</span></div>
         <div class="pwa-box" id="settingsInstallBox">
-          <p id="settingsInstallText" style="margin:0 0 8px;">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device either way — there is no account and no server.</p>
+          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device either way — there is no account and no server.</p>
           <ol class="install-steps" id="settingsInstallSteps"></ol>
           <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install GlycoBalance</button>
           <p class="share-note" id="settingsInstallNote"></p>
@@ -389,8 +389,8 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p style="margin:0 0 8px;">Current version: <strong id="settingsCurrentVersion">v4.26.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
-          <p id="updateCheckStatus" role="status" aria-live="polite" style="margin:0 0 8px;">Tap Check for updates to check now.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.27.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
           <button type="button" class="btn-secondary" id="settingsUpdateNowBtn" hidden>Update now</button>
@@ -428,8 +428,8 @@
     <h2 id="confirmTitle">Are you sure?</h2>
     <p id="confirmBody"></p>
     <div class="dialog-actions">
-      <button type="button" class="btn-secondary" id="confirmCancel" style="margin-top:0;">Cancel</button>
-      <button type="button" class="btn-danger" id="confirmOk" style="padding:11px 14px;font-size:0.86rem;">Confirm</button>
+      <button type="button" class="btn-secondary" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn-danger" id="confirmOk">Confirm</button>
     </div>
   </dialog>
 
@@ -563,7 +563,7 @@
         <div id="setupMealEditor"></div>
         <p class="field-error setup-error" id="setupMealError" role="alert"></p>
         <div class="grid-2">
-          <button type="button" class="btn-secondary" id="setupMealBackBtn" style="margin-top:0;">Back</button>
+          <button type="button" class="btn-secondary" id="setupMealBackBtn">Back</button>
           <button type="button" class="btn-primary" id="setupMealNextBtn">Next meal</button>
         </div>
         <div class="grid-2">
