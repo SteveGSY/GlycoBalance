@@ -4,6 +4,7 @@
  */
 
 import { DEFAULT_SLOTS, LIMITS, normalizeSlots, num } from './calc.js';
+import { KETONE_MAX, ketoneBand } from './ketone.js';
 
 export const STORAGE_KEY = 'glycobalance_state_v4';
 const LEGACY_KEYS = ['glycobalance_state_v3', 'glycobalance_state_v2'];
@@ -59,13 +60,38 @@ function normalizeHistory(list) {
   const rows = (Array.isArray(list) ? list : [])
     .map((h) => {
       if (!h || typeof h !== 'object') return null;
-      const units = num(h.units);
       const timestamp = num(h.timestamp);
-      if (units === null || units <= 0 || timestamp === null || timestamp <= 0) return null;
+      if (timestamp === null || timestamp <= 0) return null;
       const bg = num(h.bg);
+      const id =
+        typeof h.id === 'string' && h.id
+          ? h.id.slice(0, 64)
+          : `${h.type === 'ketone' ? 'ketone' : 'dose'}_${timestamp}_${Math.random().toString(36).slice(2, 8)}`;
+
+      // Ketone entries are a separate type with no units, so they can
+      // never feed the insulin-on-board maths. Out-of-range readings in
+      // stored/imported data are dropped, not trusted or clamped.
+      if (h.type === 'ketone') {
+        const ketones = num(h.ketones);
+        if (ketones === null || ketones < 0 || ketones > KETONE_MAX) return null;
+        const value = Number(ketones.toFixed(1));
+        return {
+          id,
+          type: 'ketone',
+          timestamp,
+          ketones: value,
+          // Band is recomputed, never trusted from the file.
+          band: ketoneBand(value),
+          bg: bg === null ? null : Number(bg.toFixed(1))
+        };
+      }
+
+      const units = num(h.units);
+      if (units === null || units <= 0) return null;
       const carbs = num(h.carbs);
       return {
-        id: typeof h.id === 'string' && h.id ? h.id.slice(0, 64) : `dose_${timestamp}_${Math.random().toString(36).slice(2, 8)}`,
+        id,
+        type: 'dose',
         timestamp,
         // Cap at the same ceiling the dose field enforces: history feeds the
         // insulin-on-board maths, so an imported 999 U row must not

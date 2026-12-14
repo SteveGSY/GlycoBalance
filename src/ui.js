@@ -18,6 +18,13 @@ import {
   validateClinicalSettings
 } from './calc.js';
 import { alertForResult } from './alert.js';
+import {
+  KETONE_BAND_LABELS,
+  KETONE_MAX,
+  ketoneGuidance,
+  shouldShowKetoneLog,
+  validateKetoneInput
+} from './ketone.js';
 import { APP_VERSION } from './version.js';
 import {
   DEFAULT_QUICK_CARBS,
@@ -232,7 +239,15 @@ function renderQuickCarbs() {
 
 function showFieldError(id, message) {
   setText(id, message || '');
-  const input = $(id === 'bgError' ? 'bgInput' : id === 'carbsError' ? 'carbsInput' : 'actualDoseInput');
+  const input = $(
+    id === 'bgError'
+      ? 'bgInput'
+      : id === 'carbsError'
+        ? 'carbsInput'
+        : id === 'ketoneError'
+          ? 'ketoneInput'
+          : 'actualDoseInput'
+  );
   if (input) {
     if (message) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
@@ -253,6 +268,94 @@ function renderAlert(result) {
   if (sticky) sticky.className = 'sticky-dose' + (cls ? ' ' + cls : '');
   setText('alertTitle', title);
   setText('alertSub', sub);
+  renderKetoneCard(bg, result.status);
+}
+
+/**
+ * The ketone log exists only while the app is asking for a ketone check
+ * (glucose over 14 mmol/L). Otherwise it is hidden AND its controls are
+ * disabled, so it is never visible, focusable or usable as an option.
+ * Guidance already shown after logging is separate and stays until
+ * dismissed, so urgent advice never vanishes when inputs change.
+ */
+function renderKetoneCard(bg, status) {
+  const card = $('ketoneCard');
+  if (!card) return;
+  const show = shouldShowKetoneLog(bg, status);
+  card.hidden = !show;
+  for (const id of ['ketoneInput', 'ketoneStepDown', 'ketoneStepUp', 'logKetoneBtn']) {
+    const node = $(id);
+    if (!node) continue;
+    // The log button also stays disabled during its double-tap guard.
+    node.disabled = !show || (id === 'logKetoneBtn' && Date.now() < ketoneGuardUntil);
+  }
+  if (!show) {
+    $('ketoneInput').value = '';
+    showFieldError('ketoneError', '');
+  }
+}
+
+function showKetoneGuidance(entry) {
+  const guidance = ketoneGuidance(entry.ketones, entry.timestamp);
+  const panel = $('ketoneGuidance');
+  if (!guidance || !panel) return;
+  panel.className = 'ketone-guidance ' + guidance.cls;
+  panel.setAttribute('role', guidance.urgent ? 'alert' : 'status');
+  setText('ketoneGuidanceTitle', guidance.title);
+  setText('ketoneGuidanceBody', guidance.body);
+  panel.hidden = false;
+  $('ketoneGuidanceTitle')?.focus({ preventScroll: false });
+}
+
+function hideKetoneGuidance() {
+  const panel = $('ketoneGuidance');
+  if (panel) panel.hidden = true;
+}
+
+let ketoneGuardUntil = 0;
+
+function logKetone() {
+  if (Date.now() < ketoneGuardUntil) return;
+  const bg = num($('bgInput').value);
+  // Only log while the app is actually requesting a check.
+  const result = recalculate();
+  if (!shouldShowKetoneLog(bg, result.status)) return;
+
+  const { value, error } = validateKetoneInput($('ketoneInput').value);
+  if (error) {
+    showFieldError('ketoneError', error);
+    return;
+  }
+  showFieldError('ketoneError', '');
+
+  const now = Date.now();
+  const guidance = ketoneGuidance(value, now);
+  const entry = {
+    id: `ketone_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    type: 'ketone',
+    timestamp: now,
+    ketones: value,
+    band: guidance.band,
+    bg: bg === null ? null : Number(bg.toFixed(1))
+  };
+
+  ketoneGuardUntil = now + 2500;
+  const btn = $('logKetoneBtn');
+  if (btn) btn.disabled = true;
+  setTimeout(() => {
+    // Re-enable only if the card is still being shown.
+    if (btn && !$('ketoneCard').hidden) btn.disabled = false;
+  }, 2500);
+
+  state.history.unshift(entry);
+  persist();
+  renderHistory();
+  $('ketoneInput').value = '';
+  showKetoneGuidance(entry);
+  showUndo(entry, `Logged ketones ${value.toFixed(1)} mmol/L`);
+  // Dose/IOB are unaffected by a ketone entry; recalculate to prove it
+  // on screen and keep the sticky dose current.
+  recalculate();
 }
 
 function recalculate() {
@@ -327,9 +430,9 @@ function hideUndo() {
   if (bar) bar.hidden = true;
 }
 
-function showUndo(entry) {
+function showUndo(entry, text) {
   lastLoggedId = entry.id;
-  setText('undoText', `Logged ${entry.units.toFixed(2)} U`);
+  setText('undoText', text || `Logged ${entry.units.toFixed(2)} U`);
   const bar = $('undoBar');
   if (bar) bar.hidden = false;
   clearTimeout(undoTimer);
@@ -338,12 +441,16 @@ function showUndo(entry) {
 
 function undoLog() {
   if (!lastLoggedId) return;
+  const entry = state.history.find((h) => h.id === lastLoggedId);
   state.history = removeHistoryEntry(state.history, lastLoggedId);
   hideUndo();
+  // Undoing a ketone log also dismisses its guidance, since the reading
+  // it was based on has been removed.
+  if (entry && entry.type === 'ketone') hideKetoneGuidance();
   persist();
   renderHistory();
   recalculate();
-  toast('Dose log undone');
+  toast(entry && entry.type === 'ketone' ? 'Ketone log undone' : 'Dose log undone');
 }
 
 function logDose() {
@@ -368,6 +475,7 @@ function logDose() {
   const now = Date.now();
   const entry = {
     id: `dose_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    type: 'dose',
     timestamp: now,
     units: Number(units.toFixed(2)),
     bg: bg === null ? null : Number(bg.toFixed(1)),
@@ -400,14 +508,18 @@ function logDose() {
 async function deleteEntry(id) {
   const entry = state.history.find((h) => h.id === id);
   if (!entry) return;
+  const when = new Date(entry.timestamp).toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  const isKetone = entry.type === 'ketone';
   const ok = await confirmAction({
-    title: 'Delete this dose?',
-    body: `${entry.units.toFixed(2)} U logged at ${new Date(entry.timestamp).toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit'
-    })}.`,
+    title: isKetone ? 'Delete this ketone reading?' : 'Delete this dose?',
+    body: isKetone
+      ? `Ketones ${entry.ketones.toFixed(1)} mmol/L logged at ${when}.`
+      : `${entry.units.toFixed(2)} U logged at ${when}.`,
     okLabel: 'Delete'
   });
   if (!ok) return;
@@ -416,7 +528,7 @@ async function deleteEntry(id) {
   persist();
   renderHistory();
   recalculate();
-  toast('Dose deleted');
+  toast(entry.type === 'ketone' ? 'Ketone reading deleted' : 'Dose deleted');
 }
 
 /* ---------------------------------------------------------------- logbook */
@@ -445,7 +557,7 @@ function renderHistory() {
   }
 
   if (!state.history.length) {
-    list.append(el('p', { className: 'empty-state', textContent: 'No doses logged yet.' }));
+    list.append(el('p', { className: 'empty-state', textContent: 'Nothing logged yet.' }));
     return;
   }
 
@@ -455,18 +567,32 @@ function renderHistory() {
       when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
       when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     ];
-    if (item.bg !== null) details.push(`BG ${item.bg.toFixed(1)} mmol/L`);
-    if (item.carbs > 0) details.push(`${item.carbs} g carbs`);
-
-    const main = el('div', { className: 'log-main' }, [`${item.units.toFixed(2)} U `]);
-    if (item.window) main.append(el('span', { className: 'log-window', textContent: `(${item.window})` }));
+    const isKetone = item.type === 'ketone';
+    let main;
+    if (isKetone) {
+      if (item.bg !== null && item.bg !== undefined) {
+        details.push(`glucose ${item.bg.toFixed(1)} mmol/L`);
+      }
+      if (item.band && KETONE_BAND_LABELS[item.band]) details.push(KETONE_BAND_LABELS[item.band]);
+      main = el('div', { className: 'log-main' }, [`Ketones ${item.ketones.toFixed(1)} mmol/L`]);
+    } else {
+      if (item.bg !== null) details.push(`BG ${item.bg.toFixed(1)} mmol/L`);
+      if (item.carbs > 0) details.push(`${item.carbs} g carbs`);
+      main = el('div', { className: 'log-main' }, [`${item.units.toFixed(2)} U `]);
+      if (item.window) main.append(el('span', { className: 'log-window', textContent: `(${item.window})` }));
+    }
 
     const del = el('button', { type: 'button', className: 'btn-danger', textContent: 'Delete' });
-    del.setAttribute('aria-label', `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`);
+    del.setAttribute(
+      'aria-label',
+      isKetone
+        ? `Delete ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
+        : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
+    );
     del.addEventListener('click', () => deleteEntry(item.id));
 
     list.append(
-      el('div', { className: 'log-item' }, [
+      el('div', { className: 'log-item' + (isKetone ? ' log-item-ketone' : '') }, [
         el('div', {}, [main, el('div', { className: 'log-sub', textContent: details.join(' · ') })]),
         del
       ])
@@ -735,10 +861,17 @@ async function importData(file) {
     toast('That file is not valid JSON', 'error');
     return;
   }
-  const incoming = (Array.isArray(parsed?.history) ? parsed.history : []).length;
+  const incomingRows = Array.isArray(parsed?.history) ? parsed.history : [];
+  const incomingDoses = incomingRows.filter((h) => h && h.type !== 'ketone').length;
+  const incomingKetones = incomingRows.filter((h) => h && h.type === 'ketone').length;
+  const incomingText =
+    `${incomingDoses} dose${incomingDoses === 1 ? '' : 's'}` +
+    (incomingKetones
+      ? ` and ${incomingKetones} ketone reading${incomingKetones === 1 ? '' : 's'}`
+      : '');
   const ok = await confirmAction({
     title: 'Import this backup?',
-    body: `It holds ${incoming} dose${incoming === 1 ? '' : 's'}. Your doses will be merged with what is already here; settings will be replaced.`,
+    body: `It holds ${incomingText}. Your logbook will be merged with what is already here; settings will be replaced.`,
     okLabel: 'Import'
   });
   if (!ok) return;
@@ -763,7 +896,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} dose${state.history.length === 1 ? '' : 's'} and all settings will be deleted. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} and all settings will be deleted. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -830,6 +963,20 @@ function bindCalculator() {
   $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
   $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
   $('slotSelect').addEventListener('change', recalculate);
+  const ketoneStep = { step: 0.1, min: 0, max: KETONE_MAX, blankStart: 0, decimals: 1 };
+  $('ketoneStepDown').addEventListener('click', () => {
+    const input = $('ketoneInput');
+    input.value = String(stepInputValue(input.value, -1, ketoneStep));
+    showFieldError('ketoneError', '');
+  });
+  $('ketoneStepUp').addEventListener('click', () => {
+    const input = $('ketoneInput');
+    input.value = String(stepInputValue(input.value, 1, ketoneStep));
+    showFieldError('ketoneError', '');
+  });
+  $('ketoneInput').addEventListener('input', () => showFieldError('ketoneError', ''));
+  $('logKetoneBtn').addEventListener('click', logKetone);
+  $('ketoneGuidanceDismiss').addEventListener('click', hideKetoneGuidance);
   $('logDoseBtn').addEventListener('click', logDose);
   $('stickyLogBtn').addEventListener('click', logDose);
   $('undoLogBtn').addEventListener('click', undoLog);

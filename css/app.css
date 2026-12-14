@@ -1018,3 +1018,70 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 @media print {
   .sticky-dose, .undo-bar, .stepper-btn { display: none !important; }
 }
+
+/* 12. Ketone log + guidance --------------------------------------------------
+   The log card only exists in the UI when glucose is over 14 mmol/L
+   (hidden + disabled otherwise). Guidance colours reuse the saturated
+   status tokens, whose ink contrast is already AA-verified. */
+.ketone-card { border: 3px solid var(--status-ketone-edge); }
+.ketone-card[hidden] { display: none; }
+.ketone-intro { margin: 0 0 14px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); }
+.ketone-card .field { margin-bottom: 0; }
+
+.ketone-guidance {
+  --guidance-bg: var(--status-neutral-bg);
+  --guidance-ink: var(--status-neutral-ink);
+  --guidance-edge: var(--status-neutral-edge);
+  border-radius: var(--radius);
+  border: 3px solid var(--guidance-edge);
+  border-left-width: 12px;
+  background: var(--guidance-bg);
+  color: var(--guidance-ink);
+  padding: 16px 18px;
+  margin-bottom: var(--space-4);
+  box-shadow: var(--shadow);
+}
+.ketone-guidance[hidden] { display: none; }
+.ketone-guidance.ketone-normal {
+  --guidance-bg: var(--status-in-range-bg);
+  --guidance-ink: var(--status-in-range-ink);
+  --guidance-edge: var(--status-in-range-edge);
+}
+.ketone-guidance.ketone-slightly-high {
+  --guidance-bg: var(--status-below-target-bg);
+  --guidance-ink: var(--status-below-target-ink);
+  --guidance-edge: var(--status-below-target-edge);
+}
+.ketone-guidance.ketone-risk {
+  --guidance-bg: var(--status-ketone-bg);
+  --guidance-ink: var(--status-ketone-ink);
+  --guidance-edge: var(--status-ketone-edge);
+}
+.ketone-guidance.ketone-emergency {
+  --guidance-bg: var(--status-hypo-bg);
+  --guidance-ink: var(--status-hypo-ink);
+  --guidance-edge: var(--status-hypo-edge);
+}
+.ketone-guidance-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ketone-guidance-title { font-weight: 850; font-size: 1.18rem; line-height: 1.25; }
+.ketone-guidance-title:focus-visible { outline: none; box-shadow: var(--focus); }
+.ketone-dismiss {
+  flex: 0 0 auto;
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+.ketone-guidance-body { margin: 8px 0 0; font-size: 0.95rem; font-weight: 600; line-height: 1.5; }
+.ketone-guidance-source { margin: 10px 0 0; font-size: 0.85rem; font-weight: 600; line-height: 1.45; }
+.ketone-guidance-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.log-item-ketone .log-main { color: var(--status-ketone-text); }
+
+@media print {
+  .ketone-card, .ketone-guidance { display: none !important; }
+}

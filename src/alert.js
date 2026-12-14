@@ -4,8 +4,9 @@
  * is unit-tested in test/alert.test.js. ui.js only paints what this returns.
  */
 
-/** Glucose strictly above this (mmol/L) prompts a ketone check. */
-export const KETONE_THRESHOLD = 14;
+import { KETONE_THRESHOLD } from './ketone.js';
+
+export { KETONE_THRESHOLD };
 
 /**
  * @param {object} result  from calculateBolus()

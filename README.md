@@ -18,6 +18,16 @@ JSON backup (Settings → Data) and import it there.
   check-ketones prompt above 14 mmol/L), and any recommendation above 30 U
   capped and flagged. mmol/L throughout — there is no mg/dL conversion
   anywhere to get wrong.
+- Ketone logging only when the app asks for a check: the log-ketones card
+  appears only while glucose is over 14 mmol/L and disappears again at or
+  below 14 — there is no other way to open it. A logged reading is saved in
+  the logbook (it never affects insulin on board or dose calculations) and
+  shows guidance based on NHS blood-ketone bands: under 0.6 mmol/L normal;
+  0.6–1.5 slightly high, test again in 2 hours; over 1.5–3.0 at risk of
+  DKA, speak to your diabetes care team or NHS 111; over 3.0 high, call 999
+  or go to A&E and do not drive yourself. Symptoms override the band at any
+  level, levels are a guide, and your own care team's plan comes first. See
+  [NHS guidance on diabetic ketoacidosis](https://www.nhs.uk/conditions/diabetic-ketoacidosis/).
 - Dose logbook with today / 7-day summaries, an undo option after logging,
   and a guard against double-tap double-logging.
 - Phone-friendly calculator: glucose/carbs steppers, a sticky recommended-
@@ -27,7 +37,7 @@ JSON backup (Settings → Data) and import it there.
 - Quick-carb presets, light/dark themes, installable and fully usable
   offline.
 - Data management: export a JSON backup, import with merge-not-replace
-  (doses merge by id; settings are replaced), clear-all behind a
+  (logbook entries merge by id; settings are replaced), clear-all behind a
   confirmation. Imported data is validated the same way as stored data:
   history units are capped, duplicate ids are dropped, and an invalid
   dose step is rejected rather than trusted.
@@ -66,6 +76,7 @@ index.html          markup only
 css/app.css         design tokens + styles
 src/calc.js         pure maths: IOB, bolus, slots, rounding   (no DOM)
 src/alert.js        banner wording for each result status    (no DOM)
+src/ketone.js       NHS ketone bands + guidance wording      (no DOM)
 src/state.js        defaults, migration, localStorage          (no DOM)
 src/ui.js           the only module that touches the DOM
 test/*.test.js      unit tests (node --test)
@@ -87,7 +98,7 @@ from a local server), and install it from the browser for offline use.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.11.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.12.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

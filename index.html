@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.11.0
+          <span class="local-pill" id="appVersion" title="App version">v4.12.0
           </span>
         </div>
       </div>
@@ -81,6 +81,41 @@
           <div id="alertTitle" class="alert-title">Enter glucose and carbs</div>
           <div id="alertSub" class="alert-sub">Target <span id="targetBgLabel">5.5</span> mmol/L · <span id="diaLabel">4.0</span> h insulin action</div>
         </div>
+      </div>
+
+      <!-- Ketone log: only shown when the app asks for a ketone check
+           (glucose over 14 mmol/L). Hidden and disabled otherwise, so it
+           is never an option at any other time. -->
+      <div class="card ketone-card" id="ketoneCard" hidden>
+        <div class="card-title"><span>Log ketones</span></div>
+        <p class="ketone-intro">Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here.</p>
+        <div class="grid-2" style="align-items:end;">
+          <div class="field">
+            <label for="ketoneInput">Blood ketones (mmol/L)</label>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" id="ketoneStepDown" aria-label="Decrease ketones by 0.1 mmol/L" disabled>−</button>
+              <input type="number" id="ketoneInput" inputmode="decimal" step="0.1" min="0" max="10" placeholder="e.g. 0.4" autocomplete="off" aria-describedby="ketoneError" disabled />
+              <button type="button" class="stepper-btn" id="ketoneStepUp" aria-label="Increase ketones by 0.1 mmol/L" disabled>+</button>
+            </div>
+            <span class="field-error" id="ketoneError" role="alert"></span>
+          </div>
+          <button type="button" class="btn-primary" id="logKetoneBtn" disabled>Log ketones</button>
+        </div>
+      </div>
+
+      <!-- Ketone guidance: shown after logging, stays until dismissed so
+           urgent advice never vanishes when inputs change. -->
+      <div class="ketone-guidance" id="ketoneGuidance" hidden>
+        <div class="ketone-guidance-head">
+          <div class="ketone-guidance-title" id="ketoneGuidanceTitle" tabindex="-1"></div>
+          <button type="button" class="btn-mini ketone-dismiss" id="ketoneGuidanceDismiss">Dismiss</button>
+        </div>
+        <p class="ketone-guidance-body" id="ketoneGuidanceBody"></p>
+        <p class="ketone-guidance-source">
+          Ketone levels are a guide — see
+          <a href="https://www.nhs.uk/conditions/diabetic-ketoacidosis/" target="_blank" rel="noopener noreferrer">NHS guidance on diabetic ketoacidosis</a>
+          and follow your own diabetes care team’s plan.
+        </p>
       </div>
 
       <div class="card iob-card">
@@ -165,7 +200,7 @@
     <section id="view-log" class="view" role="tabpanel" aria-labelledby="tab-log" tabindex="0" hidden>
       <div class="card">
         <div class="card-title">
-          <span>Dose history</span>
+          <span>Logbook</span>
         </div>
         <div class="stat-row" id="logStats"></div>
         <div id="historyList"></div>
