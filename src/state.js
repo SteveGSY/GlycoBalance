@@ -513,6 +513,7 @@ export function defaultInstallState() {
   return {
     firstRunSeenAt: null,
     setupCompletedAt: null,
+    disclaimerAcknowledgedAt: null,
     lastRemindedAt: null,
     updateSnoozedUntil: null,
     lastUpdateCheckedAt: null
@@ -529,6 +530,7 @@ export function normalizeInstallState(raw) {
   return {
     firstRunSeenAt: time(raw.firstRunSeenAt),
     setupCompletedAt: time(raw.setupCompletedAt),
+    disclaimerAcknowledgedAt: time(raw.disclaimerAcknowledgedAt),
     lastRemindedAt: time(raw.lastRemindedAt),
     updateSnoozedUntil: time(raw.updateSnoozedUntil),
     lastUpdateCheckedAt: time(raw.lastUpdateCheckedAt)

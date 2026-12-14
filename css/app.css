@@ -1989,3 +1989,49 @@ dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
   }
   .card-title::before { box-shadow: none; }
 }
+
+/* Disclaimer: permanent Settings text, setup box, one-time upgrade
+   overlay and the calculator footer line. */
+.disclaimer-overlay { z-index: 3550; place-items: start center; }
+.disclaimer-card { margin: auto 0; }
+.disclaimer-box {
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border: 2px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+.disclaimer-box .setup-subtitle { margin-top: 0; }
+.disclaimer-text p {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.disclaimer-text p:last-child { margin-bottom: 0; }
+.disclaimer-footer {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: center;
+  cursor: pointer;
+}
+.disclaimer-footer-link {
+  display: block;
+  margin-top: 2px;
+  color: var(--accent);
+  font-weight: 750;
+  text-decoration: underline;
+}
+@media print {
+  .disclaimer-overlay, .disclaimer-footer { display: none !important; }
+}

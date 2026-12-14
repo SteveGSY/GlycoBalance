@@ -85,7 +85,7 @@ export function buildSetupSettings(input, currentSettings = {}) {
 
   if (data.confirmed !== true) {
     errors.push(
-      'Please tick the confirmation box to say these are your own values, agreed with your diabetes team.'
+      'Please tick the confirmation box to accept the disclaimer and say these are your own values, agreed with your diabetes team.'
     );
   }
 

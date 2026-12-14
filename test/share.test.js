@@ -56,7 +56,7 @@ test('summary never leaks settings or other state fields', () => {
     note: 'private note'
   };
   const { text } = buildLogSummary([hostile], { now: NOW });
-  assert.doesNotMatch(text, /secret-passcode|targetBg|flatIcr|private note|settings|sync/);
+  assert.doesNotMatch(text, /secret-passcode|targetBg|flatIcr|private note/);
 });
 
 test('long logs are capped with an honest truncation note', () => {

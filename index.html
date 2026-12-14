@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.29.0
+          <span class="local-pill" id="appVersion" title="App version">v4.30.0
           </span>
         </div>
       </div>
@@ -208,6 +208,11 @@
           <button type="button" class="btn-primary" id="logDoseBtn">Log dose</button>
         </div>
       </div>
+
+      <button type="button" class="disclaimer-footer" id="disclaimerFooterBtn">
+        Guidance only — not a medical device. Always check all settings and every dosage yourself.
+        <span class="disclaimer-footer-link">Read the full disclaimer</span>
+      </button>
     </section>
 
     <!-- Logbook ---------------------------------------------------------- -->
@@ -387,10 +392,16 @@
         </div>
       </div>
 
+      <div class="card" id="aboutDisclaimerCard">
+        <div class="card-title"><span>About &amp; disclaimer</span></div>
+        <div class="disclaimer-text js-disclaimer-text"></div>
+        <p class="share-note" id="disclaimerAckStatus" role="status"></p>
+      </div>
+
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.29.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.30.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -593,9 +604,14 @@
       <div id="setupQuickCarbsList"></div>
       <button type="button" class="btn-secondary" id="setupAddCarbsBtn">+ Add preset</button>
 
+      <div class="disclaimer-box">
+        <h3 class="setup-subtitle">Important — please read</h3>
+        <div class="disclaimer-text js-disclaimer-text"></div>
+      </div>
+
       <label class="setup-confirm">
         <input type="checkbox" id="setupConfirm" />
-        <span>These are my own values, agreed with my diabetes team. I understand the example values must be replaced if they are not mine.</span>
+        <span>I understand and accept the disclaimer above. These are my own values, agreed with my diabetes team, and I understand the example values must be replaced if they are not mine. I will check all settings and every dosage myself.</span>
       </label>
       <p class="field-error setup-error" id="setupError" role="alert"></p>
       </div>
@@ -604,6 +620,27 @@
         <button type="button" class="btn-secondary" id="setupImportBtn">I’m importing a family share instead</button>
       </div>
       <p class="install-note">Importing a family share brings the settings with it, so you can skip this setup. Nothing is sent anywhere — your settings and log stay on this device, and the app works offline.</p>
+    </div>
+  </div>
+
+  <!-- Disclaimer acknowledgement: shown once to existing users on
+       upgrade (new users acknowledge it inside first-use setup).
+       Queued behind ketone guidance/prompt so urgent advice is
+       never covered. -->
+  <div class="install-overlay disclaimer-overlay" id="disclaimerOverlay" role="dialog" aria-modal="true"
+       aria-labelledby="disclaimerTitle" aria-describedby="disclaimerIntro" hidden>
+    <div class="install-card disclaimer-card">
+      <p class="install-eyebrow">Important — please read</p>
+      <h2 class="install-title" id="disclaimerTitle" tabindex="-1">Guidance only — not a medical device</h2>
+      <p class="install-intro" id="disclaimerIntro">Please read and acknowledge this disclaimer to continue using GlycoBalance. Your log and settings stay exactly as they are.</p>
+      <div class="disclaimer-text js-disclaimer-text"></div>
+      <label class="setup-confirm">
+        <input type="checkbox" id="disclaimerConfirm" />
+        <span>I understand and accept this disclaimer. I will check all settings and every dosage myself.</span>
+      </label>
+      <div class="install-actions">
+        <button type="button" class="btn-primary" id="disclaimerAcceptBtn" disabled>I understand</button>
+      </div>
     </div>
   </div>
 

@@ -68,6 +68,10 @@ import {
 } from './install.js';
 import { APP_VERSION } from './version.js';
 import {
+  DISCLAIMER_PARAGRAPHS,
+  needsDisclaimerAcknowledgement
+} from './disclaimer.js';
+import {
   buildSetupSettings,
   needsFirstSetup,
   setupDefaults,
@@ -158,6 +162,10 @@ let swRegistration = null;
 // A newer version found while ketone guidance was open: the banner
 // waits until the guidance is dismissed, never covering it.
 let pendingUpdateVersion = null;
+// Disclaimer acknowledgement owed but queued behind urgent ketone
+// guidance/prompt or another overlay, so it never covers them.
+let pendingDisclaimer = false;
+let disclaimerReturnFocus = null;
 let installReturnFocus = null;
 // Last manual/automatic update-check outcome, shown in Settings so a
 // check is never a silent no-op. The timestamp persists in install
@@ -574,7 +582,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -588,7 +596,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -607,6 +615,7 @@ function hideKetoneGuidance() {
   // A share reminder queued behind the guidance appears only now.
   flushPendingShareReminder();
   flushPendingUpdateBanner();
+  flushPendingDisclaimer();
 }
 
 function onGuidanceKeydown(event) {
@@ -715,7 +724,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -729,7 +738,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -744,6 +753,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   back?.focus({ preventScroll: true });
   flushPendingShareReminder();
   flushPendingUpdateBanner();
+  flushPendingDisclaimer();
 }
 
 /**
@@ -1096,7 +1106,7 @@ function showStackingPrompt(decision) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -1110,7 +1120,7 @@ function hideStackingPrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -2224,7 +2234,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so first-use setup and the install guidance will show again. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -2236,6 +2246,7 @@ async function clearAll() {
   installState = defaultInstallState();
   clearInstallState();
   pendingUpdateVersion = null;
+  pendingDisclaimer = false;
   lastUpdateCheck = null;
   setText('updateCheckStatus', 'Tap Check for updates to check now.');
   renderUpdateSettings();
@@ -2390,7 +2401,10 @@ function bindSettings() {
       .forEach((box) => { box.checked = false; });
   });
   $('syncMergeBtn').addEventListener('click', mergePendingSync);
-  $('syncCancelBtn').addEventListener('click', hideSyncPreview);
+  $('syncCancelBtn').addEventListener('click', () => {
+    hideSyncPreview();
+    flushPendingDisclaimer();
+  });
   $('shareReminderShareBtn').addEventListener('click', async () => {
     const result = await shareFamilyUpdate();
     // Cancelling the share sheet keeps the reminder and entries stay
@@ -2445,6 +2459,9 @@ function markSetupCompleted() {
   }
   const overlay = $('setupOverlay');
   if (overlay && !overlay.hidden) hideSetupOverlay();
+  // Imported settings never count as disclaimer acknowledgement:
+  // a new phone still acknowledges it before calculating.
+  maybeShowDisclaimer();
 }
 
 function setupMode() {
@@ -2629,7 +2646,7 @@ function showSetupOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -2643,11 +2660,12 @@ function hideSetupOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
   flushPendingUpdateBanner();
+  flushPendingDisclaimer();
 }
 
 function finishSetup() {
@@ -2672,6 +2690,8 @@ function finishSetup() {
     return;
   }
   setText('setupError', '');
+  // The single setup tick covers own values AND the disclaimer.
+  markDisclaimerAcknowledged();
   state.settings = settings;
   state.quickCarbs = quickCarbs;
   // Settings are unsynced until shared: lastSharedSettingsHash stays
@@ -2786,6 +2806,157 @@ function bindSetup() {
 }
 
 
+/* ---------------------------------------------------------- disclaimer */
+
+function disclaimerIsOpen() {
+  const overlay = $('disclaimerOverlay');
+  return Boolean(overlay && !overlay.hidden);
+}
+
+function renderDisclaimerText() {
+  for (const container of document.querySelectorAll('.js-disclaimer-text')) {
+    container.replaceChildren(
+      ...DISCLAIMER_PARAGRAPHS.map((text) => el('p', { textContent: text }))
+    );
+  }
+  const ack = installState.disclaimerAcknowledgedAt;
+  setText(
+    'disclaimerAckStatus',
+    ack
+      ? `Acknowledged on this device: ${formatCheckedAt(ack)}.`
+      : 'Not yet acknowledged on this device.'
+  );
+}
+
+function markDisclaimerAcknowledged() {
+  if (!installState.disclaimerAcknowledgedAt) {
+    installState.disclaimerAcknowledgedAt = Date.now();
+    persistInstallState();
+  }
+  pendingDisclaimer = false;
+  renderDisclaimerText();
+}
+
+/**
+ * One-time acknowledgement for existing users upgrading, and for a
+ * new phone whose setup was completed by importing a family share
+ * or backup (settings arriving never counts as acknowledgement).
+ * New users acknowledge inside first-use setup instead. Queued
+ * behind ketone guidance/prompt and other overlays.
+ * @returns {boolean} true when shown or queued.
+ */
+function maybeShowDisclaimer() {
+  if (!needsDisclaimerAcknowledgement(installState)) return false;
+  if (setupPending) return false; // acknowledged in setup, or after import completes it
+  if (
+    guidanceIsOpen() ||
+    ketonePromptIsOpen() ||
+    stackingPromptIsOpen() ||
+    setupIsOpen() ||
+    disclaimerIsOpen()
+  ) {
+    pendingDisclaimer = true;
+    return true;
+  }
+  showDisclaimerOverlay();
+  return true;
+}
+
+function flushPendingDisclaimer() {
+  if (!pendingDisclaimer || setupPending) return;
+  if (
+    guidanceIsOpen() ||
+    ketonePromptIsOpen() ||
+    stackingPromptIsOpen() ||
+    setupIsOpen() ||
+    disclaimerIsOpen()
+  ) {
+    return;
+  }
+  pendingDisclaimer = false;
+  maybeShowDisclaimer();
+}
+
+function showDisclaimerOverlay() {
+  const overlay = $('disclaimerOverlay');
+  if (!overlay) return;
+  renderDisclaimerText();
+  const confirm = $('disclaimerConfirm');
+  const accept = $('disclaimerAcceptBtn');
+  if (confirm) confirm.checked = false;
+  if (accept) accept.disabled = true;
+  disclaimerReturnFocus = document.activeElement;
+  overlay.hidden = false;
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+  )) {
+    node.inert = true;
+  }
+  $('disclaimerTitle')?.focus({ preventScroll: true });
+}
+
+function hideDisclaimerOverlay() {
+  const overlay = $('disclaimerOverlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+  )) {
+    node.inert = false;
+  }
+  const back =
+    disclaimerReturnFocus &&
+    document.contains(disclaimerReturnFocus) &&
+    !disclaimerReturnFocus.disabled
+      ? disclaimerReturnFocus
+      : $('bgInput');
+  disclaimerReturnFocus = null;
+  back?.focus({ preventScroll: true });
+  flushPendingUpdateBanner();
+}
+
+function bindDisclaimer() {
+  $('disclaimerConfirm')?.addEventListener('change', (event) => {
+    const accept = $('disclaimerAcceptBtn');
+    if (accept) accept.disabled = !event.target.checked;
+  });
+  $('disclaimerAcceptBtn')?.addEventListener('click', () => {
+    if (!$('disclaimerConfirm')?.checked) return;
+    markDisclaimerAcknowledged();
+    hideDisclaimerOverlay();
+    // Install welcome follows the disclaimer, never stacked.
+    maybeShowFirstRunInstall();
+    maybeShowInstallReminder();
+  });
+  $('disclaimerFooterBtn')?.addEventListener('click', () => {
+    switchTab('settings');
+    $('aboutDisclaimerCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.addEventListener('keydown', (event) => {
+    const overlay = $('disclaimerOverlay');
+    if (!overlay || overlay.hidden) return;
+    if (event.key !== 'Tab') return; // no Escape: acknowledgement required
+    const focusables = [
+      ...overlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')
+    ].filter((node) => !node.hidden && node.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('disclaimerTitle'))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+
 /* ------------------------------------------- install + version updates */
 
 /** True when running as an installed app (home-screen / standalone). */
@@ -2858,7 +3029,7 @@ function showInstallOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -2872,7 +3043,7 @@ function hideInstallOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -2888,6 +3059,7 @@ function hideInstallOverlay() {
   installReturnFocus = null;
   back?.focus({ preventScroll: true });
   flushPendingUpdateBanner();
+  flushPendingDisclaimer();
 }
 
 async function promptInstall() {
@@ -3206,6 +3378,8 @@ function init() {
   bindCalculator();
   bindSettings();
   bindSetup();
+  bindDisclaimer();
+  renderDisclaimerText();
   bindPwa();
 
   renderSlotOptions();
@@ -3239,7 +3413,12 @@ function init() {
     // installed or a shared-message preview needs attention first
     // (then it waits until the next open). Otherwise the monthly
     // install reminder, at most once every 30 days when not installed.
-    if (!sharedImport) maybeShowFirstRunInstall();
+    // Existing users acknowledge the disclaimer once on upgrade;
+    // install guidance follows it, never stacked. A shared-message
+    // preview takes precedence and the disclaimer queues behind it
+    // via the merge/cancel paths and foreground checks.
+    if (!sharedImport && !maybeShowDisclaimer()) maybeShowFirstRunInstall();
+    if (sharedImport) pendingDisclaimer = needsDisclaimerAcknowledgement(installState);
     maybeShowInstallReminder();
   }
 
@@ -3251,6 +3430,7 @@ function init() {
       // Returning to the foreground: check for a newer version and
       // whether the monthly install reminder is due.
       checkForVersionUpdate();
+      flushPendingDisclaimer();
       maybeShowInstallReminder();
     }
   });

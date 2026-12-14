@@ -600,7 +600,9 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     'Family sync: copy this whole message, open GlycoBalance, go to ' +
     'Sync tab → Import shared message, paste it, check the preview and ' +
     'tap Merge. WhatsApp does not import it automatically — pasting ' +
-    'and merging is the sync step. Please do not edit the block below.';
+    'and merging is the sync step. Guidance only — not a medical device. ' +
+    'Always check all settings and every dosage yourself. ' +
+    'Please do not edit the block below.';
   // Readable summary: included entries for an update; last 7 days for
   // a full share (the importable data still carries the whole log).
   const summaryEntries = full

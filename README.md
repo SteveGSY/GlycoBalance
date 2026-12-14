@@ -12,6 +12,33 @@ message itself (e.g. WhatsApp); until then, unsynced entries simply
 wait safely on the device. To move data to another device wholesale,
 export a JSON backup (Settings → Data) and import it there.
 
+## Disclaimer
+
+GlycoBalance is for guidance and information only. It is not a
+medical device and does not provide medical advice, diagnosis or
+treatment. Every calculation is only an estimate based on the
+settings and values entered. Always check all settings and every
+dosage yourself before acting. Follow the plan agreed with your
+diabetes team, and seek medical advice promptly if you are unwell
+or unsure. In an emergency, call 999.
+
+You are responsible for decisions you make using this app, and you
+use it entirely at your own risk. To the fullest extent permitted
+by law, the author of GlycoBalance and the app itself accept no
+responsibility or liability for any decision, action, loss, injury
+or other outcome arising from its use. Nothing in this disclaimer
+removes any liability that cannot lawfully be excluded.
+
+The app shows this disclaimer during first-use setup, once to
+existing users when they upgrade to v4.30.0, and permanently in
+Settings → About & disclaimer, with a short reminder on the
+Calculator. Acknowledgement is stored only on the device — it is
+never exported in backups or family shares, and importing settings
+from a family share does not count as acknowledgement. This
+disclaimer is general information, not legal advice; a disclaimer
+cannot remove legal duties or liability that the law does not allow
+to be excluded.
+
 ![Calculator](docs/calculator-dark.png)
 
 ## What it does
@@ -304,6 +331,7 @@ src/share.js        plain-text log summary for sharing       (no DOM)
 src/familyshare.js  family sync messages + merge checking    (no DOM)
 src/install.js      install guidance, reminder + update logic (no DOM)
 src/setup.js        first-use setup detection + validation (no DOM)
+src/disclaimer.js   disclaimer wording + acknowledgement logic (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
@@ -368,7 +396,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.29.0`). The app also checks for a newer version itself: on
+(e.g. `v4.30.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

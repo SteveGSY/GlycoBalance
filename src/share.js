@@ -92,7 +92,8 @@ export function buildLogSummary(history, options = {}) {
     typeof options.footer === 'string'
       ? options.footer
       : 'Shared from GlycoBalance. This is a readable summary for a person — ' +
-        'it does not import automatically anywhere.';
+        'it does not import automatically anywhere. Guidance only — not a ' +
+        'medical device. Always check all settings and every dosage yourself.';
 
   // Cap the length for a chat message: keep the newest entries and say
   // plainly how many older ones were left out.
