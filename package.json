@@ -1,0 +1,21 @@
+{
+  "name": "glycobalance",
+  "version": "4.0.0",
+  "private": true,
+  "description": "UK insulin bolus calculator — offline-first PWA with optional Netlify sync",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "python3 -m http.server 8080"
+  },
+  "dependencies": {
+    "@netlify/database": "latest",
+    "drizzle-orm": "^1.0.0-beta.22"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^1.0.0-beta.22"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,53 @@
+# GlycoBalance — static PWA + two Netlify functions.
+#
+# Hosting this in your own repo works with no code changes: connect the repo in
+# Netlify with these settings and it builds nothing (it is already static).
+#
+#   Build command:      (leave empty)
+#   Publish directory:  .            ← the repo root
+#   Functions directory: netlify/functions   (read from this file)
+#
+# The two things that are *not* in the repo and must be set up per site:
+#   1. Netlify Database — it is provisioned per project when @netlify/database
+#      is in package.json, so a new site gets its own empty database.
+#   2. (optional) ALLOWED_ORIGINS — extra origins allowed to call /api/*.
+#      The site's own origin never needs listing.
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# The functions are called at /api/* by the client.
+[[redirects]]
+  from = "/api/sync"
+  to = "/.netlify/functions/sync"
+  status = 200
+
+[[redirects]]
+  from = "/api/recover"
+  to = "/.netlify/functions/recover"
+  status = 200
+
+# Service worker and app shell must never be served from a stale edge cache.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=()"

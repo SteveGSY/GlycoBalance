@@ -1,0 +1,20 @@
+{
+  "id": "/glycobalance/",
+  "name": "GlycoBalance — insulin bolus calculator",
+  "short_name": "GlycoBalance",
+  "description": "Offline-first UK insulin bolus calculator with insulin on board and a dose logbook.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070c16",
+  "theme_color": "#070c16",
+  "lang": "en-GB",
+  "categories": ["health", "medical", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
