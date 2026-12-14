@@ -25,7 +25,10 @@ JSON backup (Settings → Data) and import it there.
   shows guidance based on NHS blood-ketone bands: under 0.6 mmol/L normal;
   0.6–1.5 slightly high, test again in 2 hours; over 1.5–3.0 at risk of
   DKA, speak to your diabetes care team or NHS 111; over 3.0 high, call 999
-  or go to A&E and do not drive yourself. Symptoms override the band at any
+  or go to A&E and do not drive yourself. The guidance fills the whole
+  screen in the band colour and stays until acknowledged, with tap-to-call
+  buttons for NHS 111 / 999 on the urgent bands, so it cannot be missed or
+  scrolled past. Symptoms override the band at any
   level, levels are a guide, and your own care team's plan comes first. See
   [NHS guidance on diabetic ketoacidosis](https://www.nhs.uk/conditions/diabetic-ketoacidosis/).
 - Dose logbook with today / 7-day summaries, an undo option after logging,
@@ -98,7 +101,7 @@ from a local server), and install it from the browser for offline use.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.12.0`). If an update ever seems stuck, close the app fully and
+(e.g. `v4.13.0`). If an update ever seems stuck, close the app fully and
 reopen it while online; as a last resort, clear the site's cached data
 (export a backup first — clearing site data can delete local history).
 

@@ -275,8 +275,9 @@ function renderAlert(result) {
  * The ketone log exists only while the app is asking for a ketone check
  * (glucose over 14 mmol/L). Otherwise it is hidden AND its controls are
  * disabled, so it is never visible, focusable or usable as an option.
- * Guidance already shown after logging is separate and stays until
- * dismissed, so urgent advice never vanishes when inputs change.
+ * Guidance already shown after logging is a separate full-screen
+ * overlay and stays until acknowledged, so urgent advice never
+ * vanishes when inputs change.
  */
 function renderKetoneCard(bg, status) {
   const card = $('ketoneCard');
@@ -295,21 +296,103 @@ function renderKetoneCard(bg, status) {
   }
 }
 
+let guidanceEscapeDismisses = true;
+let guidanceReturnFocus = null;
+
+function guidanceIsOpen() {
+  const panel = $('ketoneGuidance');
+  return Boolean(panel && !panel.hidden);
+}
+
+/**
+ * Full-screen guidance overlay. While it is open the app behind it is
+ * inert and the page cannot scroll, focus is trapped inside, and the
+ * only ways out are the acknowledgement button (worded per band), the
+ * tap-to-call link on urgent bands, or Undo this log. Escape dismisses
+ * only the non-urgent bands — urgent guidance must be acknowledged
+ * explicitly, never closed by an accidental key press.
+ */
 function showKetoneGuidance(entry) {
   const guidance = ketoneGuidance(entry.ketones, entry.timestamp);
   const panel = $('ketoneGuidance');
   if (!guidance || !panel) return;
+  guidanceEscapeDismisses = guidance.escapeDismisses;
+  guidanceReturnFocus = document.activeElement;
   panel.className = 'ketone-guidance ' + guidance.cls;
-  panel.setAttribute('role', guidance.urgent ? 'alert' : 'status');
   setText('ketoneGuidanceTitle', guidance.title);
   setText('ketoneGuidanceBody', guidance.body);
+  const retest = $('ketoneGuidanceRetest');
+  if (retest) {
+    retest.hidden = !guidance.retestLabel;
+    retest.textContent = guidance.retestLabel || '';
+  }
+  const call = $('ketoneGuidanceCall');
+  if (call) {
+    call.hidden = !guidance.call;
+    if (guidance.call) {
+      call.href = guidance.call.href;
+      call.textContent = guidance.call.label;
+    }
+  }
+  setText('ketoneGuidanceDismiss', guidance.actionLabel);
   panel.hidden = false;
-  $('ketoneGuidanceTitle')?.focus({ preventScroll: false });
+  document.documentElement.classList.add('guidance-open');
+  document.body.classList.add('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog'
+  )) {
+    node.inert = true;
+  }
+  $('ketoneGuidanceTitle')?.focus({ preventScroll: true });
 }
 
 function hideKetoneGuidance() {
   const panel = $('ketoneGuidance');
-  if (panel) panel.hidden = true;
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  document.documentElement.classList.remove('guidance-open');
+  document.body.classList.remove('guidance-open');
+  for (const node of document.querySelectorAll(
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #stickyDoseBar, #confirmDialog'
+  )) {
+    node.inert = false;
+  }
+  // Dismissing never deletes the logbook entry. If the undo window was
+  // paused while the overlay was open, it starts now.
+  if (lastLoggedId) {
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 8000);
+  }
+  const back =
+    guidanceReturnFocus && document.contains(guidanceReturnFocus) && !guidanceReturnFocus.disabled
+      ? guidanceReturnFocus
+      : $('bgInput');
+  guidanceReturnFocus = null;
+  back?.focus({ preventScroll: true });
+}
+
+function onGuidanceKeydown(event) {
+  if (!guidanceIsOpen()) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    if (guidanceEscapeDismisses) hideKetoneGuidance();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const panel = $('ketoneGuidance');
+  const focusables = [...panel.querySelectorAll('a[href], button:not([disabled])')].filter(
+    (node) => !node.hidden && node.getClientRects().length > 0
+  );
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === $('ketoneGuidanceTitle'))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 let ketoneGuardUntil = 0;
@@ -436,7 +519,11 @@ function showUndo(entry, text) {
   const bar = $('undoBar');
   if (bar) bar.hidden = false;
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(hideUndo, 8000);
+  // While the full-screen ketone guidance is open the undo bar is
+  // behind it, so the 8-second window is paused: Undo is offered
+  // inside the overlay instead, and the bar's timer starts when the
+  // guidance is dismissed (see hideKetoneGuidance).
+  if (!guidanceIsOpen()) undoTimer = setTimeout(hideUndo, 8000);
 }
 
 function undoLog() {
@@ -977,6 +1064,8 @@ function bindCalculator() {
   $('ketoneInput').addEventListener('input', () => showFieldError('ketoneError', ''));
   $('logKetoneBtn').addEventListener('click', logKetone);
   $('ketoneGuidanceDismiss').addEventListener('click', hideKetoneGuidance);
+  $('ketoneGuidanceUndo').addEventListener('click', undoLog);
+  document.addEventListener('keydown', onGuidanceKeydown, true);
   $('logDoseBtn').addEventListener('click', logDose);
   $('stickyLogBtn').addEventListener('click', logDose);
   $('undoLogBtn').addEventListener('click', undoLog);

@@ -52,7 +52,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.12.0
+          <span class="local-pill" id="appVersion" title="App version">v4.13.0
           </span>
         </div>
       </div>
@@ -101,21 +101,6 @@
           </div>
           <button type="button" class="btn-primary" id="logKetoneBtn" disabled>Log ketones</button>
         </div>
-      </div>
-
-      <!-- Ketone guidance: shown after logging, stays until dismissed so
-           urgent advice never vanishes when inputs change. -->
-      <div class="ketone-guidance" id="ketoneGuidance" hidden>
-        <div class="ketone-guidance-head">
-          <div class="ketone-guidance-title" id="ketoneGuidanceTitle" tabindex="-1"></div>
-          <button type="button" class="btn-mini ketone-dismiss" id="ketoneGuidanceDismiss">Dismiss</button>
-        </div>
-        <p class="ketone-guidance-body" id="ketoneGuidanceBody"></p>
-        <p class="ketone-guidance-source">
-          Ketone levels are a guide — see
-          <a href="https://www.nhs.uk/conditions/diabetic-ketoacidosis/" target="_blank" rel="noopener noreferrer">NHS guidance on diabetic ketoacidosis</a>
-          and follow your own diabetes care team’s plan.
-        </p>
       </div>
 
       <div class="card iob-card">
@@ -319,6 +304,32 @@
       <button type="button" class="btn-danger" id="confirmOk" style="padding:11px 14px;font-size:0.86rem;">Confirm</button>
     </div>
   </dialog>
+
+  <!-- Ketone guidance: full-screen overlay shown after logging ketones.
+       It fills the viewport in the band colour and stays until the
+       acknowledgement button is tapped, so urgent advice cannot be
+       missed, scrolled past, or vanish when inputs change. -->
+  <div class="ketone-guidance" id="ketoneGuidance" role="alertdialog" aria-modal="true"
+       aria-labelledby="ketoneGuidanceTitle" aria-describedby="ketoneGuidanceBody" hidden>
+    <div class="ketone-guidance-head">
+      <p class="ketone-guidance-eyebrow">Blood ketones</p>
+      <div class="ketone-guidance-title" id="ketoneGuidanceTitle" tabindex="-1"></div>
+      <p class="ketone-guidance-retest" id="ketoneGuidanceRetest" hidden></p>
+    </div>
+    <div class="ketone-guidance-scroll">
+      <p class="ketone-guidance-body" id="ketoneGuidanceBody"></p>
+      <p class="ketone-guidance-source">
+        Ketone levels are a guide — see
+        <a href="https://www.nhs.uk/conditions/diabetic-ketoacidosis/" target="_blank" rel="noopener noreferrer">NHS guidance on diabetic ketoacidosis</a>
+        and follow your own diabetes care team’s plan.
+      </p>
+    </div>
+    <div class="ketone-guidance-footer">
+      <a class="ketone-guidance-call" id="ketoneGuidanceCall" href="tel:999" hidden>Call 999 now</a>
+      <button type="button" class="ketone-guidance-dismiss" id="ketoneGuidanceDismiss">I’ve read this</button>
+      <button type="button" class="ketone-guidance-undo" id="ketoneGuidanceUndo">Undo this log</button>
+    </div>
+  </div>
 
   <script type="module" src="src/ui.js"></script>
 </body>

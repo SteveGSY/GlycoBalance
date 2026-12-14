@@ -151,3 +151,29 @@ test('migrate validates ketone entries and dedupes ids', () => {
   // Band recomputed from the value, not trusted from the file.
   assert.equal(s.history[0].band, 'risk');
 });
+
+test('guidance overlay actions per band: call links, acknowledgement, Escape', () => {
+  const now = new Date('2026-12-14T10:00:00').getTime();
+
+  const normal = ketoneGuidance(0.4, now);
+  assert.equal(normal.call, null, 'no call button when normal');
+  assert.equal(normal.actionLabel, "I've read this");
+  assert.equal(normal.escapeDismisses, true);
+  assert.equal(normal.retestLabel, null);
+
+  const slight = ketoneGuidance(1.0, now);
+  assert.equal(slight.call, null);
+  assert.equal(slight.actionLabel, "I've read this");
+  assert.equal(slight.escapeDismisses, true);
+  assert.equal(slight.retestLabel, 'Test ketones again by 12:00');
+
+  const risk = ketoneGuidance(2.0, now);
+  assert.deepEqual(risk.call, { href: 'tel:111', label: 'Call NHS 111' });
+  assert.match(risk.actionLabel, /contact my team \/ NHS 111/);
+  assert.equal(risk.escapeDismisses, false, 'urgent guidance needs explicit acknowledgement');
+
+  const emergency = ketoneGuidance(3.5, now);
+  assert.deepEqual(emergency.call, { href: 'tel:999', label: 'Call 999 now' });
+  assert.match(emergency.actionLabel, /getting urgent help now/);
+  assert.equal(emergency.escapeDismisses, false);
+});

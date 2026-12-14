@@ -80,8 +80,14 @@ const clock = (ms) =>
  * Guidance panel content for a logged ketone reading.
  * @param {number} value ketones in mmol/L
  * @param {number} [nowMs] when the reading was logged (for the retest time)
+ * The overlay fields (actionLabel / call / escapeDismisses) drive the
+ * full-screen guidance dialog in ui.js: urgent bands get a tap-to-call
+ * link and cannot be dismissed with Escape — they need the explicit
+ * acknowledgement button, so urgent advice is never closed by accident.
  * @returns {{band:string, cls:string, title:string, body:string,
- *            urgent:boolean, retestAt:number|null} | null}
+ *            urgent:boolean, retestAt:number|null, retestLabel:string|null,
+ *            actionLabel:string, call:{href:string,label:string}|null,
+ *            escapeDismisses:boolean} | null}
  */
 export function ketoneGuidance(value, nowMs = Date.now()) {
   const band = ketoneBand(value);
@@ -95,6 +101,10 @@ export function ketoneGuidance(value, nowMs = Date.now()) {
         cls: 'ketone-normal',
         urgent: false,
         retestAt: null,
+        retestLabel: null,
+        actionLabel: "I've read this",
+        call: null,
+        escapeDismisses: true,
         title: `Ketones ${reading} — normal`,
         body:
           `Under 0.6 mmol/L is the normal range. Keep following your diabetes team / ` +
@@ -108,6 +118,10 @@ export function ketoneGuidance(value, nowMs = Date.now()) {
         cls: 'ketone-slightly-high',
         urgent: false,
         retestAt,
+        retestLabel: `Test ketones again by ${clock(retestAt)}`,
+        actionLabel: "I've read this",
+        call: null,
+        escapeDismisses: true,
         title: `Ketones ${reading} — slightly high`,
         body:
           `Test again in 2 hours (by ${clock(retestAt)}). Drink sugar-free fluids if your ` +
@@ -121,6 +135,10 @@ export function ketoneGuidance(value, nowMs = Date.now()) {
         cls: 'ketone-risk',
         urgent: true,
         retestAt: null,
+        retestLabel: null,
+        actionLabel: "I've read this — I'll contact my team / NHS 111",
+        call: { href: 'tel:111', label: 'Call NHS 111' },
+        escapeDismisses: false,
         title: `Ketones ${reading} — at risk of DKA`,
         body:
           `Speak to your diabetes care team for advice now, or get help from NHS 111 — ` +
@@ -133,6 +151,10 @@ export function ketoneGuidance(value, nowMs = Date.now()) {
         cls: 'ketone-emergency',
         urgent: true,
         retestAt: null,
+        retestLabel: null,
+        actionLabel: "I've read this — I'm getting urgent help now",
+        call: { href: 'tel:999', label: 'Call 999 now' },
+        escapeDismisses: false,
         title: `Ketones ${reading} — high, get urgent help now`,
         body:
           `Over 3.0 mmol/L is high and may mean diabetic ketoacidosis (DKA). ` +

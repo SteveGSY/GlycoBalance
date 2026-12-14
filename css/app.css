@@ -1028,18 +1028,33 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .ketone-intro { margin: 0 0 14px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); }
 .ketone-card .field { margin-bottom: 0; }
 
+/* Full-screen guidance overlay: fills the viewport in the band colour
+   so it cannot be missed or scrolled past. Title (head) and actions
+   (footer) are pinned; only the body text scrolls internally, and only
+   when it does not fit. Sits above nav (1000), sticky dose (1500),
+   undo bar (1501), toast (2000) and skip link (3000). */
+html.guidance-open, body.guidance-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 .ketone-guidance {
   --guidance-bg: var(--status-neutral-bg);
   --guidance-ink: var(--status-neutral-ink);
   --guidance-edge: var(--status-neutral-edge);
-  border-radius: var(--radius);
-  border: 3px solid var(--guidance-edge);
-  border-left-width: 12px;
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--guidance-bg);
   color: var(--guidance-ink);
-  padding: 16px 18px;
-  margin-bottom: var(--space-4);
-  box-shadow: var(--shadow);
+  padding:
+    calc(env(safe-area-inset-top) + 20px)
+    calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 16px)
+    calc(env(safe-area-inset-left) + 20px);
 }
 .ketone-guidance[hidden] { display: none; }
 .ketone-guidance.ketone-normal {
@@ -1062,23 +1077,138 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
   --guidance-ink: var(--status-hypo-ink);
   --guidance-edge: var(--status-hypo-edge);
 }
-.ketone-guidance-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
+.ketone-guidance-head,
+.ketone-guidance-scroll,
+.ketone-guidance-footer {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
 }
-.ketone-guidance-title { font-weight: 850; font-size: 1.18rem; line-height: 1.25; }
-.ketone-guidance-title:focus-visible { outline: none; box-shadow: var(--focus); }
-.ketone-dismiss {
-  flex: 0 0 auto;
-  background: transparent;
+.ketone-guidance-eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ketone-guidance-title {
+  font-weight: 900;
+  font-size: clamp(1.9rem, 8.5vw, 3rem);
+  line-height: 1.12;
+}
+.ketone-guidance-title:focus { outline: none; }
+.ketone-guidance-retest {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--guidance-ink);
+  color: var(--guidance-bg);
+  font-size: clamp(1.15rem, 5vw, 1.45rem);
+  font-weight: 900;
+  line-height: 1.2;
+}
+.ketone-guidance-retest[hidden] { display: none; }
+.ketone-guidance-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 18px 2px;
+  min-height: 0;
+}
+.ketone-guidance-body {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 650;
+  line-height: 1.55;
+}
+.ketone-guidance-source {
+  margin: 18px 0 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.ketone-guidance-source a {
   color: inherit;
-  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.ketone-guidance-body { margin: 8px 0 0; font-size: 0.95rem; font-weight: 600; line-height: 1.5; }
-.ketone-guidance-source { margin: 10px 0 0; font-size: 0.85rem; font-weight: 600; line-height: 1.45; }
-.ketone-guidance-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ketone-guidance-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 3px solid var(--guidance-edge);
+}
+/* Inverse buttons: ink background with band-colour text is the same
+   AA-verified pairing as ink text on the band background, swapped. */
+.ketone-guidance-call,
+.ketone-guidance-dismiss,
+.ketone-guidance-undo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 1.12rem;
+  font-weight: 850;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ketone-guidance-call[hidden] { display: none; }
+.ketone-guidance-call {
+  background: var(--guidance-ink);
+  color: var(--guidance-bg);
+  border: 3px solid var(--guidance-ink);
+}
+/* With a call button present, acknowledgement is the outline button so
+   calling for help is the visually primary action. Without one, the
+   acknowledgement is the solid primary. */
+.ketone-guidance-dismiss {
+  background: var(--guidance-ink);
+  color: var(--guidance-bg);
+  border: 3px solid var(--guidance-ink);
+}
+.ketone-guidance-footer:has(.ketone-guidance-call:not([hidden])) .ketone-guidance-dismiss {
+  background: transparent;
+  color: var(--guidance-ink);
+  border-color: var(--guidance-ink);
+}
+.ketone-guidance-undo {
+  min-height: 52px;
+  background: transparent;
+  color: var(--guidance-ink);
+  border: 3px solid var(--guidance-ink);
+  font-size: 1rem;
+}
+.ketone-guidance-call:focus-visible,
+.ketone-guidance-dismiss:focus-visible,
+.ketone-guidance-undo:focus-visible,
+.ketone-guidance-source a:focus-visible {
+  outline: 3px solid var(--guidance-ink);
+  outline-offset: 3px;
+}
+/* Short / landscape screens: keep title + footer pinned without
+   squeezing the scrolling body to nothing. */
+@media (max-height: 560px) {
+  .ketone-guidance-title { font-size: clamp(1.45rem, 6vh, 2rem); }
+  .ketone-guidance-body { font-size: 1.05rem; }
+  .ketone-guidance-call, .ketone-guidance-dismiss { min-height: 52px; }
+  .ketone-guidance-undo { min-height: 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ketone-guidance:not([hidden]) { animation: ketone-guidance-in 160ms ease-out; }
+  @keyframes ketone-guidance-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
 
 .log-item-ketone .log-main { color: var(--status-ketone-text); }
 
