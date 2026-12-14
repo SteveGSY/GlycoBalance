@@ -244,6 +244,12 @@ function renderAlert(result) {
   const bg = num($('bgInput').value);
   const { cls, title, sub } = alertForResult(result, bg, state.settings.dia);
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
+  // Hero dose panel and sticky bar carry the same status colour, so the
+  // status stays visible when the banner is scrolled off screen.
+  const hero = $('doseHero');
+  if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
+  const sticky = $('stickyDoseBar');
+  if (sticky) sticky.className = 'sticky-dose' + (cls ? ' ' + cls : '');
   setText('alertTitle', title);
   setText('alertSub', sub);
 }

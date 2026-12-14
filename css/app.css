@@ -36,6 +36,41 @@
   --ok: #10b981;
   --warn: #f59e0b;
   --danger: #f87171;
+  /* Status panels: fully saturated, identical in light and dark themes.
+     Ink colours are chosen for WCAG AA on these backgrounds (see README
+     contrast notes in the commit): green/amber take dark ink, blue/red
+     take white. --status-*-text is the readable version on a card surface
+     (sticky dose value), which differs per theme. */
+  --status-in-range-bg: #22c55e;
+  --status-in-range-ink: #052e16;
+  --status-in-range-edge: #15803d;
+  --status-in-range-icon-bg: #052e16;
+  --status-in-range-icon: #4ade80;
+  --status-in-range-text: #4ade80;
+  --status-below-target-bg: #f59e0b;
+  --status-below-target-ink: #422006;
+  --status-below-target-edge: #b45309;
+  --status-below-target-icon-bg: #422006;
+  --status-below-target-icon: #fbbf24;
+  --status-below-target-text: #fbbf24;
+  --status-high-bg: #2563eb;
+  --status-high-ink: #ffffff;
+  --status-high-edge: #1e40af;
+  --status-high-icon-bg: #ffffff;
+  --status-high-icon: #2563eb;
+  --status-high-text: #60a5fa;
+  --status-hypo-bg: #dc2626;
+  --status-hypo-ink: #ffffff;
+  --status-hypo-edge: #991b1b;
+  --status-hypo-icon-bg: #ffffff;
+  --status-hypo-icon: #dc2626;
+  --status-hypo-text: #f87171;
+  --status-neutral-bg: #1e293b;
+  --status-neutral-ink: #f8fafc;
+  --status-neutral-sub: #cbd5e1;
+  --status-neutral-edge: #475569;
+  --status-neutral-icon-bg: #334155;
+  --status-neutral-icon: #e2e8f0;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --radius: 18px;
   --radius-sm: 12px;
@@ -70,6 +105,16 @@
     --green: #047857;
     --amber: #b45309;
     --red: #b91c1c;
+    --status-in-range-text: #15803d;
+    --status-below-target-text: #b45309;
+    --status-high-text: #2563eb;
+    --status-hypo-text: #dc2626;
+    --status-neutral-bg: #e2e8f0;
+    --status-neutral-ink: #0b1220;
+    --status-neutral-sub: #334155;
+    --status-neutral-edge: #64748b;
+    --status-neutral-icon-bg: #475569;
+    --status-neutral-icon: #ffffff;
     --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 10px 28px rgba(15, 23, 42, 0.08);
     --focus: 0 0 0 3px rgba(3, 105, 161, 0.25);
   }
@@ -93,6 +138,16 @@
   --green: #047857;
   --amber: #b45309;
   --red: #b91c1c;
+  --status-in-range-text: #15803d;
+  --status-below-target-text: #b45309;
+  --status-high-text: #2563eb;
+  --status-hypo-text: #dc2626;
+  --status-neutral-bg: #e2e8f0;
+  --status-neutral-ink: #0b1220;
+  --status-neutral-sub: #334155;
+  --status-neutral-edge: #64748b;
+  --status-neutral-icon-bg: #475569;
+  --status-neutral-icon: #ffffff;
   --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 10px 28px rgba(15, 23, 42, 0.08);
   --focus: 0 0 0 3px rgba(3, 105, 161, 0.25);
 }
@@ -312,41 +367,74 @@ body {
 
 .view[hidden] { display: none; }
 
+/* Status banner: a solid saturated panel, not a tint — the status must be
+   obvious at a glance. Colour is never alone: the title always says it. */
 .alert-banner {
+  --banner-bg: var(--status-neutral-bg);
+  --banner-ink: var(--status-neutral-ink);
+  --banner-sub: var(--status-neutral-sub);
+  --banner-edge: var(--status-neutral-edge);
+  --banner-icon-bg: var(--status-neutral-icon-bg);
+  --banner-icon: var(--status-neutral-icon);
   border-radius: var(--radius);
   padding: 16px 18px;
   margin-bottom: var(--space-4);
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 3px solid var(--banner-edge);
+  border-left-width: 12px;
+  background: var(--banner-bg);
+  color: var(--banner-ink);
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  gap: 14px;
+  align-items: center;
+  box-shadow: var(--shadow);
 }
-.alert-banner { border-left-width: 5px; }
-.alert-banner.hypo { background: color-mix(in srgb, var(--red) 18%, transparent); border-color: color-mix(in srgb, var(--red) 55%, transparent); border-left-color: var(--red); }
-.alert-banner.high { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); border-left-color: var(--accent); }
-.alert-banner.below-target { background: color-mix(in srgb, var(--amber) 15%, transparent); border-color: color-mix(in srgb, var(--amber) 45%, transparent); border-left-color: var(--amber); }
-.alert-banner.in-range { background: color-mix(in srgb, var(--green) 14%, transparent); border-color: color-mix(in srgb, var(--green) 42%, transparent); border-left-color: var(--green); }
-
-
+.alert-banner.in-range {
+  --banner-bg: var(--status-in-range-bg);
+  --banner-ink: var(--status-in-range-ink);
+  --banner-sub: var(--status-in-range-ink);
+  --banner-edge: var(--status-in-range-edge);
+  --banner-icon-bg: var(--status-in-range-icon-bg);
+  --banner-icon: var(--status-in-range-icon);
+}
+.alert-banner.below-target {
+  --banner-bg: var(--status-below-target-bg);
+  --banner-ink: var(--status-below-target-ink);
+  --banner-sub: var(--status-below-target-ink);
+  --banner-edge: var(--status-below-target-edge);
+  --banner-icon-bg: var(--status-below-target-icon-bg);
+  --banner-icon: var(--status-below-target-icon);
+}
+.alert-banner.high {
+  --banner-bg: var(--status-high-bg);
+  --banner-ink: var(--status-high-ink);
+  --banner-sub: var(--status-high-ink);
+  --banner-edge: var(--status-high-edge);
+  --banner-icon-bg: var(--status-high-icon-bg);
+  --banner-icon: var(--status-high-icon);
+}
+.alert-banner.hypo {
+  --banner-bg: var(--status-hypo-bg);
+  --banner-ink: var(--status-hypo-ink);
+  --banner-sub: var(--status-hypo-ink);
+  --banner-edge: var(--status-hypo-edge);
+  --banner-icon-bg: var(--status-hypo-icon-bg);
+  --banner-icon: var(--status-hypo-icon);
+}
 
 .alert-icon {
-  width: 38px;
-  height: 38px;
+  width: 46px;
+  height: 46px;
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  background: var(--banner-icon-bg);
+  color: var(--banner-icon);
 }
-.alert-icon svg { width: 19px; height: 19px; }
-.alert-banner.hypo .alert-icon { background: color-mix(in srgb, var(--red) 26%, transparent); color: #fecaca; }
-.alert-banner.high .alert-icon { background: color-mix(in srgb, var(--accent) 26%, transparent); color: #bae6fd; }
-.alert-banner.below-target .alert-icon { background: color-mix(in srgb, var(--amber) 26%, transparent); color: #fde68a; }
-.alert-banner.in-range .alert-icon { background: color-mix(in srgb, var(--green) 26%, transparent); color: #a7f3d0; }
+.alert-icon svg { width: 24px; height: 24px; stroke-width: 2.4; }
 
-.alert-title { font-weight: 800; font-size: 1rem; margin-bottom: 2px; }
-.alert-sub { font-size: 0.82rem; color: var(--text-secondary); }
+.alert-title { font-weight: 850; font-size: 1.18rem; line-height: 1.25; margin-bottom: 3px; color: var(--banner-ink); }
+.alert-sub { font-size: 0.92rem; font-weight: 600; line-height: 1.45; color: var(--banner-sub); }
 
 .iob-card {
   display: flex;
@@ -614,6 +702,16 @@ input[aria-invalid="true"] { border-color: var(--red); }
   font-weight: 750;
   color: var(--text-secondary);
 }
+/* Hero panel takes the same saturated status colour as the banner, so the
+   status is visible next to the dose even when the banner is scrolled off. */
+.dose-hero.in-range { background: var(--status-in-range-bg); border: 3px solid var(--status-in-range-edge); border-left-width: 12px; }
+.dose-hero.in-range .dose-hero-label, .dose-hero.in-range .dose-hero-value { color: var(--status-in-range-ink); }
+.dose-hero.below-target { background: var(--status-below-target-bg); border: 3px solid var(--status-below-target-edge); border-left-width: 12px; }
+.dose-hero.below-target .dose-hero-label, .dose-hero.below-target .dose-hero-value { color: var(--status-below-target-ink); }
+.dose-hero.high { background: var(--status-high-bg); border: 3px solid var(--status-high-edge); border-left-width: 12px; }
+.dose-hero.high .dose-hero-label, .dose-hero.high .dose-hero-value { color: var(--status-high-ink); }
+.dose-hero.hypo { background: var(--status-hypo-bg); border: 3px solid var(--status-hypo-edge); border-left-width: 12px; }
+.dose-hero.hypo .dose-hero-label, .dose-hero.hypo .dose-hero-value { color: var(--status-hypo-ink); }
 .dose-hero-value {
   font-size: 2.6rem;
   font-weight: 850;
@@ -778,30 +876,13 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
   .card { box-shadow: none; border-color: #ccc; }
 }
 
-/* Light theme needs its own tints: pastel fills with a white title are unreadable. */
+/* Light theme: safety note and nav keep their own tints. Status banners
+   use the same saturated panels in both themes (tokens in section 1). */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .alert-banner.hypo { background: #fef2f2; border-color: #fca5a5; }
-  :root:not([data-theme="dark"]) .alert-banner.high { background: #f0f9ff; border-color: #7dd3fc; }
-  :root:not([data-theme="dark"]) .alert-banner.below-target { background: #fffbeb; border-color: #fcd34d; }
-  :root:not([data-theme="dark"]) .alert-banner.in-range { background: #ecfdf5; border-color: #6ee7b7; }
-  :root:not([data-theme="dark"]) .alert-banner .alert-icon { background: rgba(15, 23, 42, 0.06); }
-  :root:not([data-theme="dark"]) .alert-banner.hypo .alert-icon { background: #fee2e2; color: #b91c1c; }
-  :root:not([data-theme="dark"]) .alert-banner.high .alert-icon { background: #e0f2fe; color: #0369a1; }
-  :root:not([data-theme="dark"]) .alert-banner.below-target .alert-icon { background: #fef3c7; color: #b45309; }
-  :root:not([data-theme="dark"]) .alert-banner.in-range .alert-icon { background: #d1fae5; color: #047857; }
   :root:not([data-theme="dark"]) .safety-note { background: #fffbeb; border-color: #fcd34d; color: #334155; }
   :root:not([data-theme="dark"]) .safety-note svg { color: #b45309; }
   :root:not([data-theme="dark"]) .nav-btn[aria-selected="true"] { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
 }
-:root[data-theme="light"] .alert-banner.hypo { background: #fef2f2; border-color: #fca5a5; }
-:root[data-theme="light"] .alert-banner.high { background: #f0f9ff; border-color: #7dd3fc; }
-:root[data-theme="light"] .alert-banner.below-target { background: #fffbeb; border-color: #fcd34d; }
-:root[data-theme="light"] .alert-banner.in-range { background: #ecfdf5; border-color: #6ee7b7; }
-:root[data-theme="light"] .alert-banner .alert-icon { background: rgba(15, 23, 42, 0.06); }
-:root[data-theme="light"] .alert-banner.hypo .alert-icon { background: #fee2e2; color: #b91c1c; }
-:root[data-theme="light"] .alert-banner.high .alert-icon { background: #e0f2fe; color: #0369a1; }
-:root[data-theme="light"] .alert-banner.below-target .alert-icon { background: #fef3c7; color: #b45309; }
-:root[data-theme="light"] .alert-banner.in-range .alert-icon { background: #d1fae5; color: #047857; }
 :root[data-theme="light"] .safety-note { background: #fffbeb; border-color: #fcd34d; color: #334155; }
 :root[data-theme="light"] .safety-note svg { color: #b45309; }
 :root[data-theme="light"] .nav-btn[aria-selected="true"] { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
@@ -856,6 +937,16 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
   padding: 12px 12px 12px 18px;
 }
 .sticky-dose[hidden] { display: none; }
+/* Status edge + dose colour follow the banner, so status stays visible
+   while scrolling. Dose text colours are the AA-on-surface variants. */
+.sticky-dose.in-range { border-top: 6px solid var(--status-in-range-bg); }
+.sticky-dose.in-range .sticky-dose-value { color: var(--status-in-range-text); }
+.sticky-dose.below-target { border-top: 6px solid var(--status-below-target-bg); }
+.sticky-dose.below-target .sticky-dose-value { color: var(--status-below-target-text); }
+.sticky-dose.high { border-top: 6px solid var(--status-high-bg); }
+.sticky-dose.high .sticky-dose-value { color: var(--status-high-text); }
+.sticky-dose.hypo { border-top: 6px solid var(--status-hypo-bg); }
+.sticky-dose.hypo .sticky-dose-value { color: var(--status-hypo-text); }
 .sticky-dose-main { display: flex; flex-direction: column; min-width: 0; }
 .sticky-dose-label {
   font-size: 0.68rem;
