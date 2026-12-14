@@ -277,6 +277,15 @@ export a JSON backup (Settings → Data) and import it there.
 | 14 | 30+ form controls (slot name/start/end/ICR/ISF, carb presets) had no accessible name | Every control labelled, `aria-label` on repeated rows |
 
 ### Professional polish
+- **Prominent card titles and frosted glass** — every card title is
+  large, bold and accent-marked so cards can be found at a glance
+  while scanning. Cards are frosted glass (translucent surface,
+  backdrop blur, fine light border, soft shadow) over a gentle tinted
+  backdrop, in both themes. Safety surfaces — the status banner, the
+  dose card in a status state and ketone guidance — stay solid
+  saturated colours; glass never dilutes them. Browsers without
+  backdrop-filter, and users who prefer reduced transparency, get
+  solid surfaces with the same titles and contrast.
 - **Light and dark themes** — follows the OS, with a manual toggle that persists.
 - **Design tokens** in one place (`css/app.css`), proper focus rings, `prefers-reduced-motion`, print styles.
 - **Icon tab bar** with `role="tablist"`, arrow-key navigation and `aria-selected`.
@@ -359,7 +368,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.28.0`). The app also checks for a newer version itself: on
+(e.g. `v4.29.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

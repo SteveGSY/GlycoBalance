@@ -1815,3 +1815,177 @@ p, .share-note, .safety-note, .ketone-intro, .install-intro,
   .nav-btn { font-size: 0.66rem; padding-left: 2px; padding-right: 2px; }
   .brand h1 { font-size: 1.12rem; }
 }
+
+/* 14. Prominent card titles + frosted glass --------------------------------
+   Card titles are large, bold and accent-marked so each card can be
+   found at a glance while scanning. Cards are frosted glass over a
+   gentle tinted backdrop; safety surfaces (status banner, dose card
+   in a status state, ketone guidance) stay solid saturated — glass
+   never dilutes a safety colour. Where backdrop-filter is missing,
+   or the user prefers reduced transparency, cards fall back to solid
+   surfaces with the same titles and contrast. */
+:root {
+  --bg-grad:
+    radial-gradient(ellipse 90% 55% at 15% -10%, rgba(56, 189, 248, 0.22), transparent),
+    radial-gradient(ellipse 80% 50% at 110% 20%, rgba(45, 212, 191, 0.13), transparent),
+    radial-gradient(ellipse 90% 60% at 50% 115%, rgba(124, 58, 237, 0.14), transparent);
+  --glass-hi: rgba(30, 41, 59, 0.78);
+  --glass-lo: rgba(15, 23, 42, 0.72);
+  --glass-border: rgba(148, 197, 255, 0.22);
+  --glass-highlight: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 2px 6px rgba(0, 0, 0, 0.24), 0 16px 40px rgba(0, 0, 0, 0.34);
+  --title-accent: linear-gradient(180deg, var(--accent), var(--accent-dark));
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg-grad:
+      radial-gradient(ellipse 90% 55% at 15% -10%, rgba(2, 132, 199, 0.16), transparent),
+      radial-gradient(ellipse 80% 50% at 110% 20%, rgba(13, 148, 136, 0.12), transparent),
+      radial-gradient(ellipse 90% 60% at 50% 115%, rgba(124, 58, 237, 0.10), transparent);
+    --glass-hi: rgba(255, 255, 255, 0.82);
+    --glass-lo: rgba(241, 245, 249, 0.74);
+    --glass-border: rgba(15, 23, 42, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.9);
+    --glass-shadow: 0 1px 3px rgba(15, 23, 42, 0.07), 0 14px 34px rgba(15, 23, 42, 0.12);
+  }
+}
+:root[data-theme="light"] {
+  --bg-grad:
+    radial-gradient(ellipse 90% 55% at 15% -10%, rgba(2, 132, 199, 0.16), transparent),
+    radial-gradient(ellipse 80% 50% at 110% 20%, rgba(13, 148, 136, 0.12), transparent),
+    radial-gradient(ellipse 90% 60% at 50% 115%, rgba(124, 58, 237, 0.10), transparent);
+  --glass-hi: rgba(255, 255, 255, 0.82);
+  --glass-lo: rgba(241, 245, 249, 0.74);
+  --glass-border: rgba(15, 23, 42, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 1px 3px rgba(15, 23, 42, 0.07), 0 14px 34px rgba(15, 23, 42, 0.12);
+}
+
+/* Frosted-glass cards: translucent gradient, blur + saturation, fine
+   light border, inset top highlight, soft layered shadow. */
+.card {
+  background: linear-gradient(150deg, var(--glass-hi), var(--glass-lo));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+}
+/* Safety-tinted cards keep their warning identity over the glass. */
+.ketone-card { border: 3px solid var(--status-ketone-edge); }
+.iob-card.is-stacking-warning {
+  border-color: color-mix(in srgb, var(--amber) 65%, transparent);
+  background: linear-gradient(150deg,
+    color-mix(in srgb, var(--amber) 14%, var(--glass-hi)),
+    color-mix(in srgb, var(--amber) 8%, var(--glass-lo)));
+}
+/* Inner tiles read as a lighter layer of glass, inputs stay solid
+   enough to be unmistakably editable. */
+.stat, .slot-box, .segmented, .sync-setting-change {
+  background: color-mix(in srgb, var(--surface-solid) 55%, transparent);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+input, select, textarea {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+/* Floating bars join the glass family; their status edges stay solid. */
+.sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card {
+  background: linear-gradient(150deg, var(--glass-hi), var(--glass-lo));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+}
+.share-reminder { border: 2px solid var(--accent); }
+.top-nav {
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+/* Neutral dose card gets the glass sheen; status states stay solid. */
+.dose-hero { box-shadow: inset 0 1px 0 var(--glass-highlight); }
+
+/* Prominent card titles: big, bold, full-strength ink, accent bar,
+   hairline divider. One consistent treatment on every tab. */
+.card-title {
+  font-size: 1.14rem;
+  font-weight: 850;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--text);
+  justify-content: flex-start;
+  gap: 11px;
+  padding-bottom: 11px;
+  margin-bottom: 15px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.card-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 5px;
+  height: 1.45em;
+  border-radius: 999px;
+  background: var(--title-accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.card-title > span { min-width: 0; }
+.card-title > button { margin-left: auto; flex: 0 0 auto; }
+.card-title--spaced { margin-top: 22px; }
+/* Ketone card title carries its purple identity in the bar. */
+.ketone-card .card-title::before {
+  background: linear-gradient(180deg, var(--status-ketone-bg), var(--status-ketone-edge));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--status-ketone-bg) 45%, transparent);
+}
+/* Insulin-on-board heading matches the card titles. */
+.iob-label {
+  font-size: 1.14rem;
+  font-weight: 850;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--text);
+  border-left: 5px solid var(--accent);
+  border-radius: 2px;
+  padding-left: 11px;
+}
+.iob-value { margin-top: 6px; }
+/* Overlay and sub-headings get the same weight of hierarchy. */
+.install-title { font-weight: 850; letter-spacing: -0.02em; }
+.setup-subtitle {
+  font-size: 1.08rem;
+  font-weight: 850;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  border-left: 5px solid var(--accent);
+  border-radius: 2px;
+  padding-left: 11px;
+}
+dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
+@media (max-width: 380px) {
+  .card-title, .iob-label { font-size: 1.05rem; }
+}
+
+/* Fallbacks: no backdrop-filter, or reduced transparency preferred —
+   solid surfaces, same titles, same contrast. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card {
+    background: var(--surface-solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card, .top-nav {
+    background: var(--surface-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .stat, .slot-box, .segmented, .sync-setting-change { background: var(--surface-2); }
+}
+@media print {
+  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar {
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  .card-title::before { box-shadow: none; }
+}
