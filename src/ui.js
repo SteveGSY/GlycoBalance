@@ -71,6 +71,7 @@ import {
   DISCLAIMER_PARAGRAPHS,
   needsDisclaimerAcknowledgement
 } from './disclaimer.js';
+import { launchPlan, resumePlan } from './launch.js';
 import {
   buildSetupSettings,
   needsFirstSetup,
@@ -3364,7 +3365,28 @@ function bindPwa() {
   bindInstallAndUpdates();
 }
 
+/** True while any overlay that owns focus is open. */
+function anyOverlayOpen() {
+  return ['ketoneGuidance', 'ketonePrompt', 'stackingPrompt', 'setupOverlay',
+    'disclaimerOverlay', 'installOverlay', 'confirmDialog']
+    .some((id) => {
+      const node = $(id);
+      return Boolean(node && !node.hidden);
+    });
+}
+
+/** Scroll to the very top and put focus on the app heading (no keyboard). */
+function focusAppTop() {
+  window.scrollTo(0, 0);
+  $('appTitle')?.focus({ preventScroll: true });
+}
+
 function init() {
+  // Every fresh opening starts at the top of the Calculator: never
+  // restore a previous tab or scroll position. Applied first, before
+  // any rendering, so there is no flash of the previous place.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
   // Re-save the migrated state straight away, so anything stripped on load
   // (e.g. a legacy account block from an older version) does not linger in
   // localStorage. Silent: a blocked store is reported on the next real save.
@@ -3388,11 +3410,17 @@ function init() {
   renderHistory();
   updateIOBDisplay();
 
-  const initial = location.hash.slice(1);
-  switchTab(TABS.includes(initial) ? initial : 'calc');
-  // A message shared into the app (Android share target) opens the
-  // merge preview; it never merges without the Merge tap.
-  const sharedImport = handleShareTargetOnLoad();
+  // Launch always starts on the Calculator at the top, whatever tab
+  // or scroll position was left behind (hash is ignored on launch).
+  // The one exception: a message shared into the app (Android share
+  // target) is an explicit incoming action and opens the Sync merge
+  // preview; it never merges without the Merge tap.
+  const plan = launchPlan({
+    hasShareTarget: extractShareTargetText(location.search) !== null
+  });
+  switchTab(plan.tab);
+  const sharedImport = plan.tab === 'sync' ? handleShareTargetOnLoad() : false;
+  if (plan.scrollTop) window.scrollTo(0, 0);
   renderInstallSettings();
   // First-ever use: ratio setup first, install welcome after it
   // (never stacked). Existing users are grandfathered silently.
@@ -3422,9 +3450,29 @@ function init() {
     maybeShowInstallReminder();
   }
 
+  // Focus the top heading on a plain launch — not the glucose field,
+  // so no keyboard pops up uninvited. Overlays (setup, disclaimer,
+  // install) and the share-target preview own focus when they open.
+  if (plan.focusTop && !anyOverlayOpen()) focusAppTop();
+
   window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      // Foreground resume without a reload: back to the top of the
+      // Calculator only when nothing is in progress. A half-typed
+      // entry, open overlay or pending merge preview is preserved
+      // exactly as left; typed values are never cleared.
+      const typed = ['bgInput', 'carbsInput', 'actualDoseInput', 'ketoneInput']
+        .some((id) => ($(id)?.value || '').trim() !== '');
+      const resume = resumePlan({
+        hasTypedEntry: typed,
+        overlayOpen: anyOverlayOpen() || setupPending,
+        previewPending: Boolean(pendingSyncImport)
+      });
+      if (resume.reset) {
+        switchTab(resume.tab);
+        window.scrollTo(0, 0);
+      }
       recalculate();
       renderSyncStatus();
       // Returning to the foreground: check for a newer version and

@@ -45,7 +45,7 @@
   <main class="container" id="main">
     <header class="app-header">
       <div class="brand">
-        <h1>
+        <h1 id="appTitle" tabindex="-1">
           <span class="brand-mark" aria-hidden="true">GB</span>
           GlycoBalance
           <span class="badge-uk">mmol/L</span>
@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.30.0
+          <span class="local-pill" id="appVersion" title="App version">v4.31.0
           </span>
         </div>
       </div>
@@ -401,7 +401,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.30.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.31.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>

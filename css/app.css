@@ -2035,3 +2035,6 @@ dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
 @media print {
   .disclaimer-overlay, .disclaimer-footer { display: none !important; }
 }
+
+/* Launch focus lands on the heading without a visible ring. */
+#appTitle:focus { outline: none; }

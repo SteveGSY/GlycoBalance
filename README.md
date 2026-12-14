@@ -175,7 +175,13 @@ to be excluded.
   instructions again at most once every 30 days ("Not now" snoozes it
   another month); running installed silences it for good. Settings →
   Install as an app always has the steps for the current device.
-- Four tabs — Calculator, Logbook, Sync, Settings. The Logbook tab
+- Four tabs — Calculator, Logbook, Sync, Settings. Every fresh
+  opening starts at the top of the Calculator, never restored to a
+  previous tab or scroll position (a message shared into the app
+  still opens the Sync merge preview). Returning to the foreground
+  also returns to the Calculator top unless a dose entry, overlay
+  or merge preview is in progress, which is preserved as left.
+  The Logbook tab
   is the log alone (statistics and entries, easy to see) with one
   slim reminder line at the top: "Remember to sync" with the
   number of entries not yet shared when any are waiting, or a calm
@@ -332,6 +338,7 @@ src/familyshare.js  family sync messages + merge checking    (no DOM)
 src/install.js      install guidance, reminder + update logic (no DOM)
 src/setup.js        first-use setup detection + validation (no DOM)
 src/disclaimer.js   disclaimer wording + acknowledgement logic (no DOM)
+src/launch.js       launch/resume tab + scroll decisions     (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
@@ -396,7 +403,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.30.0`). The app also checks for a newer version itself: on
+(e.g. `v4.31.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved
