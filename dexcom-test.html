@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GlycoBalance — Dexcom Share connection test</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 20px; line-height: 1.45; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 8px; }
+  .note { opacity: .85; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input, select, button { width: 100%; font-size: 1rem; padding: 12px; border-radius: 10px; border: 1px solid #8888; }
+  button { margin-top: 20px; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  #result { margin-top: 20px; padding: 16px; border-radius: 12px; border: 1px solid #8888; white-space: pre-wrap; word-break: break-word; }
+  #result:empty { display: none; }
+  .ok { border-color: #2e7d32 !important; }
+  .bad { border-color: #c62828 !important; }
+  .big { font-size: 2rem; font-weight: 800; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dexcom Share connection test</h1>
+  <p class="note">This test page checks whether your phone browser can talk to Dexcom Share directly from the GlycoBalance site. It is not part of the calculator and does not change any dose maths.</p>
+  <ul class="note">
+    <li>Use the <strong>publisher</strong> Dexcom account (the one the sensor is on), not a follower login.</li>
+    <li>Share must be switched on in the Dexcom app, with at least one follower added.</li>
+    <li>Your password is sent only to Dexcom over HTTPS. It is <strong>not stored</strong> by this page and never sent to Muse. Do not send it in chat.</li>
+    <li>If it fails, do not keep retrying — repeated wrong logins can lock the account for 10–15 minutes. Screenshot the result instead.</li>
+  </ul>
+
+  <label for="region">Region</label>
+  <select id="region">
+    <option value="ous" selected>UK / outside US</option>
+    <option value="us">US</option>
+  </select>
+
+  <label for="account">Dexcom username, email or phone</label>
+  <input id="account" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+
+  <label for="password">Dexcom password</label>
+  <input id="password" type="password" autocomplete="current-password">
+
+  <button id="test" type="button">Test connection</button>
+  <div id="result" role="status" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var APP_ID = 'd89443d2-327c-4a6f-89e5-496bbb0317db';
+  var BASES = {
+    ous: 'https://shareous1.dexcom.com/ShareWebServices/Services',
+    us: 'https://share2.dexcom.com/ShareWebServices/Services'
+  };
+  var TRENDS = {
+    None: 'no trend', DoubleUp: 'rising fast ↑↑', SingleUp: 'rising ↑',
+    FortyFiveUp: 'rising slowly ↗', Flat: 'steady →',
+    FortyFiveDown: 'falling slowly ↘', SingleDown: 'falling ↓',
+    DoubleDown: 'falling fast ↓↓', NotComputable: 'trend not computable',
+    NonComputable: 'trend not computable', RateOutOfRange: 'changing too fast to compute'
+  };
+  var btn = document.getElementById('test');
+  var out = document.getElementById('result');
+  var lines = [];
+
+  function show(cls) {
+    out.className = cls || '';
+    out.textContent = lines.join('\n');
+  }
+  function step(msg) { lines.push(msg); show(''); }
+
+  function cleanId(text) {
+    text = (text || '').trim();
+    try {
+      var parsed = JSON.parse(text);
+      if (typeof parsed === 'string') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        return parsed.accountId || parsed.AccountId || parsed.sessionId || parsed.SessionId || '';
+      }
+    } catch (e) { /* plain text below */ }
+    return text.replace(/^"+|"+$/g, '');
+  }
+
+  async function post(base, path, body) {
+    var res = await fetch(base + '/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    var text = await res.text();
+    if (!res.ok) {
+      var err = new Error('Dexcom replied HTTP ' + res.status + (text ? ': ' + text.slice(0, 300) : ''));
+      err.status = res.status;
+      throw err;
+    }
+    return text;
+  }
+
+  function parseDexcomTime(value) {
+    if (!value) return null;
+    var m = String(value).match(/Date\((\d+)/);
+    if (m) return new Date(parseInt(m[1], 10));
+    var d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  btn.addEventListener('click', async function () {
+    var account = document.getElementById('account').value.trim();
+    var password = document.getElementById('password').value;
+    var base = BASES[document.getElementById('region').value] || BASES.ous;
+    lines = [];
+    if (!account || !password) {
+      lines.push('Enter your Dexcom username and password first.');
+      show('bad');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      step('1. Signing in to Dexcom Share…');
+      var accountId = cleanId(await post(base, 'General/AuthenticatePublisherAccount', {
+        accountName: account, password: password, applicationId: APP_ID
+      }));
+      if (!accountId) throw new Error('Dexcom did not return an account ID.');
+      lines[lines.length - 1] = '1. Signed in ✓';
+
+      step('2. Starting a Share session…');
+      var sessionId = cleanId(await post(base, 'General/LoginPublisherAccountById', {
+        accountId: accountId, password: password, applicationId: APP_ID
+      }));
+      if (!sessionId) throw new Error('Dexcom did not return a session ID.');
+      lines[lines.length - 1] = '2. Session started ✓';
+
+      step('3. Fetching latest glucose…');
+      var text = await post(base, 'Publisher/ReadPublisherLatestGlucoseValues', {
+        sessionId: sessionId, minutes: 1440, maxCount: 1
+      });
+      var readings = JSON.parse(text);
+      if (!Array.isArray(readings) || readings.length === 0) {
+        lines[lines.length - 1] = '3. Connected ✓ but no readings returned.';
+        lines.push('', 'Dexcom accepted the login but sent no glucose. Check Share is on, a follower is added, and the sensor is uploading in the Dexcom app.');
+        show('bad');
+        return;
+      }
+      var r = readings[0];
+      var mgdl = Number(r.Value);
+      var mmol = mgdl * 0.0555;
+      var when = parseDexcomTime(r.WT || r.ST || r.DT);
+      var ageMin = when ? Math.max(0, Math.round((Date.now() - when.getTime()) / 60000)) : null;
+      lines[lines.length - 1] = '3. Latest glucose received ✓';
+      lines.push(
+        '',
+        'SUCCESS — direct Dexcom Share works from this browser.',
+        '',
+        mmol.toFixed(1) + ' mmol/L  (' + mgdl + ' mg/dL)',
+        'Trend: ' + (TRENDS[r.Trend] || r.Trend || 'unknown'),
+        when ? 'Reading time: ' + when.toLocaleString('en-GB') + (ageMin !== null ? ' (' + ageMin + ' min ago)' : '') : 'Reading time: not supplied',
+        '',
+        'Screenshot this and send it to Muse. Do not send your password.'
+      );
+      show('ok');
+    } catch (e) {
+      lines.push('', 'FAILED: ' + (e && e.message ? e.message : String(e)));
+      if (e instanceof TypeError) {
+        lines.push('', 'The browser could not complete the request. This usually means Dexcom blocked the cross-site call from this page (CORS), or there is no connection. Screenshot this result for Muse — a small relay would be needed.');
+      } else if (e && (e.status === 401 || e.status === 403 || e.status === 500)) {
+        lines.push('', 'Check the username/password are for the publisher account, Share is on with a follower added, and the region above is right. Do not keep retrying — the account can lock for 10–15 minutes.');
+      }
+      show('bad');
+    } finally {
+      document.getElementById('password').value = '';
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
