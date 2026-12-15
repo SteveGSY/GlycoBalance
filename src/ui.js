@@ -58,6 +58,7 @@ import {
   CLOUD_GLUCOSE_FILE_NAME,
   CLOUD_MAIN_FILE_NAME,
   CloudToken,
+  cloudTokenRenewalDelayMs,
   DriveClient,
   GOOGLE_API_KEY,
   GOOGLE_APP_ID,
@@ -287,9 +288,12 @@ let dataStatsDays = 1;
 let insightsDays = 14;
 let pendingGlookoImport = null;
 // Family cloud sync (optional, off by default): remembered derived
-// key + file IDs under their own storage key; Google token memory-only.
+// key + file IDs under their own storage key. The short-lived
+// Google token is kept on this device until it expires (only while
+// cloud sync is enabled) so reopening/updating within the hour
+// syncs without another sign-in tap.
 let cloudState = loadCloudState();
-let cloudToken = new CloudToken();
+let cloudToken = new CloudToken(undefined, { persist: cloudState.enabled });
 let cloudBusy = false;
 let cloudError = null;
 let cloudErrorDetail = null;
@@ -300,6 +304,10 @@ let pendingInvite = null; // family invite from link/code, awaiting Join tap
 let inviteBannerMessage = null; // plain no-op explanation (already joined etc.)
 let dexcomLockKey = null; // last rendered owner-lock state
 let cloudSyncTimer = null;
+let cloudTokenRenewalTimer = null;
+let cloudTokenExpiryTimer = null;
+let lastForcedCloudSyncAt = 0;
+let cloudSyncQueuedAfterBusy = false;
 let cloudSettingsRenderedHash = null;
 let googleTokenClient = null;
 let googleTokenResolver = null;
@@ -3366,7 +3374,7 @@ function renderFamilySyncPill() {
     cloudPending: cloudState.pending,
     cloudBusy,
     cloudError: Boolean(cloudError),
-    cloudSignInNeeded,
+    cloudSignInNeeded: cloudSignInNeeded && !cloudToken.get(),
     online: navigator.onLine !== false,
     lastSyncedAt: cloudState.lastSyncedAt,
     messagePending: pending,
@@ -3639,6 +3647,8 @@ async function shareBackupFile() {
 /* --------------------------------------------------- family cloud sync */
 
 function persistCloud() {
+  cloudToken.setPersistEnabled(cloudState.enabled);
+  scheduleCloudTokenRenewal();
   if (!saveCloudState(cloudState)) {
     toast('Could not save cloud sync state — storage is full or blocked', 'error');
   }
@@ -3739,7 +3749,7 @@ function renderCloudSync() {
     signedIn: Boolean(cloudToken.get()),
     busy: cloudBusy,
     error: cloudError,
-    signInNeeded: cloudSignInNeeded
+    signInNeeded: cloudSignInNeeded && !cloudToken.get()
   });
   status.textContent = view.text;
   status.className = `share-note cloud-tone-${view.tone}`;
@@ -3805,7 +3815,7 @@ function renderCloudSync() {
   if (signIn) signIn.hidden = Boolean(cloudToken.get());
   const signInCard = $('cloudSignInCard');
   if (signInCard) {
-    signInCard.hidden = !(cloudState.enabled && cloudSignInNeeded && !cloudBusy);
+    signInCard.hidden = !(cloudState.enabled && cloudSignInNeeded && !cloudToken.get() && !cloudBusy);
   }
   const signInSyncBtn = $('cloudSignInSyncBtn');
   if (signInSyncBtn) signInSyncBtn.disabled = cloudBusy;
@@ -4053,6 +4063,8 @@ function ensureGoogleTokenClient() {
             return;
           }
           cloudToken.set(response.access_token, Number(response.expires_in));
+          cloudSignInNeeded = false;
+          scheduleCloudTokenRenewal();
           done.resolve(cloudToken.get());
         } else {
           const info = googleSignInErrorInfo(
@@ -4127,14 +4139,26 @@ async function checkExistingCloudFiles() {
  * 'none' is the silent app-open attempt; forceConsent re-asks
  * after a scope-missing failure.
  */
-function requestGoogleToken({ interactive = false, forceConsent = false } = {}) {
+function requestGoogleToken({ interactive = false, forceConsent = false, silentRenewal = false } = {}) {
   if (interactive && googleForceConsentNext) {
     forceConsent = true;
     googleForceConsentNext = false;
   }
   const existing = cloudToken.get();
-  if (existing) return Promise.resolve(existing);
-  if (!interactive) {
+  if (existing && !silentRenewal) return Promise.resolve(existing);
+  if (googleTokenResolver) {
+    // One sign-in request at a time; a second caller waits for the
+    // same outcome instead of overwriting the resolver.
+    return new Promise((resolve, reject) => {
+      const prev = googleTokenResolver;
+      googleTokenResolver = {
+        interactive: prev.interactive || interactive,
+        resolve: (v) => { prev.resolve(v); resolve(v); },
+        reject: (e) => { prev.reject(e); reject(e); }
+      };
+    });
+  }
+  if (!interactive && !silentRenewal) {
     // Background/automatic sync NEVER opens a sign-in window — not
     // even a silent prompt:'none' one, which iOS blocks without a
     // tap and reports as popup_failed_to_open. No token means calm
@@ -4158,7 +4182,7 @@ function requestGoogleToken({ interactive = false, forceConsent = false } = {}) 
     googleTokenResolver = { resolve, reject, interactive };
     try {
       client.requestAccessToken({
-        prompt: forceConsent ? 'consent' : interactive ? '' : 'none'
+        prompt: forceConsent ? 'consent' : ''
       });
     } catch (err) {
       googleTokenResolver = null;
@@ -4173,12 +4197,75 @@ function requestGoogleToken({ interactive = false, forceConsent = false } = {}) 
   return loadGoogleScript(GOOGLE_GSI_SRC).then(start);
 }
 
+/**
+ * Proactive renewal: ~5 minutes before the token expires, while
+ * the app is open and visible, ask Google for a fresh token with
+ * prompt ''. Where the browser allows it (existing Google session)
+ * this is silent; where iOS blocks it without a tap, the failure
+ * is calm — no red error — and the Sign in & sync card appears at
+ * expiry. Never a popup the user must deal with unprompted beyond
+ * Google's own brief window where the platform permits it.
+ */
+function scheduleCloudTokenRenewal() {
+  clearTimeout(cloudTokenRenewalTimer);
+  clearTimeout(cloudTokenExpiryTimer);
+  if (!cloudState.enabled) return;
+  const delay = cloudTokenRenewalDelayMs(cloudToken);
+  if (delay === null) return;
+  cloudTokenRenewalTimer = setTimeout(async () => {
+    if (document.visibilityState !== 'visible') return;
+    try {
+      await requestGoogleToken({ silentRenewal: true });
+      scheduleCloudTokenRenewal();
+      if (cloudState.pending) runCloudSync();
+    } catch {
+      // Calm: current token may still have minutes left. At expiry,
+      // show the one-tap Sign in & sync card; changes stay queued.
+      const ms = Math.max(0, cloudToken.expiresAt - Date.now());
+      cloudTokenExpiryTimer = setTimeout(() => {
+        if (!cloudToken.get() && cloudState.enabled) {
+          cloudSignInNeeded = true;
+          cloudState.pending = true;
+          saveCloudState(cloudState);
+          renderCloudSync();
+          renderSyncStatus();
+        }
+      }, ms + 250);
+    }
+  }, delay);
+}
+
+/**
+ * Stephen: force sync at every open, foreground return and update.
+ * Valid token -> sync now (pill shows syncing -> synced). Expired
+ * -> one silent renewal attempt where allowed, else the Sign in &
+ * sync card/pill shows immediately and changes stay queued.
+ * Debounced so open+foreground+online firing together sync once.
+ */
+function forceCloudSync(reason = 'open') {
+  if (!cloudState.enabled) return Promise.resolve(false);
+  const now = Date.now();
+  if (cloudBusy) {
+    cloudSyncQueuedAfterBusy = true;
+    return Promise.resolve(false);
+  }
+  if (now - lastForcedCloudSyncAt < 10000 && reason !== 'update' && reason !== 'queued') {
+    return Promise.resolve(false);
+  }
+  lastForcedCloudSyncAt = now;
+  return runCloudSync({ allowSilentRenewal: true });
+}
+
 function cloudDrive() {
   return new DriveClient({ getToken: () => cloudToken.get() });
 }
 
-async function runCloudSync({ interactive = false, announce = false } = {}) {
-  if (!cloudState.enabled || cloudBusy) return false;
+async function runCloudSync({ interactive = false, announce = false, allowSilentRenewal = false } = {}) {
+  if (!cloudState.enabled) return false;
+  if (cloudBusy) {
+    cloudSyncQueuedAfterBusy = true;
+    return false;
+  }
   if (navigator.onLine === false) {
     cloudState.pending = true;
     clearCloudError();
@@ -4189,22 +4276,45 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
   cloudBusy = true;
   clearCloudError();
   renderCloudSync();
-  try {
-    if (interactive && !cloudToken.get()) {
-      // Straight to the interactive request, synchronously in the
-      // tap, so iOS popup permission is preserved. A silent attempt
-      // first would spend the gesture and the real popup could be
-      // blocked.
-      await requestGoogleToken({ interactive: true });
-    } else {
-      await requestGoogleToken({ interactive: false });
+  const attempt = async (firstTry) => {
+    if (!cloudToken.get()) {
+      if (interactive && firstTry) {
+        // Straight to the interactive request, synchronously in the
+        // tap, so iOS popup permission is preserved. A silent attempt
+        // first would spend the gesture and the real popup could be
+        // blocked.
+        await requestGoogleToken({ interactive: true });
+      } else if (allowSilentRenewal || !firstTry) {
+        // Silent renewal where the platform allows it; failure maps
+        // to calm sign-in-needed, never a red popup-blocked error.
+        await requestGoogleToken({ silentRenewal: true });
+      } else {
+        await requestGoogleToken({ interactive: false });
+      }
     }
-    const summary = await syncCloudOnce({
+    return syncCloudOnce({
       drive: cloudDrive(),
       cloudState,
       getLocal: cloudLocalSnapshot,
       applyLocal: applyCloudLocal
     });
+  };
+  try {
+    let summary;
+    try {
+      summary = await attempt(true);
+    } catch (error) {
+      if (error && error.code === 'auth-expired') {
+        // Token rejected mid-sync (401): wipe it, try one silent
+        // renewal, then retry once. Merge/dedupe makes the retry
+        // safe even if part of the first attempt uploaded.
+        cloudToken.clear();
+        summary = await attempt(false);
+      } else {
+        throw error;
+      }
+    }
+    cloudSignInNeeded = false;
     persistCloud();
     if (summary.glucoseError) {
       cloudError = summary.glucoseError;
@@ -4225,19 +4335,31 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
     }
     cloudState.pending = true;
     saveCloudState(cloudState);
-    if (error && error.code === 'signin-needed') cloudSignInNeeded = true;
-    setCloudError(error, 'Cloud sync failed. Changes stay queued on this phone.');
+    if (error && (error.code === 'signin-needed' || error.code === 'auth-expired')) {
+      // Calm amber + one-tap card, never a red banner for expiry.
+      cloudSignInNeeded = true;
+      cloudError = null;
+      cloudErrorDetail = null;
+      renderCloudSync();
+    } else {
+      setCloudError(error, 'Cloud sync failed. Changes stay queued on this phone.');
+    }
     return false;
   } finally {
     cloudBusy = false;
     renderCloudSync();
     renderSyncStatus();
+    if (cloudSyncQueuedAfterBusy && cloudState.enabled) {
+      cloudSyncQueuedAfterBusy = false;
+      setTimeout(() => forceCloudSync('queued'), 500);
+    }
   }
 }
 
 /** Queue a sync after a local change; never blocks logging. */
 function scheduleCloudSync(delay = 3000) {
-  if (!cloudState.enabled || cloudBusy) return;
+  if (!cloudState.enabled) return;
+  if (cloudBusy) { cloudSyncQueuedAfterBusy = true; return; }
   cloudState.pending = true;
   saveCloudState(cloudState);
   renderCloudSync();
@@ -4792,7 +4914,10 @@ async function disconnectCloudSync() {
   });
   if (!ok) return;
   clearTimeout(cloudSyncTimer);
+  clearTimeout(cloudTokenRenewalTimer);
+  clearTimeout(cloudTokenExpiryTimer);
   cloudState = clearCloudState();
+  cloudToken.setPersistEnabled(false);
   cloudToken.clear();
   cloudError = null;
   cloudErrorDetail = null;
@@ -5078,7 +5203,8 @@ function bindCloudSync() {
   });
   window.addEventListener('online', () => {
     renderCloudSync();
-    if (cloudState.enabled) scheduleCloudSync(1000);
+    // Back online: sync straight away, not after a delay.
+    if (cloudState.enabled) forceCloudSync('online');
   });
   window.addEventListener('offline', renderCloudSync);
 }
@@ -5478,7 +5604,10 @@ async function clearAll() {
   clearDexcomLogin();
   dexcomLogin = null;
   clearTimeout(cloudSyncTimer);
+  clearTimeout(cloudTokenRenewalTimer);
+  clearTimeout(cloudTokenExpiryTimer);
   cloudState = clearCloudState();
+  cloudToken.setPersistEnabled(false);
   cloudToken.clear();
   cloudError = null;
   cloudErrorDetail = null;
@@ -6843,21 +6972,19 @@ function init() {
     $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   const incomingAction = sharedImport || inviteImport;
-  // After Update & sync reload: token is gone (memory-only), so if
-  // family sync is on, show the Sign in & sync card immediately —
-  // never a red popup-blocked error from background sync.
+  // After Update & sync reload: the token now persists across the
+  // reload, so auto-sync straight away if it is still valid. If it
+  // expired, one silent renewal attempt; if sign-in is still
+  // needed, land on Sync with the Sign in & sync card — never a
+  // red popup-blocked error.
+  let postUpdateSync = false;
   try {
     const postUpdate = sessionStorage.getItem('glycobalance_post_update_sync');
     if (postUpdate) {
       sessionStorage.removeItem('glycobalance_post_update_sync');
-      if (cloudState.enabled && !cloudToken.get()) {
-        cloudSignInNeeded = true;
-        renderCloudSync();
-        renderSyncStatus();
-        if (!incomingAction) switchTab('sync');
-        toast(postUpdate === 'queued'
-          ? 'Updated. Family changes are queued safely — tap Sign in & sync now.'
-          : 'Updated and synced. Tap Sign in & sync now to reconnect family sync.');
+      postUpdateSync = cloudState.enabled;
+      if (cloudState.enabled && cloudToken.get()) {
+        toast('Updated — syncing family changes now.');
       }
     }
   } catch { /* sessionStorage unavailable */ }
@@ -6896,10 +7023,23 @@ function init() {
   // install) and the share-target preview own focus when they open.
   if (plan.focusTop && !anyOverlayOpen()) focusAppTop();
 
-  // App-open cloud sync trigger: silent sign-in attempt only, never
-  // a popup on load. Failure just shows "Sign in again to sync".
+  // Stephen: force sync at every open and every update. Valid
+  // persisted token -> sync immediately (pill: syncing -> synced).
+  // Expired -> silent renewal attempt where allowed, else the
+  // Sign in & sync card/pill shows at once, changes queued. No
+  // popup needing a tap is ever forced, no red errors.
   if (cloudState.enabled) {
-    cloudSyncTimer = setTimeout(() => runCloudSync(), 1500);
+    scheduleCloudTokenRenewal();
+    cloudSyncTimer = setTimeout(async () => {
+      const ok = await forceCloudSync(postUpdateSync ? 'update' : 'open');
+      if (postUpdateSync && !ok && !cloudToken.get() && !incomingAction) {
+        cloudSignInNeeded = true;
+        renderCloudSync();
+        renderSyncStatus();
+        switchTab('sync');
+        toast('Updated. Family changes are queued safely — tap Sign in & sync now.');
+      }
+    }, 800);
   }
   window.addEventListener('hashchange', () => {
     const parsed = inviteFromHash(location.hash);
@@ -6935,6 +7075,8 @@ function init() {
       checkForVersionUpdate();
       flushPendingDisclaimer();
       maybeShowInstallReminder();
+      // Every return to the foreground syncs too (debounced).
+      if (cloudState.enabled) forceCloudSync('foreground');
     }
   });
   // Live refresh: recalculate (not just the IOB clock) so the recommended

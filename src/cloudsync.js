@@ -334,25 +334,92 @@ export function clearCloudState(storage = globalThis.localStorage) {
 
 /* ------------------------------------------------------------- token state */
 
-/** Google access token: memory only, never persisted. */
+export const CLOUD_TOKEN_STORAGE_KEY = 'glycobalance_google_token_v1';
+export const CLOUD_TOKEN_RENEW_BEFORE_MS = 5 * 60 * 1000;
+
+/**
+ * Google access token. Short-lived (~1 hour) and limited to the
+ * drive.file permission. When family cloud sync is enabled it is
+ * kept in local storage on this device until it expires, so closing
+ * and reopening the app (or updating it) within the hour syncs
+ * again without another sign-in tap. It is never put in shares,
+ * backups, exports, diagnostics or logs, and Disconnect / Clear
+ * all data / expiry / a 401 wipe it. It is stored as-is: encrypting
+ * it with a key also stored on the device would be obfuscation, not
+ * real protection, so the honest safeguards are the narrow scope,
+ * the short life and wiping it on disconnect.
+ */
 export class CloudToken {
-  constructor() {
+  constructor(storage = globalThis.localStorage, { persist = false, now = Date.now() } = {}) {
+    this.storage = storage || null;
+    this.persist = Boolean(persist);
     this.value = null;
     this.expiresAt = 0;
+    if (this.persist) this.load(now);
+  }
+  load(now = Date.now()) {
+    try {
+      const raw = this.storage ? this.storage.getItem(CLOUD_TOKEN_STORAGE_KEY) : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed.value === 'string' && parsed.value &&
+          finite(parsed.expiresAt) && parsed.expiresAt > now) {
+        this.value = parsed.value;
+        this.expiresAt = parsed.expiresAt;
+      } else if (raw) {
+        this.removeStored();
+      }
+    } catch {
+      this.value = null;
+      this.expiresAt = 0;
+    }
+    return this.get(now);
+  }
+  removeStored() {
+    try {
+      if (this.storage) this.storage.removeItem(CLOUD_TOKEN_STORAGE_KEY);
+    } catch { /* storage blocked: in-memory state still applies */ }
+  }
+  store() {
+    if (!this.persist) return;
+    try {
+      if (this.storage && this.value) {
+        this.storage.setItem(CLOUD_TOKEN_STORAGE_KEY, JSON.stringify({
+          value: this.value,
+          expiresAt: this.expiresAt
+        }));
+      }
+    } catch { /* storage full/blocked: token still works this session */ }
+  }
+  /** Only persist while cloud sync is enabled on this device. */
+  setPersistEnabled(enabled) {
+    this.persist = Boolean(enabled);
+    if (this.persist) this.store();
+    else this.removeStored();
   }
   set(value, expiresInSeconds, now = Date.now()) {
     this.value = typeof value === 'string' && value ? value : null;
     const secs = finite(expiresInSeconds) ?? 3600;
     this.expiresAt = this.value ? now + Math.max(0, secs - 60) * 1000 : 0;
+    if (this.value) this.store();
+    else this.removeStored();
     return this.value;
   }
   get(now = Date.now()) {
-    return this.value && now < this.expiresAt ? this.value : null;
+    if (this.value && now < this.expiresAt) return this.value;
+    if (this.value) this.clear();
+    return null;
   }
   clear() {
     this.value = null;
     this.expiresAt = 0;
+    this.removeStored();
   }
+}
+
+/** Ms until proactive renewal should be attempted, or null. */
+export function cloudTokenRenewalDelayMs(token, now = Date.now()) {
+  if (!token || !token.get(now)) return null;
+  return Math.max(0, token.expiresAt - CLOUD_TOKEN_RENEW_BEFORE_MS - now);
 }
 
 /* ------------------------------------------------------------------ status */

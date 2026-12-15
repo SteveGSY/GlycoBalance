@@ -15,9 +15,11 @@ test('background sync never popup: blocked silent attempt is calm signin-needed'
   assert.match(info.message, /tap Sync now to sign in again/);
   const interactive = googleSignInErrorInfo('popup_failed_to_open', { interactive: true });
   assert.equal(interactive.code, 'signin-popup-blocked');
-  // ui guard: non-interactive token request rejects before any GIS call
+  // ui guard: plain background request rejects before any GIS call;
+  // only explicit silent renewal may attempt prompt '' and its
+  // blocked failure maps to calm signin-needed above.
   assert.match(ui, /Background\/automatic sync NEVER opens a sign-in window/);
-  assert.match(ui, /if \(!interactive\) \{[\s\S]*interaction_required/);
+  assert.match(ui, /if \(!interactive && !silentRenewal\) \{[\s\S]*interaction_required/);
 });
 
 test('expired token calm state in status + header pill, error deduped', () => {

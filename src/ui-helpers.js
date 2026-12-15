@@ -495,6 +495,16 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.42.0',
+    summary:
+      'Family sync now syncs at every app open, every return to the ' +
+      'app, back online and after every update. Google sign-in is ' +
+      'remembered on your phone until it expires (about an hour), so ' +
+      'reopening the app syncs straight away instead of asking you ' +
+      'to sign in again. After longer away, one tap on Sign in & ' +
+      'sync now reconnects — no red errors.'
+  },
+  {
     version: '4.41.3',
     summary:
       'Double-tap zoom is off, so tapping buttons quickly no longer ' +

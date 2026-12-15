@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   CLOUD_STORAGE_KEY,
+  CLOUD_TOKEN_STORAGE_KEY,
   CloudToken,
+  cloudTokenRenewalDelayMs,
   DriveClient,
   GOOGLE_SCOPE,
   b64urlEncode,
@@ -481,7 +483,7 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   assert.match(privacy, /no analytics/i);
   assert.match(privacy, /not a medical device/);
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /interactive \? '' : 'none'/);
+  assert.match(ui, /prompt: forceConsent \? 'consent' : ''/);
   assert.match(ui, /preloadGoogleSignIn\(\)/);
   assert.match(privacy, /Test Google connection/);
   assert.match(ui, /window\.addEventListener\('online'/);
@@ -919,4 +921,70 @@ test('join checks existing files before picker and picker cannot ghost', () => {
   assert.match(html, /cloudFoundPanel/);
   assert.match(html, /Join this family sync/);
   assert.match(html, /Start a new family instead/);
+});
+
+test('cloud token: persists until expiry only when sync enabled, wipes cleanly', () => {
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k)
+  };
+  // Not enabled: never persisted (e.g. connection test only).
+  const off = new CloudToken(storage, { persist: false });
+  off.set('tok-off', 3600, NOW);
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), false);
+  // Enabled: survives a reopen (new instance) within the hour.
+  const on = new CloudToken(storage, { persist: true, now: NOW });
+  on.set('tok-on', 3600, NOW);
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), true);
+  const reopened = new CloudToken(storage, { persist: true, now: NOW });
+  assert.equal(reopened.get(NOW + 30 * 60 * 1000), 'tok-on');
+  // Renewal is due ~5 minutes before the (60s-early) expiry.
+  assert.equal(cloudTokenRenewalDelayMs(reopened, NOW), (3600 - 60 - 300) * 1000);
+  assert.equal(cloudTokenRenewalDelayMs(reopened, NOW + 3600 * 1000), null);
+  // Expiry wipes the stored copy.
+  assert.equal(reopened.get(NOW + 3600 * 1000), null);
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), false);
+  // Disconnect/clear paths wipe it.
+  on.set('tok-again', 3600, NOW);
+  on.setPersistEnabled(false);
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), false);
+  on.setPersistEnabled(true);
+  on.clear();
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), false);
+  assert.equal(on.get(NOW), null);
+  // Corrupt/expired stored values are dropped, never trusted.
+  store.set(CLOUD_TOKEN_STORAGE_KEY, '{"value":"x","expiresAt":1}');
+  assert.equal(new CloudToken(storage, { persist: true, now: NOW }).get(NOW), null);
+  assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), false);
+  store.set(CLOUD_TOKEN_STORAGE_KEY, 'not json');
+  assert.equal(new CloudToken(storage, { persist: true, now: NOW }).get(NOW), null);
+});
+
+test('cloud token: never in cloud state, shares or backups', () => {
+  const state = normalizeCloudState({
+    enabled: true, mainFileId: 'file_1_abcdefgh', glucoseFileId: 'file_2_abcdefgh',
+    masterKey: 'a2V5', familySalt: 'c2FsdA', token: 'tok-secret', accessToken: 'tok-secret'
+  });
+  assert.equal(JSON.stringify(state).includes('tok-secret'), false);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  // Token storage key is only touched via CloudToken, never exported.
+  assert.equal(ui.includes('glycobalance_google_token_v1'), false);
+});
+
+test('forced sync triggers: open, foreground, online, update (v4.42.0)', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /force sync at every open and every update/);
+  assert.match(ui, /forceCloudSync\(postUpdateSync \? 'update' : 'open'\)/);
+  assert.match(ui, /forceCloudSync\('foreground'\)/);
+  assert.match(ui, /forceCloudSync\('online'\)/);
+  assert.match(ui, /allowSilentRenewal: true/);
+  assert.match(ui, /scheduleCloudTokenRenewal\(\)/);
+  // 401 mid-sync: wipe, silent renewal, one retry, calm expiry.
+  assert.match(ui, /error\.code === 'auth-expired'[\s\S]{0,400}attempt\(false\)/);
+  assert.match(ui, /cloudSignInNeeded = true;[\s\S]{0,200}cloudError = null/);
+  // Persisted token only while enabled; disconnect/clear wipe it.
+  assert.match(ui, /persist: cloudState\.enabled/);
+  assert.equal((ui.match(/cloudToken\.setPersistEnabled\(false\)/g) || []).length, 2);
 });
