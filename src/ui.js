@@ -292,6 +292,7 @@ let cloudToken = new CloudToken();
 let cloudBusy = false;
 let cloudError = null;
 let cloudErrorDetail = null;
+let cloudSignInNeeded = false; // calm amber state, never a red error
 let cloudJoinPreview = null;
 let cloudFoundFiles = null; // existing files visible to signed-in account
 let pendingInvite = null; // family invite from link/code, awaiting Join tap
@@ -736,7 +737,8 @@ function renderDexcomSettings(statusMessage = null) {
   if (shareReason) shareReason.hidden = Boolean(dexcomLogin) && !dexcomLocked;
   const fetchBtn = $('dexcomFetchBtn');
   if (fetchBtn && !dexcomBusy) {
-    fetchBtn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings';
+    fetchBtn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings ›';
+    fetchBtn.classList.toggle('dexcom-connect-link', !dexcomLogin);
   }
   if (statusMessage !== null) setText('dexcomSettingsStatus', statusMessage);
   else if (dexcomLogin) {
@@ -1422,10 +1424,6 @@ async function handleGlookoFiles(fileList) {
 function bindDataTab() {
   $('dataRefreshBtn')?.addEventListener('click', refreshDataTab);
   $('dataEmptyRefreshBtn')?.addEventListener('click', refreshDataTab);
-  $('dataEmptyImportBtn')?.addEventListener('click', () => {
-    $('glookoCard')?.scrollIntoView({ block: 'start' });
-    $('glookoImportBtn')?.focus({ preventScroll: true });
-  });
   $('dataConnectBtn')?.addEventListener('click', () => {
     switchTab('settings');
     jumpToSettingsSection('settings-dexcom');
@@ -2338,12 +2336,16 @@ function logKetone(fromPrompt = false) {
 }
 
 function renderExampleSettingsBanner() {
-  const banner = $('exampleSettingsBanner');
-  if (!banner) return;
-  banner.hidden = !(
+  const show =
     !loadSettingsConfirmed() &&
-    settingsLookLikeExamples(state.settings, DEFAULT_SLOTS)
-  );
+    settingsLookLikeExamples(state.settings, DEFAULT_SLOTS);
+  const banner = $('exampleSettingsBanner');
+  if (banner) banner.hidden = !show;
+  const strip = $('settingsExampleStrip');
+  if (strip) strip.hidden = !show;
+  document.querySelectorAll('.example-field-tag').forEach((tag) => {
+    tag.hidden = !show;
+  });
 }
 
 function recalculate() {
@@ -3363,10 +3365,19 @@ function renderFamilySyncPill() {
     cloudPending: cloudState.pending,
     cloudBusy,
     cloudError: Boolean(cloudError),
+    cloudSignInNeeded,
     online: navigator.onLine !== false,
     lastSyncedAt: cloudState.lastSyncedAt,
     messagePending: pending,
-    settingsPending: settingsSharePending(state.settings, state.quickCarbs, syncState),
+    // Appearance (theme/text size) is never in the shared-settings
+    // hash, and settings only count as unsynced once sharing is in
+    // use — a fresh phone stays calm "Saved on this phone".
+    settingsPending: sharingInUse({
+      cloudEnabled: cloudState.enabled,
+      lastShareAt: syncState.lastShareAt,
+      lastSyncAt: syncState.lastSync ? syncState.lastSync.at : null,
+      sharedCount: Object.keys(syncState.shared || {}).length
+    }) && settingsSharePending(state.settings, state.quickCarbs, syncState),
     sharingUsed: sharingInUse({
       cloudEnabled: cloudState.enabled,
       lastShareAt: syncState.lastShareAt,
@@ -3726,7 +3737,8 @@ function renderCloudSync() {
     online: navigator.onLine !== false,
     signedIn: Boolean(cloudToken.get()),
     busy: cloudBusy,
-    error: cloudError
+    error: cloudError,
+    signInNeeded: cloudSignInNeeded
   });
   status.textContent = view.text;
   status.className = `share-note cloud-tone-${view.tone}`;
@@ -3760,6 +3772,9 @@ function renderCloudSync() {
   }
   const testBtn = $('cloudTestBtn');
   if (testBtn) {
+    // Demoted until an account/sync exists or an error needs diagnosing.
+    const testWrap = $('cloudTestWrap');
+    if (testWrap) testWrap.hidden = !(cloudState.enabled || cloudError || cloudTestSteps);
     testBtn.disabled = cloudTestRunning || cloudBusy;
     testBtn.textContent = cloudTestRunning
       ? 'Testing Google connection…' : 'Test Google connection';
@@ -3771,6 +3786,12 @@ function renderCloudSync() {
   if (on) on.hidden = !cloudState.enabled;
   const signIn = $('cloudSignInBtn');
   if (signIn) signIn.hidden = Boolean(cloudToken.get());
+  const signInCard = $('cloudSignInCard');
+  if (signInCard) {
+    signInCard.hidden = !(cloudState.enabled && cloudSignInNeeded && !cloudBusy);
+  }
+  const signInSyncBtn = $('cloudSignInSyncBtn');
+  if (signInSyncBtn) signInSyncBtn.disabled = cloudBusy;
   const syncNow = $('cloudSyncNowBtn');
   if (syncNow) {
     syncNow.disabled = cloudBusy;
@@ -3853,7 +3874,21 @@ function cloudErrorInfo(error, fallback) {
 
 function setCloudError(error, fallback, { suffix = '' } = {}) {
   const info = cloudErrorInfo(error, fallback);
-  cloudError = info.message + suffix;
+  if (error && error.code === 'signin-needed') {
+    // Expired token / background sync: calm amber, no red banner,
+    // no duplicate message. One tap on Sync now signs in again.
+    cloudSignInNeeded = true;
+    cloudError = null;
+    cloudErrorDetail = null;
+    renderCloudSync();
+    return info;
+  }
+  const message = info.message + suffix;
+  if (cloudError === message && cloudErrorDetail === info.detail) {
+    renderCloudSync();
+    return info; // same error again: shown once, not re-announced
+  }
+  cloudError = message;
   cloudErrorDetail = info.detail;
   renderCloudSync();
   // Bring the persistent banner into view; it stays until dismissed.
@@ -3871,6 +3906,7 @@ function setCloudProgress(text) {
 function clearCloudError() {
   cloudError = null;
   cloudErrorDetail = null;
+  cloudSignInNeeded = false;
 }
 
 function renderCloudTestResults() {
@@ -4081,6 +4117,17 @@ function requestGoogleToken({ interactive = false, forceConsent = false } = {}) 
   }
   const existing = cloudToken.get();
   if (existing) return Promise.resolve(existing);
+  if (!interactive) {
+    // Background/automatic sync NEVER opens a sign-in window — not
+    // even a silent prompt:'none' one, which iOS blocks without a
+    // tap and reports as popup_failed_to_open. No token means calm
+    // sign-in-needed; the popup only ever comes from a direct tap.
+    const info = googleSignInErrorInfo('interaction_required', { interactive: false });
+    const error = new Error(info.message);
+    error.code = info.code;
+    error.detail = info.detail;
+    return Promise.reject(error);
+  }
   const start = () => new Promise((resolve, reject) => {
     const client = ensureGoogleTokenClient();
     if (!client) {
@@ -4161,6 +4208,7 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
     }
     cloudState.pending = true;
     saveCloudState(cloudState);
+    if (error && error.code === 'signin-needed') cloudSignInNeeded = true;
     setCloudError(error, 'Cloud sync failed. Changes stay queued on this phone.');
     return false;
   } finally {
@@ -4911,8 +4959,13 @@ async function shareInviteFiles() {
 function bindCloudSync() {
   $('cloudErrorDismissBtn')?.addEventListener('click', () => {
     clearCloudError();
+    // Dismissing must never dead-end in yellow text: if sync still
+    // needs sign-in, reveal the Sign in & sync card instead.
+    if (cloudState.enabled && !cloudToken.get()) cloudSignInNeeded = true;
     renderCloudSync();
   });
+  $('cloudSignInSyncBtn')?.addEventListener('click', () =>
+    runCloudSync({ interactive: true, announce: true }));
   $('cloudTestBtn')?.addEventListener('click', testGoogleConnection);
   $('cloudTestClearBtn')?.addEventListener('click', () => {
     cloudTestSteps = null;
@@ -5617,7 +5670,11 @@ function bindSettings() {
   });
   $('clearBtn').addEventListener('click', clearAll);
   document.querySelectorAll('[data-settings-jump]').forEach((btn) => {
-    btn.addEventListener('click', () => jumpToSettingsSection(btn.dataset.settingsJump));
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-settings-jump]').forEach((b) =>
+        b.classList.toggle('chip-active', b === btn));
+      jumpToSettingsSection(btn.dataset.settingsJump);
+    });
   });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
     btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
@@ -6631,7 +6688,7 @@ function bindInstallAndUpdates() {
 }
 
 function bindPwa() {
-  const versionEl = $('appVersion');
+  const versionEl = $('aboutVersion');
   if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // If a new service worker takes over mid-session, reload once so the

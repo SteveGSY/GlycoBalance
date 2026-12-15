@@ -2520,3 +2520,166 @@ html[data-text-size="extra-large"] #familySyncText { white-space: normal; }
 @media (max-width: 700px) {
   .nav-inner { padding: 8px 6px 6px; }
 }
+
+/* v4.41.0 dark/light review (25 edits) + sign-in calm state ------- */
+/* Status-bar scrim: scrolled content must not clash with the time.
+   Fixed gradient in the theme background colour over the top inset
+   (phones, bottom tab bar), pointer-events none. */
+@media (max-width: 700px) {
+  body::before {
+    content: ""; position: fixed; top: 0; left: 0; right: 0;
+    height: calc(env(safe-area-inset-top) + 10px); z-index: 1500;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--bg) 55%, transparent);
+  }
+}
+/* 15 header: smaller clock, no version pill */
+#liveClock { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.status-line { gap: 6px; }
+/* 3 calm pill tones */
+.family-sync-pill[data-tone="pending"] .local-dot { background: var(--amber); }
+.family-sync-pill[data-tone="error"] .local-dot { background: var(--red); }
+.family-sync-pill[data-tone="synced"] .local-dot { background: var(--green); }
+/* 1 example strip */
+.example-settings-strip {
+  background: #451a03; color: #fef3c7; border: 1px solid #b45309;
+  border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px;
+  font-size: 0.86rem; line-height: 1.45;
+}
+:root[data-theme="light"] .example-settings-strip { background: #fffbeb; color: #451a03; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .example-settings-strip { background: #fffbeb; color: #451a03; }
+}
+.example-field-tag { margin-left: 6px; vertical-align: middle; }
+/* 2 compact safety */
+.safety-compact { display: block; cursor: pointer; }
+.safety-compact summary { list-style: none; min-height: 44px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.safety-compact summary::-webkit-details-marker { display: none; }
+.safety-compact .safety-more { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.safety-compact > div { margin-top: 6px; }
+/* 19 dark warning banners: dark-tinted amber, not saturated slab */
+:root[data-theme="dark"] .alert-banner.below-target,
+:root:not([data-theme="light"]) .alert-banner.below-target {
+  background: #2a1a05; color: #fde68a; border-color: #b45309;
+}
+:root[data-theme="dark"] .alert-banner.below-target .alert-sub,
+:root:not([data-theme="light"]) .alert-banner.below-target .alert-sub { color: #fcd34d; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .alert-banner.below-target { background: var(--status-below-target-bg); color: var(--status-below-target-ink); }
+}
+/* 4 dexcom small link when disconnected */
+.dexcom-connect-link {
+  background: none !important; border: none !important; box-shadow: none !important;
+  color: var(--accent) !important; font-weight: 700; min-height: 44px;
+  padding: 6px 2px; text-align: left; width: auto;
+}
+/* 5 recommended badge, equal choices */
+.recommended-badge {
+  background: var(--accent); color: var(--accent-ink); font-size: 0.68rem;
+  font-weight: 850; padding: 2px 8px; border-radius: 999px; vertical-align: middle;
+  white-space: nowrap;
+}
+.sync-choice { min-height: 88px; }
+.sync-phone-label { font-size: 0.88rem; color: var(--text-secondary); margin: 14px 0 6px; }
+/* 6 destructive apart */
+.btn-danger-outline {
+  display: block; width: 100%; min-height: 48px; margin-top: 18px;
+  background: transparent; color: var(--red); border: 1.5px solid var(--red);
+  border-radius: var(--radius-sm); font: inherit; font-weight: 750; cursor: pointer;
+  padding: 10px 14px;
+}
+.danger-zone { margin-top: 28px; opacity: 0.96; }
+.preset-remove, .slot-top .btn-danger {
+  background: none !important; border: none !important; box-shadow: none !important;
+  color: var(--red) !important; font-size: 0.82rem; font-weight: 700;
+  min-height: 44px; padding: 6px 4px; width: auto;
+}
+.btn-reset-presets { margin-top: 14px; }
+/* 7/16 empty cards content height, smaller example */
+.example-preview { max-width: 340px; margin: 10px auto 0; opacity: 0.92; }
+.card { min-height: 0; }
+.empty-card { padding: 6px 0; }
+/* 8/25 disabled standard: grey, clearly inactive, both themes */
+button:disabled, .btn-primary:disabled, .btn-secondary:disabled,
+.btn-mini:disabled, input:disabled, select:disabled, textarea:disabled {
+  background: color-mix(in srgb, var(--muted) 18%, transparent) !important;
+  color: var(--muted) !important; border-color: var(--border) !important;
+  opacity: 0.65; cursor: not-allowed; filter: grayscale(0.6); box-shadow: none !important;
+}
+.log-dose-btn.is-disabled {
+  background: color-mix(in srgb, var(--muted) 22%, transparent) !important;
+  color: var(--muted) !important; border-color: var(--border) !important;
+  opacity: 0.75; filter: grayscale(0.5);
+}
+input[type="checkbox"]:disabled { accent-color: var(--muted); opacity: 0.45; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); flex: 0 0 auto; }
+/* 9/11 privacy rows + summary, lighter blue links dark */
+.privacy-summary {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 12px 14px; margin-bottom: 14px; line-height: 1.5; font-size: 0.92rem;
+}
+.privacy-row { min-height: 48px; align-items: center; }
+a { color: var(--accent); }
+:root[data-theme="dark"] a, :root:not([data-theme="light"]) a { color: #7dd3fc; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) a { color: #0369a1; }
+}
+:root[data-theme="light"] a { color: #0369a1; }
+/* 10 settings chips fade cue, active, no scrollbar */
+.settings-jump {
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
+  mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 28px;
+}
+.settings-jump::-webkit-scrollbar { display: none; }
+.settings-jump .chip-active, .chip[aria-pressed="true"] {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 850;
+}
+/* 12 extra-large graceful */
+html[data-text-size="extra-large"] .nav-label { font-size: 0.58rem; white-space: normal; text-align: center; }
+html[data-text-size="extra-large"] .family-sync-pill { max-width: 72vw; }
+.family-sync-pill { max-width: 78vw; }
+#familySyncText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 390px) {
+  .nav-label { font-size: 0.6rem; }
+  .family-sync-pill { max-width: 68vw; font-size: 0.72rem; }
+}
+/* 13 dose window stack narrow */
+@media (max-width: 430px) {
+  .meal-window, .dose-hero-head { flex-wrap: wrap; }
+  .meal-window-range { display: block; width: 100%; }
+}
+/* 14 settings 2-col max phones, compact presets */
+@media (max-width: 700px) {
+  .targets-grid, .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #quickCarbsEditor .slot-box { padding: 8px 10px; margin-bottom: 8px; }
+  #quickCarbsEditor .field { margin-bottom: 6px; }
+}
+/* 18 tab transition: no crossfade ghost */
+.nav-btn { transition: none; }
+.view { animation: none; }
+/* 20 example chart dark + softer watermark */
+.example-label { opacity: 0.55; font-size: 14px; }
+.example-line { stroke: var(--accent); opacity: 0.75; }
+.example-band { fill: color-mix(in srgb, var(--green) 22%, transparent); }
+/* 21/23 button + selected system */
+.btn-primary { background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--accent); font-weight: 800; }
+.btn-secondary { background: transparent; color: var(--text); border: 1.5px solid var(--border-strong); font-weight: 700; }
+.btn-danger { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); border: 1.5px solid var(--red); font-weight: 750; }
+.seg-btn[aria-pressed="true"], .sync-choice[aria-pressed="true"] {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 850;
+}
+.sync-choice[aria-pressed="true"] .sync-choice-sub { color: var(--accent-ink); opacity: 0.9; }
+/* 22 card hierarchy: accent bars key/warning only */
+.card-title::before { display: none; }
+.ketone-card .card-title::before, .danger-zone .card-title::before,
+#cloudSyncCard .card-title::before { display: block; }
+.card-title { font-size: 1.05rem; border-bottom: none; padding-bottom: 0; margin-bottom: 12px; }
+#view-calc .card-title, #cloudSyncCard .card-title { font-size: 1.14rem; }
+.signin-needed-card {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  border: 1.5px solid var(--amber); border-radius: var(--radius-sm);
+  padding: 14px; margin: 10px 0;
+}
+.signin-needed-card p { margin: 0 0 12px; line-height: 1.5; }
+.signin-sync-btn { width: 100%; min-height: 54px; font-size: 1.02rem; }

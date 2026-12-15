@@ -8,7 +8,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 test('version is consistent across version.js, sw.js, package.json and index.html', () => {
   assert.match(read('sw.js'), new RegExp(`glycobalance-v${APP_VERSION.replaceAll('.', '\\.')}`));
   assert.equal(JSON.parse(read('package.json')).version, APP_VERSION);
-  assert.match(read('index.html'), new RegExp(`id="appVersion"[^>]*>v${APP_VERSION.replaceAll('.', '\\.')}`));
+  assert.match(read('index.html'), new RegExp(`id="aboutVersion"[^>]*>v${APP_VERSION.replaceAll('.', '\\.')}`));
 });
 
 test('service worker is network-first for app code, cache fallback offline', () => {

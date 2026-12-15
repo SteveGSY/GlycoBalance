@@ -404,7 +404,7 @@ test('cloud: offline queue and token expiry status', () => {
   assert.equal(token.get(NOW), null);
   const enabled = { enabled: true, pending: true, pendingSettings: null, canEdit: true, lastSyncedAt: NOW };
   assert.match(cloudStatusText(enabled, { online: false }).text, /queued/);
-  assert.match(cloudStatusText(enabled, { online: true, signedIn: false }).text, /Sign in again/);
+  assert.match(cloudStatusText(enabled, { online: true, signedIn: false }).text, /sign in again/);
   assert.match(cloudStatusText({ enabled: false }).text, /off/);
   assert.match(
     cloudStatusText({ ...enabled, pending: false }, { online: true, signedIn: true }).text,

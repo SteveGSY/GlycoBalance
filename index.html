@@ -30,7 +30,7 @@
         <span class="nav-label">Data</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="insights" aria-selected="false" aria-controls="view-insights" id="tab-insights" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 12l2-2 2 2 3-3"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
         <span class="nav-label">Insights</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="log" aria-selected="false" aria-controls="view-log" id="tab-log" tabindex="-1">
@@ -38,11 +38,11 @@
         <span class="nav-label">Log</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="sync" aria-selected="false" aria-controls="view-sync" id="tab-sync" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 15.4c1.7.7 2.7 2.2 3 4.6"/></svg>
         <span class="nav-label">Sync</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" id="tab-settings" tabindex="-1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
         <span class="nav-label">Settings</span>
       </button>
     </div>
@@ -67,8 +67,6 @@
             <span class="local-dot" id="familySyncDot"></span>
             <span id="familySyncText">This phone only · family sync off</span>
           </button>
-          <span class="local-pill" id="appVersion" title="App version">v4.40.1
-          </span>
         </div>
       </div>
       <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to light theme" title="Switch theme">
@@ -107,10 +105,10 @@
           <button type="button" class="btn-mini" id="exampleSettingsConfirmBtn">These are my settings</button>
         </div>
       </div>
-      <div class="safety-note">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-        <div><strong>Check every dose.</strong> This is an arithmetic helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
-      </div>
+      <details class="safety-note safety-compact">
+        <summary><strong>Check every dose</strong> — arithmetic helper, not medical advice. <span class="safety-more">Full warning ›</span></summary>
+        <div>This is an arithmetic helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
+      </details>
 
       <div id="alertBanner" class="alert-banner" role="status" aria-live="polite">
         <div class="alert-icon" aria-hidden="true">
@@ -234,7 +232,7 @@
         <div class="grid-2 mt-3 align-end">
           <div class="field">
             <label for="actualDoseInput">Dose actually taken (U)</label>
-            <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="0.00" autocomplete="off" aria-describedby="doseError" />
+            <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="—" autocomplete="off" aria-describedby="doseError" />
             <span class="field-error" id="doseError" role="alert"></span>
           </div>
           <button type="button" class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason">Log dose</button>
@@ -255,10 +253,9 @@
         <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
         <div id="dataConnectPrompt" hidden>
           <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
-          <div class="example-preview" id="dataExamplePreview"></div>
           <button type="button" class="btn-primary" id="dataConnectBtn">Connect Dexcom in Settings</button>
           <button type="button" class="btn-secondary" id="dataEmptyRefreshBtn" hidden>Refresh from Dexcom</button>
-          <button type="button" class="btn-secondary" id="dataEmptyImportBtn">Import Glooko data</button>
+          <div class="example-preview" id="dataExamplePreview"></div>
         </div>
         <div id="dataMain">
           <div class="segmented segmented-4" role="group" aria-label="Chart time range">
@@ -323,8 +320,8 @@
         </div>
         <p class="share-note" id="insightsCoverage" role="status"></p>
         <div id="insightsEmpty" hidden>
-          <div class="example-preview" id="insightsExamplePreview"></div>
           <button type="button" class="btn-primary" id="insightsEmptyBtn">Go to the Data tab</button>
+          <div class="example-preview" id="insightsExamplePreview"></div>
         </div>
         <div class="data-stats" id="insightsHeadline"></div>
         <div id="insightsPatterns"></div>
@@ -430,12 +427,12 @@
         <p class="share-note">Your log is saved on this phone first. Sharing with family is optional — pick one way, or use both.</p>
         <div class="sync-chooser">
           <button type="button" class="sync-choice" id="syncChoiceCloud" aria-pressed="false">
-            <span class="sync-choice-title">Automatic — Google Drive</span>
-            <span class="sync-choice-sub">Family phones sync by themselves through encrypted files. Best for ongoing sharing.</span>
+            <span class="sync-choice-title">Automatic — Google Drive <span class="recommended-badge">Recommended</span></span>
+            <span class="sync-choice-sub">Choose this if family should stay up to date by themselves. Encrypted files sync automatically.</span>
           </button>
           <button type="button" class="sync-choice" id="syncChoiceMessage" aria-pressed="false">
             <span class="sync-choice-title">Manual message — WhatsApp</span>
-            <span class="sync-choice-sub">You send an update message when you choose; family paste it in and merge. No Google account needed.</span>
+            <span class="sync-choice-sub">Choose this if you would rather send each update yourself, or family has no Google account.</span>
           </button>
         </div>
         <p class="sync-times" id="syncTimestamps"></p>
@@ -447,17 +444,25 @@
           <span>Automatic sync — Google Drive</span>
         </div>
         <p class="share-note" id="cloudStatus" role="status"></p>
+        <div class="signin-needed-card" id="cloudSignInCard" hidden>
+          <p><strong>Family sync is on.</strong> Google needs you to sign in again — your log is safe on this phone and will sync straight after.</p>
+          <button type="button" class="btn-primary signin-sync-btn" id="cloudSignInSyncBtn">Sign in &amp; sync now</button>
+        </div>
         <div class="cloud-error-banner" id="cloudErrorBanner" role="alert" hidden>
           <p class="share-note" id="cloudErrorText"></p>
           <p class="note-text" id="cloudErrorDetail" hidden></p>
           <button type="button" class="btn-secondary" id="cloudErrorDismissBtn">Dismiss</button>
         </div>
         <p class="share-note" id="cloudProgress" role="status" hidden></p>
+        <div id="cloudTestWrap" hidden>
+        <details class="sync-explainer"><summary>Having trouble? Test Google connection</summary>
         <button type="button" class="btn-secondary" id="cloudTestBtn">Test Google connection</button>
         <p class="share-note">Checks Google sign-in and Drive step by step on this phone and shows exactly which step works or fails. No passphrase needed; it creates a tiny test file in Drive and deletes it again. Results stay on screen until you clear them.</p>
         <div id="cloudTestResults" hidden></div>
         <button type="button" class="btn-secondary" id="cloudTestClearBtn" hidden>Clear test results</button>
-        <p class="sync-times" id="cloudLastSynced"></p>
+        </details>
+        </div>
+        <p class="sync-times" id="cloudLastSynced" hidden></p>
           <div class="sync-preview" id="cloudInviteBanner" hidden>
             <div class="card-title card-title--spaced"><span>You've been invited to join family sync</span></div>
             <p class="share-note" id="cloudInviteBannerBody">Tap Join, sign in with your own Google account, allow GlycoBalance to use the family files when Google shows them, then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
@@ -476,14 +481,14 @@
           <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
           <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
         </div>
-        <p class="sync-phone-label" id="cloudSetupLabel">First phone — the one that creates the family sync files</p>
+        <p class="sync-phone-label" id="cloudSetupLabel">Choose this if nobody has set up family sync yet — this phone creates the files.</p>
           <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up cloud sync</button>
           <details class="sync-explainer">
             <summary>First phone details</summary>
             <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
           </details>
-          <p class="sync-phone-label" id="cloudJoinLabel">Another phone — joining a family sync that already exists</p>
-          <button type="button" class="btn-secondary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
+          <p class="sync-phone-label" id="cloudJoinLabel">Choose this if family sync already exists and this phone is joining it.</p>
+          <button type="button" class="btn-primary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
           <details class="sync-explainer">
             <summary>Another phone details</summary>
             <p class="share-note">Sign in with your own Google account. GlycoBalance first checks whether sync files are already visible to that account and joins those; if not, you pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges.</p>
@@ -559,7 +564,7 @@
           <button type="button" class="btn-secondary" id="cloudPickGlucoseBtn" hidden>Pick glucose history file</button>
           <div class="grid-2">
             <button type="button" class="btn-secondary" id="cloudChangePassBtn">Change family passphrase</button>
-            <button type="button" class="btn-secondary text-danger" id="cloudDisconnectBtn">Disconnect cloud sync</button>
+            <button type="button" class="btn-danger-outline" id="cloudDisconnectBtn">Disconnect cloud sync</button>
           </div>
           <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here.</p>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
@@ -644,6 +649,9 @@
     <!-- Settings --------------------------------------------------------- -->
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
       <p class="settings-error" id="settingsError" role="alert"></p>
+      <div class="example-settings-strip" id="settingsExampleStrip" hidden>
+        <strong>Example settings.</strong> Fields marked EXAMPLE still match the app's example values — replace them with your own, agreed with your diabetes team, or confirm below on the Calc tab.
+      </div>
       <nav class="settings-jump" aria-label="Settings sections">
         <button type="button" class="chip" data-settings-jump="settings-clinical">Clinical</button>
         <button type="button" class="chip" data-settings-jump="settings-ratios">Ratios</button>
@@ -661,14 +669,14 @@
 
         <div class="grid-3 targets-grid">
           <div class="field">
-            <label for="setTargetBg">Target glucose</label>
+            <label for="setTargetBg">Target glucose <span class="example-tag example-field-tag" hidden>EXAMPLE</span></label>
             <div class="input-unit">
               <input type="number" id="setTargetBg" inputmode="decimal" step="0.1" min="4" max="10" />
               <span class="unit" aria-hidden="true">mmol/L</span>
             </div>
           </div>
           <div class="field">
-            <label for="setDia">Insulin action</label>
+            <label for="setDia">Insulin action <span class="example-tag example-field-tag" hidden>EXAMPLE</span></label>
             <div class="input-unit">
               <input type="number" id="setDia" inputmode="decimal" step="0.5" min="2" max="8" />
               <span class="unit" aria-hidden="true">h</span>
@@ -716,14 +724,14 @@
           <div class="slot-box">
             <div class="grid-2">
               <div class="field">
-                <label for="flatIcr">Carb ratio (ICR) — 1 U per … g carbs</label>
+                <label for="flatIcr">Carb ratio (ICR) — 1 U per … g carbs <span class="example-tag example-field-tag" hidden>EXAMPLE</span></label>
                 <div class="input-unit">
                   <input type="number" id="flatIcr" inputmode="decimal" step="0.5" min="1" max="50" />
                   <span class="unit" aria-hidden="true">g</span>
                 </div>
               </div>
               <div class="field">
-                <label for="flatIsf">Correction ratio (ISF) — 1 U lowers … mmol/L</label>
+                <label for="flatIsf">Correction ratio (ISF) — 1 U lowers … mmol/L <span class="example-tag example-field-tag" hidden>EXAMPLE</span></label>
                 <div class="input-unit">
                   <input type="number" id="flatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" />
                   <span class="unit" aria-hidden="true">mmol/L</span>
@@ -744,9 +752,9 @@
         <div class="card-title">
           <span>Quick carb presets</span>
         </div>
-        <button type="button" class="btn-secondary" id="resetCarbsBtn">Reset presets to defaults</button>
         <div id="quickCarbsEditor"></div>
         <button type="button" class="btn-secondary" id="addCarbsBtn">+ Add preset</button>
+        <button type="button" class="btn-secondary btn-reset-presets" id="resetCarbsBtn">Reset presets to defaults</button>
       </div>
 
       <div class="card" id="settings-appearance">
@@ -824,14 +832,15 @@
         <div class="card-title"><span>About &amp; disclaimer</span></div>
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
-        <p class="share-note"><a href="privacy.html">Privacy — what stays on this phone and what optional sync sends</a></p>
+        <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
+        <p class="share-note">Version <strong id="aboutVersion">v4.41.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.40.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.41.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -843,7 +852,7 @@
       <div class="card danger-zone" id="settings-danger">
         <div class="card-title"><span>Danger zone</span></div>
         <p class="muted note-text">Clearing deletes everything GlycoBalance holds on this phone. Export a backup first if you might want it back.</p>
-        <button type="button" class="btn-secondary text-danger" id="clearBtn">Clear all data…</button>
+        <button type="button" class="btn-danger-outline" id="clearBtn">Clear all data…</button>
       </div>
     </section>
 

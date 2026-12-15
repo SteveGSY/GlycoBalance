@@ -178,6 +178,7 @@ export function familySyncStatusText({
   cloudPending = false,
   cloudBusy = false,
   cloudError = false,
+  cloudSignInNeeded = false,
   online = true,
   lastSyncedAt = null,
   messagePending = 0,
@@ -190,6 +191,9 @@ export function familySyncStatusText({
     if (cloudBusy) return { tone: 'pending', text: 'Family sync on · syncing…' };
     if (cloudError) {
       return { tone: 'error', text: 'Family sync on · needs attention — tap' };
+    }
+    if (cloudSignInNeeded) {
+      return { tone: 'pending', text: 'Family sync on · tap Sync now to sign in again' };
     }
     if (cloudPending) {
       return {
@@ -454,8 +458,8 @@ export function exampleChartSvg(kind = 'data') {
     '<path d="M34 96 C70 60 96 118 128 78 C160 40 188 92 220 66 C252 42 282 74 306 58" class="example-line"></path>' +
     '<text x="30" y="24" class="example-label">EXAMPLE</text>' +
     '<text x="306" y="24" text-anchor="end" class="example-sub">not your data</text>' +
-    '<text x="30" y="52" class="example-axis">10.0</text>' +
-    '<text x="30" y="110" class="example-axis">3.9</text>' +
+    '<text x="30" y="52" text-anchor="end" class="example-axis">10.0</text>' +
+    '<text x="30" y="110" text-anchor="end" class="example-axis">3.9</text>' +
     '<text x="34" y="150" class="example-axis">00:00</text>' +
     '<text x="170" y="150" text-anchor="middle" class="example-axis">12:00</text>' +
     '<text x="306" y="150" text-anchor="end" class="example-axis">24:00</text>' +
@@ -468,6 +472,15 @@ export function exampleChartSvg(kind = 'data') {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.41.0',
+    summary:
+      'Dark and light tidy-up across every tab, plus calmer family sync: ' +
+      'automatic sync never opens a sign-in window by itself — after an ' +
+      'update it simply says tap Sync now to sign in again, with no red ' +
+      'error. Example-settings warnings, clearer buttons and selected ' +
+      'states, tidier empty screens and header.'
+  },
   {
     version: '4.40.1',
     summary:

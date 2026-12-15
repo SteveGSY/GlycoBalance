@@ -357,12 +357,15 @@ export class CloudToken {
 
 /* ------------------------------------------------------------------ status */
 
-export function cloudStatusText(cloudState, { online = true, signedIn = false, busy = false, error = null } = {}) {
+export function cloudStatusText(cloudState, { online = true, signedIn = false, busy = false, error = null, signInNeeded = false } = {}) {
   if (!cloudState || !cloudState.enabled) {
     return { tone: 'off', text: 'Family cloud sync is off. Nothing leaves this phone.' };
   }
   if (busy) return { tone: 'busy', text: 'Syncing with Google Drive…' };
-  if (error) return { tone: 'error', text: error };
+  // Error detail lives once, in the persistent banner below; the
+  // status line stays a short pointer so the same alarming text is
+  // never shown twice (Stephen screenshot, 15 Dec 2026).
+  if (error) return { tone: 'error', text: 'Sync needs attention — see the message below. Changes stay queued on this phone.' };
   if (cloudState.pendingSettings) {
     return {
       tone: 'pending',
@@ -377,8 +380,8 @@ export function cloudStatusText(cloudState, { online = true, signedIn = false, b
         : 'Offline. Sync will catch up when a connection returns.'
     };
   }
-  if (!signedIn) {
-    return { tone: 'pending', text: 'Sign in again to sync. Your log on this phone is safe.' };
+  if (signInNeeded || !signedIn) {
+    return { tone: 'pending', text: 'Family sync on · tap Sync now to sign in again. Changes are queued safely on this phone.' };
   }
   if (cloudState.canEdit === false) {
     return {
@@ -550,6 +553,16 @@ export function googleSignInErrorInfo(kind, { interactive = true } = {}) {
     return {
       code: 'signin-needed',
       message: 'Google needs you to sign in again to sync. Tap Sync now and sign in — your log on this phone is safe.',
+      detail
+    };
+  }
+  if (type === 'popup_failed_to_open' && !interactive) {
+    // Background/automatic sync must never try to open a sign-in
+    // window: browsers block it without a tap, and that is not an
+    // error. Calm sign-in-needed state; Sync now is the one tap.
+    return {
+      code: 'signin-needed',
+      message: 'Family sync on · tap Sync now to sign in again. Changes are queued safely on this phone.',
       detail
     };
   }
