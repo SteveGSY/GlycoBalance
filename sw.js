@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.56.0';
+const VERSION = 'glycobalance-v4.57.0';
 const SHELL = [
   './',
   './index.html',
@@ -47,6 +47,7 @@ const SHELL = [
   './src/grownup-contact.js',
   './src/recheck-reminder.js',
   './src/calendar-reminder.js',
+  './src/dot-preference.js',
   './manifest.json',
   './icons/icon.svg'
 ];

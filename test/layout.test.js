@@ -67,15 +67,16 @@ test('sync action at top of Sync page when set up (v4.41.3)', () => {
   assert.match(ui, /topAction\.hidden = !cloudState\.enabled/);
 });
 
-test('settings jump menu grid, no sideways scroll (v4.41.3)', () => {
-  assert.match(css, /\.settings-jump \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 8px; \}/);
-  assert.doesNotMatch(css, /\.settings-jump \{[^}]*overflow-x: auto/);
-  assert.doesNotMatch(css, /settings-jump[^}]*mask-image/);
-  assert.match(css, /data-text-size="extra-large"\] \.settings-jump \{ grid-template-columns: repeat\(2/);
-  const order = [...html.matchAll(/data-settings-jump="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(order[0], 'settings-clinical');
-  assert.equal(order.at(-1), 'settings-danger');
-  assert.equal(order.length, 10);
+test('settings home menu rows, search, no sideways scroll (v4.57.0)', () => {
+  assert.match(html, /id="settingsMenu"/);
+  assert.match(html, /id="settingsSearch"/);
+  assert.match(html, /id="settingsBackBtn"/);
+  assert.match(css, /\.settings-menu-row \{/);
+  assert.doesNotMatch(html, /data-settings-jump/);
+  const order = [...html.matchAll(/data-settings-open="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(order[0], 'settings-ratios'); // Frequent first
+  assert.equal(order.at(-1), 'settings-danger'); // danger bottom
+  assert.ok(order.length >= 10);
 });
 
 test('invite card / Change passphrase spacing, no touching (v4.42.1)', () => {

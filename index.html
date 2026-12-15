@@ -425,7 +425,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.56.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.56.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.57.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.57.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -874,22 +874,107 @@
       <div class="example-settings-strip" id="settingsExampleStrip" hidden>
         <strong>Example settings.</strong> Fields marked EXAMPLE still match the app's example values — replace them with your own, agreed with your diabetes team, or confirm below on the Calc tab.
       </div>
-      <nav class="settings-jump" aria-label="Settings sections">
-        <span class="settings-group-label">Doses</span>
-        <button type="button" class="chip" data-settings-jump="settings-clinical">Dose settings</button>
-        <button type="button" class="chip" data-settings-jump="settings-ratios">Ratios</button>
-        <button type="button" class="chip" data-settings-jump="settings-presets">Quick carb buttons</button>
-        <span class="settings-group-label">Display</span>
-        <button type="button" class="chip" data-settings-jump="settings-appearance">Appearance</button>
-        <span class="settings-group-label">Sharing &amp; data</span>
-        <button type="button" class="chip" data-settings-jump="settings-dexcom">Dexcom</button>
-        <button type="button" class="chip" data-settings-jump="settings-data">Backup &amp; data</button>
-        <button type="button" class="chip" data-settings-jump="settings-install">Install app</button>
-        <span class="settings-group-label">About</span>
-        <button type="button" class="chip" data-settings-jump="settings-about">About</button>
-        <button type="button" class="chip" data-settings-jump="settings-updates">Updates</button>
-        <button type="button" class="chip chip-danger" data-settings-jump="settings-danger">Delete data</button>
-      </nav>
+      <div class="settings-menu" id="settingsMenu">
+        <div class="settings-menu-head">
+          <h2 class="settings-menu-heading">Settings</h2>
+          <p class="share-note">Tap a row to open it. Changes save when you go back or leave Settings.</p>
+          <label class="settings-search-label" for="settingsSearch">Search settings</label>
+          <input type="search" id="settingsSearch" placeholder="Search, e.g. ratios, Dexcom, PIN, Dot" autocomplete="off" />
+          <p class="share-note" id="settingsSearchEmpty" role="status" hidden>No settings match that search.</p>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>Frequent</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-ratios" data-search="ratios meal icons icr isf breakfast lunch evening supper custom">
+            <span class="settings-menu-icon" aria-hidden="true">🍽️</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Meal ratios & icons</span><span class="settings-menu-summary" data-summary-for="settings-ratios">Meal times, carb/correction ratios, meal icons</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-clinical" data-search="target dia insulin action pen pump rounding stacking">
+            <span class="settings-menu-icon" aria-hidden="true">🎯</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dose settings</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target, insulin action, device step, stacking warning</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-dexcom" data-search="dexcom sensor glucose login connect">
+            <span class="settings-menu-icon" aria-hidden="true">📈</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dexcom</span><span class="settings-menu-summary" data-summary-for="settings-dexcom">Glucose sensor login and syncing</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice">
+            <span class="settings-menu-icon" aria-hidden="true">🎨</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Dot & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Dot, PIN, call contact</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>Doses</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-clinical" data-search="target dia insulin action pen pump rounding stacking">
+            <span class="settings-menu-icon" aria-hidden="true">🎯</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dose settings</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target, insulin action, device step, stacking warning</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-ratios" data-search="ratios meal icons icr isf breakfast lunch evening supper custom">
+            <span class="settings-menu-icon" aria-hidden="true">🍽️</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Meal ratios & icons</span><span class="settings-menu-summary" data-summary-for="settings-ratios">Meal times, carb/correction ratios, meal icons</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-presets" data-search="quick carbs presets buttons grams">
+            <span class="settings-menu-icon" aria-hidden="true">🍎</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Quick carb buttons</span><span class="settings-menu-summary" data-summary-for="settings-presets">One-tap carb amounts on Calc</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>Display &amp; family</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice notifications">
+            <span class="settings-menu-icon" aria-hidden="true">🎨</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Dot & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Dot, PIN, call contact</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-dexcom" data-search="dexcom sensor glucose login connect">
+            <span class="settings-menu-icon" aria-hidden="true">📈</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dexcom</span><span class="settings-menu-summary" data-summary-for="settings-dexcom">Glucose sensor login and syncing</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>Sharing &amp; data</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-data" data-search="backup export import data file">
+            <span class="settings-menu-icon" aria-hidden="true">💾</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Backup &amp; data</span><span class="settings-menu-summary" data-summary-for="settings-data">Export or import a backup file</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-install" data-search="install home screen app android iphone">
+            <span class="settings-menu-icon" aria-hidden="true">📱</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Install app</span><span class="settings-menu-summary" data-summary-for="settings-install">Add GlycoBalance to the Home Screen</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>About</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-about" data-search="about disclaimer privacy version credit">
+            <span class="settings-menu-icon" aria-hidden="true">ℹ️</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">About &amp; disclaimer</span><span class="settings-menu-summary" data-summary-for="settings-about">Version, credit, privacy and safety wording</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-updates" data-search="updates version check new">
+            <span class="settings-menu-icon" aria-hidden="true">⬆️</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Updates</span><span class="settings-menu-summary" data-summary-for="settings-updates">Check for a newer version</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group settings-menu-danger" data-settings-group>
+          <h3>Danger zone</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-danger" data-search="delete clear erase danger remove data">
+            <span class="settings-menu-icon" aria-hidden="true">🗑️</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Delete data</span><span class="settings-menu-summary" data-summary-for="settings-danger">Clear everything on this phone</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+      <div class="settings-section-bar" id="settingsSectionBar" hidden>
+        <button type="button" class="btn-secondary settings-back-btn" id="settingsBackBtn">‹ Settings</button>
+        <span class="settings-section-title" id="settingsSectionTitle"></span>
+      </div>
       <div class="card" id="settings-clinical">
         <div class="card-title"><span>Dose settings</span></div>
 
@@ -1024,6 +1109,8 @@
             <p class="share-note" id="grownupContactStatus" role="status"></p>
           </div>
           <div class="field">
+            <label class="sync-setting-change"><input type="checkbox" id="adultDotToggle" /> <span>Show Dot in Adult mode</span></label>
+            <p class="share-note">Dot is always on in Child mode. In Adult mode Dot is off unless you switch this on — a smaller, subtler Dot on the balance line, still clearly worried and waving for low, high or ketone readings. This choice stays on this phone only.</p>
             <label class="sync-setting-change"><input type="checkbox" id="dotVoiceToggle" checked /> <span>Dot voice — tap 🔊 Hear Dot to hear “Hey, time to check again”</span></label>
             <p class="share-note">Dot never speaks by itself. Sound only starts when the speaker button is tapped, and only in Child mode. Turn this off to hide the speaker buttons.</p>
             <button type="button" class="btn-secondary" id="notificationOptInBtn">Allow notifications for check-again reminders</button>
@@ -1123,14 +1210,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.56.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.57.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.56.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.57.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

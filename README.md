@@ -50,6 +50,13 @@ to be excluded.
 
 ## What it does
 
+- Easier Settings + safety PIN + voice shortcuts (v4.57.0): Settings
+  home menu with grouped rows, current-value summaries, search and
+  section screens (Frequent top, Delete data bottom); Dot can be
+  switched on in Adult mode (default off, child always on, per phone);
+  every delete/clear/reset/disconnect/forget/backup-import needs a
+  fresh PIN or biometric check first (set a PIN first if none), then a
+  plain consequence confirm.
 - Warmer, less-medical look (v4.56.0): sunrise paper / warm dark,
   time-of-day greeting with the meal being balanced, rounder cards,
   pill Log dose and Calc meal tiles. Meal icons are chosen in

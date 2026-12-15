@@ -20,6 +20,13 @@ if (scenario === 'android') {
   });
 }
 window.scrollTo = () => {};
+// jsdom has no <dialog> modal implementation; polyfill open/close so
+// PIN/confirm dialogs can be exercised. The app itself fails closed
+// when showModal is unavailable.
+if (window.HTMLDialogElement && typeof window.HTMLDialogElement.prototype.showModal !== 'function') {
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
 window.matchMedia = (query) => ({
   matches: false, media: query,
   addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}
@@ -156,8 +163,21 @@ result.dexcomPanel = {
   connectedStatus: doc.getElementById('dexcomConnectedStatus')?.textContent
 };
 if (scenario === 'existing') {
+  // Changing the saved Dexcom account needs a fresh PIN (v4.57.0):
+  // no PIN yet, so set one, then re-enter it to confirm.
   doc.getElementById('dexcomChangeAccountBtn').click();
   await new Promise((resolve) => setTimeout(resolve, 20));
+  result.dexcomPinGate = {
+    open: doc.getElementById('pinDialog')?.open,
+    title: doc.getElementById('pinTitle')?.textContent
+  };
+  doc.getElementById('pinInput').value = '1234';
+  doc.getElementById('pinOk').click();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  result.dexcomPinGate.confirmTitle = doc.getElementById('pinTitle')?.textContent;
+  doc.getElementById('pinInput').value = '1234';
+  doc.getElementById('pinOk').click();
+  await new Promise((resolve) => setTimeout(resolve, 30));
   result.dexcomChange = {
     connectedHidden: doc.getElementById('dexcomConnectedPanel')?.hidden,
     loginFormHidden: doc.getElementById('dexcomLoginForm')?.hidden,
@@ -282,6 +302,58 @@ result.hypo.countdownVisible = !doc.getElementById('hypoTimerPanel').hidden;
 if (scenario === 'child' || scenario === 'android') {
   result.child.hypoCallVisibleAfterTreat = !doc.getElementById('hypoGrownupCallBtn')?.hidden;
   result.child.countdownText = doc.getElementById('hypoCountdown')?.textContent;
+}
+// Settings home menu + adult Dot + destructive PIN gate.
+doc.getElementById('tab-settings').click();
+await new Promise((resolve) => setTimeout(resolve, 30));
+result.settingsMenu = {
+  menuHidden: doc.getElementById('settingsMenu')?.hidden,
+  clinicalHidden: doc.getElementById('settings-clinical')?.hidden,
+  rowCount: doc.querySelectorAll('[data-settings-open]').length,
+  firstRow: doc.querySelector('[data-settings-open]')?.dataset.settingsOpen,
+  lastRow: [...doc.querySelectorAll('[data-settings-open]')].at(-1)?.dataset.settingsOpen,
+  ratiosSummary: doc.querySelector('[data-summary-for="settings-ratios"]')?.textContent,
+  dotDataset: doc.documentElement.dataset.dot
+};
+const search = doc.getElementById('settingsSearch');
+search.value = 'dexcom';
+search.dispatchEvent(new window.Event('input', { bubbles: true }));
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.settingsMenu.searchVisibleRows = [...doc.querySelectorAll('[data-settings-open]')]
+  .filter((row) => !row.hidden).map((row) => row.dataset.settingsOpen);
+search.value = '';
+search.dispatchEvent(new window.Event('input', { bubbles: true }));
+doc.querySelector('[data-settings-open="settings-appearance"]').click();
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.settingsMenu.appearanceHidden = doc.getElementById('settings-appearance')?.hidden;
+result.settingsMenu.menuHiddenInSection = doc.getElementById('settingsMenu')?.hidden;
+result.settingsMenu.backHidden = doc.getElementById('settingsSectionBar')?.hidden;
+const adultDotToggle = doc.getElementById('adultDotToggle');
+result.settingsMenu.adultDotCheckedBefore = adultDotToggle?.checked;
+if (scenario === 'existing') {
+  adultDotToggle.checked = true;
+  adultDotToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.settingsMenu.dotDatasetAfterToggle = doc.documentElement.dataset.dot;
+  result.settingsMenu.adultDotStored = window.localStorage.getItem('glycobalance_adult_dot_v1');
+}
+doc.getElementById('settingsBackBtn').click();
+await new Promise((resolve) => setTimeout(resolve, 30));
+result.settingsMenu.menuHiddenAfterBack = doc.getElementById('settingsMenu')?.hidden;
+if (scenario === 'child' || scenario === 'android') {
+  doc.querySelector('.settings-menu-danger [data-settings-open="settings-danger"]').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.settingsMenu.pinOpenBefore = doc.getElementById('pinDialog')?.open;
+  result.settingsMenu.confirmOpenBefore = doc.getElementById('confirmDialog')?.open;
+  doc.getElementById('clearBtn').click();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  result.settingsMenu.dangerHidden = doc.getElementById('settings-danger')?.hidden;
+  result.settingsMenu.pinDialogOpen = doc.getElementById('pinDialog')?.open;
+  result.settingsMenu.pinTitle = doc.getElementById('pinTitle')?.textContent;
+  result.settingsMenu.pinBody = doc.getElementById('pinBody')?.textContent;
+  result.settingsMenu.toast = doc.getElementById('toast')?.textContent;
+  doc.getElementById('pinCancel').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
 }
 console.log(JSON.stringify(result));
 process.exit(0);

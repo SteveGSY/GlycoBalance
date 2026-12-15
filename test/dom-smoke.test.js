@@ -63,6 +63,9 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.equal(result.dexcomPanel.passwordValue, '');
   assert.match(result.dexcomPanel.status, /Logged in and syncing as smoke@example\.com/);
   assert.match(result.dexcomPanel.connectedStatus, /Connected as smoke@example\.com/);
+  assert.equal(result.dexcomPinGate.open, true);
+  assert.match(result.dexcomPinGate.title, /Set a PIN first/);
+  assert.match(result.dexcomPinGate.confirmTitle, /Confirm with PIN/);
   assert.equal(result.dexcomChange.connectedHidden, true);
   assert.equal(result.dexcomChange.loginFormHidden, false);
   assert.equal(result.dexcomChange.accountValue, 'smoke@example.com');
@@ -129,4 +132,28 @@ test('DOM smoke: Android Chrome child mode, install, icons, tel, voice, reminder
   assert.equal(result.child.voiceHidden, false);
   assert.equal(result.child.shortcutHidden, true);
   assert.equal(result.child.shortcutHelpHidden, true);
+});
+
+test('DOM smoke: Settings home menu, search, section back, adult Dot, PIN before delete', () => {
+  const adult = runSmoke('existing');
+  assert.equal(adult.settingsMenu.menuHidden, false);
+  assert.equal(adult.settingsMenu.clinicalHidden, true);
+  assert.equal(adult.settingsMenu.firstRow, 'settings-ratios');
+  assert.equal(adult.settingsMenu.lastRow, 'settings-danger');
+  assert.ok(adult.settingsMenu.searchVisibleRows.every((id) => id === 'settings-dexcom'));
+  assert.equal(adult.settingsMenu.appearanceHidden, false);
+  assert.equal(adult.settingsMenu.menuHiddenInSection, true);
+  assert.equal(adult.settingsMenu.backHidden, false);
+  assert.equal(adult.settingsMenu.dotDataset, 'off'); // adult default off
+  assert.equal(adult.settingsMenu.adultDotCheckedBefore, false);
+  assert.equal(adult.settingsMenu.dotDatasetAfterToggle, 'on');
+  assert.equal(adult.settingsMenu.adultDotStored, 'on');
+  assert.equal(adult.settingsMenu.menuHiddenAfterBack, false);
+
+  const child = runSmoke('child');
+  assert.equal(child.settingsMenu.dotDataset, 'on'); // child always on
+  assert.match(child.settingsMenu.ratiosSummary, /🍕 Lunch/);
+  assert.equal(child.settingsMenu.pinDialogOpen, true);
+  assert.match(child.settingsMenu.pinTitle, /Set a PIN first/);
+  assert.match(child.settingsMenu.pinBody, /Clearing all GlycoBalance data/);
 });

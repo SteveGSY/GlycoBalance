@@ -3926,3 +3926,110 @@ html[data-age-mode="child"] .dot-routine-reminder-actions button {
   .grownup-contact-actions { grid-template-columns: 1fr; }
   .hypo-dot { gap: 10px; padding: 10px; }
 }
+
+/* Settings home menu (v4.57.0): grouped rows, search, one section
+   screen at a time with back. No sideways scrolling anywhere. */
+.settings-menu { display: grid; gap: 18px; }
+.settings-menu[hidden], .settings-section-bar[hidden] { display: none !important; }
+.settings-menu-heading { margin: 0; font-size: 1.6rem; letter-spacing: -.02em; }
+.settings-menu-head .share-note { margin: 4px 0 12px; }
+.settings-search-label { display: block; font-weight: 750; margin-bottom: 6px; }
+#settingsSearch { width: 100%; min-height: 52px; border-radius: 16px; font-size: 1rem; }
+.settings-menu-group { display: grid; gap: 8px; }
+.settings-menu-group[hidden] { display: none !important; }
+.settings-menu-group h3 {
+  margin: 4px 2px 2px; font-size: .82rem; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted);
+}
+.settings-menu-row {
+  appearance: none; width: 100%; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 14px;
+  min-height: 68px; padding: 12px 14px;
+  background: var(--warm-card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 20px;
+  box-shadow: var(--shadow); font: inherit;
+}
+.settings-menu-row[hidden] { display: none !important; }
+.settings-menu-row:active { transform: scale(.99); }
+.settings-menu-row:focus-visible { outline: none; box-shadow: var(--focus); }
+.settings-menu-icon {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 15px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--warm-tile); font-size: 1.45rem;
+}
+.settings-menu-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.settings-menu-title { font-weight: 850; font-size: 1.02rem; overflow-wrap: anywhere; }
+.settings-menu-summary { color: var(--muted); font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.settings-menu-chevron { flex: 0 0 auto; font-size: 1.6rem; color: var(--muted); }
+.settings-menu-danger .settings-menu-row { border-color: color-mix(in srgb, #c93a32 55%, var(--border)); }
+.settings-menu-danger .settings-menu-icon { background: #fdeceb; }
+.settings-section-bar {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
+}
+.settings-back-btn { min-height: 48px; border-radius: 999px; font-weight: 800; flex: 0 0 auto; }
+.settings-section-title { font-weight: 850; font-size: 1.15rem; overflow-wrap: anywhere; }
+html[data-age-mode="child"] .settings-menu-row { min-height: 76px; border-radius: 24px; }
+html[data-age-mode="child"] .settings-menu-icon { width: 54px; height: 54px; font-size: 1.75rem; }
+@media (prefers-reduced-motion: reduce) {
+  .settings-menu-row:active { transform: none; }
+}
+
+/* Adult Dot (opt-in, subtler): same character and clear serious
+   states, smaller and calmer than Child Dot. Child rules above keep
+   the bigger, bouncier version. */
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band { margin-top: 8px; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band-dot {
+  width: 38px; height: 38px; border: none; background: transparent; box-shadow: none;
+  overflow: visible; cursor: pointer;
+}
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-dot-character {
+  display: block; width: 38px; height: 38px; overflow: visible;
+  filter: drop-shadow(0 2px 4px rgba(11,46,42,.25));
+  animation: dot-bob 4.2s ease-in-out infinite;
+  transform-origin: 50% 88%;
+}
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.is-settling .balance-dot-character { animation: dot-settle .6s ease; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.is-wiggling .balance-dot-character { animation: dot-wiggle .6s ease; }
+html[data-dot="on"]:not([data-age-mode="child"]) .dot-eye { animation: dot-blink 5.2s ease-in-out infinite; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-right {
+  animation: dot-wave-hello 6s ease-in-out infinite;
+}
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-body,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-body,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-body { fill: #ef5350; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-mouth-happy,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-mouth-happy,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-mouth-happy,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.below-target .dot-mouth-happy { display: none; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-mouth-concerned,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-mouth-concerned,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-mouth-concerned,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.below-target .dot-mouth-concerned { display: block; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-brow,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-brow,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-brow,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.below-target .dot-brow { opacity: 1; }
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-arm-left,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-arm-left,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-arm-left {
+  transform: rotate(138deg);
+  animation: dot-wave-attention-left 1.3s ease-in-out infinite alternate;
+}
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-arm-right,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-arm-right,
+html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-arm-right {
+  transform: rotate(-138deg);
+  animation: dot-wave-attention-right 1.3s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-dot-character,
+  html[data-dot="on"]:not([data-age-mode="child"]) .dot-eye,
+  html[data-dot="on"]:not([data-age-mode="child"]) .dot-arm-left,
+  html[data-dot="on"]:not([data-age-mode="child"]) .dot-arm-right { animation: none !important; }
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-arm-left,
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-arm-left,
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-arm-left { transform: rotate(138deg); }
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.hypo .dot-arm-right,
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.high .dot-arm-right,
+  html[data-dot="on"]:not([data-age-mode="child"]) .balance-band.ketone .dot-arm-right { transform: rotate(-138deg); }
+}

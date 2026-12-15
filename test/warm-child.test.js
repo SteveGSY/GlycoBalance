@@ -281,3 +281,26 @@ test('calendar recheck file has alarm, no health values; outside limit is honest
   assert.match(sw, /showNotification/);
   assert.doesNotMatch(ui, /guaranteed.*notification|notification.*guaranteed/i);
 });
+
+test('destructive PIN gate wiring: fresh PIN before delete/clear/reset/disconnect/import', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /async function requireDestructivePin/);
+  assert.match(ui, /Set a PIN first/);
+  assert.match(ui, /extendUnlock: false/);
+  for (const action of [
+    'Deleting a log entry',
+    'Removing a meal time',
+    'Removing a quick carb preset',
+    'Resetting quick carb presets',
+    'Disconnecting Dexcom',
+    'Changing the saved Dexcom account',
+    'Changing the family passphrase',
+    'Disconnecting cloud sync',
+    'Importing a backup',
+    'Clearing all GlycoBalance data',
+    'Removing the grown-up call contact',
+    'Changing the PIN'
+  ]) {
+    assert.match(ui, new RegExp(`requireDestructivePin\\('${action}`), action);
+  }
+});

@@ -268,6 +268,12 @@ import {
   saveRecheckReminder
 } from './recheck-reminder.js';
 import { buildRecheckIcs, recheckIcsFilename } from './calendar-reminder.js';
+import {
+  clearAdultDotEnabled,
+  dotVisible,
+  loadAdultDotEnabled,
+  saveAdultDotEnabled
+} from './dot-preference.js';
 import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 
@@ -297,31 +303,111 @@ let agePrefs = loadAgePrefs();
 let ageMode = agePrefs.mode;
 let parentUnlockedUntil = 0;
 function parentGateNeeded(tab){ return ageMode==='child' && hasPin() && (tab==='settings'||tab==='sync') && Date.now()>parentUnlockedUntil; }
-function askParentPin(){
-  return new Promise((resolve)=>{
-    const d=$('pinDialog'); if(!d||typeof d.showModal!=='function'){resolve(false);return;}
-    $('pinInput').value=''; setText('pinError',''); setText('pinForgot','');
-    const bioBtn=$('pinBiometricBtn'); if(bioBtn) bioBtn.hidden=!hasBiometric();
-    const done=(v)=>{d.close();$('pinOk').onclick=null;$('pinCancel').onclick=null;const b=$('pinBiometricBtn'); if(b)b.onclick=null;resolve(v);};
-    const bioBtn2=$('pinBiometricBtn'); if(bioBtn2) bioBtn2.onclick=async()=>{ if(await unlockWithBiometric()){parentUnlockedUntil=Date.now()+5*60*1000;done(true);} else setText('pinError','Biometric unlock did not work — enter the parent PIN.'); };
-    $('pinCancel').onclick=()=>done(false);
-    $('pinForgotBtn').onclick=()=>setText('pinForgot',FORGOT_PIN_TEXT);
-    $('pinOk').onclick=async()=>{ if(await verifyPin($('pinInput').value)){parentUnlockedUntil=Date.now()+5*60*1000;done(true);} else setText('pinError','Wrong PIN — try again.'); };
-    d.showModal(); $('pinInput')?.focus();
+function askPinDialog({ title, body, okLabel, mode = 'verify', extendUnlock = true } = {}) {
+  return new Promise((resolve) => {
+    const d = $('pinDialog');
+    if (!d || typeof d.showModal !== 'function') { resolve(false); return; }
+    setText('pinTitle', title || 'Parent PIN');
+    setText('pinBody', body || 'Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.');
+    setText('pinOk', okLabel || 'Unlock');
+    $('pinInput').value = '';
+    setText('pinError', '');
+    setText('pinForgot', '');
+    const bioBtn = $('pinBiometricBtn');
+    if (bioBtn) bioBtn.hidden = mode !== 'verify' || !hasBiometric();
+    const forgotBtn = $('pinForgotBtn');
+    if (forgotBtn) forgotBtn.hidden = mode !== 'verify';
+    const done = (v) => {
+      d.close();
+      $('pinOk').onclick = null;
+      $('pinCancel').onclick = null;
+      const b = $('pinBiometricBtn');
+      if (b) b.onclick = null;
+      resolve(v);
+    };
+    if (bioBtn) bioBtn.onclick = async () => {
+      if (await unlockWithBiometric()) {
+        if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
+        done(true);
+      } else {
+        setText('pinError', 'Biometric unlock did not work — enter the PIN.');
+      }
+    };
+    $('pinCancel').onclick = () => done(false);
+    if (forgotBtn) forgotBtn.onclick = () => setText('pinForgot', FORGOT_PIN_TEXT);
+    $('pinOk').onclick = async () => {
+      const pin = $('pinInput').value;
+      if (mode === 'set') {
+        if (!validPin(pin)) {
+          setText('pinError', 'PIN must be 4–8 digits.');
+          return;
+        }
+        if (await setPin(pin)) done(true);
+        else setText('pinError', 'This phone could not save the PIN — try again.');
+        return;
+      }
+      if (await verifyPin(pin)) {
+        if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
+        done(true);
+      } else {
+        setText('pinError', 'Wrong PIN — try again.');
+      }
+    };
+    d.showModal();
+    $('pinInput')?.focus();
   });
+}
+function askParentPin() {
+  return askPinDialog({});
+}
+/**
+ * Fresh PIN/biometric before EVERY destructive action, adult and
+ * child. The 5-minute Settings unlock never counts here. If no PIN
+ * exists yet, one must be set first (then re-entered to prove it is
+ * remembered) before anything can be deleted, cleared, reset,
+ * disconnected, forgotten or overwritten by a backup import.
+ */
+async function requireDestructivePin(actionLabel) {
+  const action = actionLabel || 'This destructive action';
+  if (!hasPin()) {
+    const set = await askPinDialog({
+      title: 'Set a PIN first',
+      body: `${action} needs a PIN. No PIN is set on this phone yet, so set a 4–8 digit ${ageMode === 'child' ? 'parent ' : ''}PIN now. You will be asked to enter it again before anything is deleted.`,
+      okLabel: 'Set PIN',
+      mode: 'set',
+      extendUnlock: false
+    });
+    if (!set) {
+      toast('Nothing was deleted — a PIN is needed first', 'error');
+      return false;
+    }
+    renderAgeSettings();
+    toast('PIN set — enter it again to confirm');
+  }
+  const ok = await askPinDialog({
+    title: 'Confirm with PIN',
+    body: `${action} needs your ${ageMode === 'child' ? 'parent ' : ''}PIN or biometric check, fresh every time. Nothing happens until you confirm, and you will still see exactly what will happen next.`,
+    okLabel: 'Confirm with PIN',
+    extendUnlock: false
+  });
+  if (!ok) toast('Nothing was changed — PIN confirmation cancelled', 'error');
+  return ok;
 }
 let wordingObserver = null;
 function refreshWording() {
   document.documentElement.dataset.ageMode = ageMode;
   document.querySelectorAll('[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
   const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
+  const showDot = dotVisible(ageMode, adultDotEnabled);
+  document.documentElement.dataset.dot = showDot ? 'on' : 'off';
   const dotBtn=$('balanceBandDot');
   if (dotBtn) {
-    const child = ageMode === 'child';
-    dotBtn.tabIndex = child ? 0 : -1;
-    dotBtn.setAttribute('aria-hidden', String(!child));
-    dotBtn.setAttribute('aria-label', child ? 'Dot — tap for a wiggle' : 'Dot');
+    dotBtn.tabIndex = showDot ? 0 : -1;
+    dotBtn.setAttribute('aria-hidden', String(!showDot));
+    dotBtn.setAttribute('aria-label', showDot ? 'Dot — tap for a wiggle' : 'Dot');
   }
+  const adultDotToggle=$('adultDotToggle');
+  if (adultDotToggle) adultDotToggle.checked = adultDotEnabled;
   applyWording(document.body, ageMode);
   if (typeof renderHypoTimer === 'function') renderHypoTimer();
 }
@@ -331,6 +417,7 @@ function gentleTapFeedback() {
   try { navigator.vibrate?.(12); } catch { /* haptics are optional */ }
 }
 let grownupContact = loadGrownupContact();
+let adultDotEnabled = loadAdultDotEnabled();
 function updateDotRoutine() {
   const routine = $('dotHighRoutine');
   if (!routine || routine.hidden) return;
@@ -397,7 +484,7 @@ function bindDotTap() {
   if (!dot || dot.dataset.dotTapBound) return;
   dot.dataset.dotTapBound = '1';
   dot.addEventListener('click', () => {
-    if (ageMode !== 'child') return;
+    if (!dotVisible(ageMode, adultDotEnabled)) return;
     // A wiggle and a gentle buzz only — tapping Dot never delays,
     // hides or changes safety wording, doses or guidance.
     gentleTapFeedback();
@@ -989,11 +1076,124 @@ function setTextSize(size) {
   applyTextSize(saveTextSize(size));
 }
 
+/* Settings home menu: grouped rows open one section screen at a
+ * time, with a back row. No sideways scrolling. Child PIN gating is
+ * unchanged — the whole Settings tab is gated before this shows. */
+const SETTINGS_SECTION_IDS = [
+  'settings-clinical', 'settings-ratios', 'settings-presets',
+  'settings-appearance', 'settings-dexcom', 'settings-data',
+  'settings-install', 'settings-about', 'settings-updates',
+  'settings-danger'
+];
+const SETTINGS_SECTION_TITLES = {
+  'settings-clinical': 'Dose settings',
+  'settings-ratios': 'Meal ratios & icons',
+  'settings-presets': 'Quick carb buttons',
+  'settings-appearance': 'Appearance, Dot & grown-up contact',
+  'settings-dexcom': 'Dexcom',
+  'settings-data': 'Backup & data',
+  'settings-install': 'Install app',
+  'settings-about': 'About & disclaimer',
+  'settings-updates': 'Updates',
+  'settings-danger': 'Delete data'
+};
+let openSettingsSectionId = null;
+function settingsMenuSummaries() {
+  const slots = normalizeSlots(state.settings.slots);
+  const theme = normalizeThemePref(document.documentElement.dataset.theme);
+  return {
+    'settings-clinical':
+      `Target ${Number(state.settings.targetBg).toFixed(1)} mmol/L · insulin action ${Number(state.settings.dia).toFixed(1)} h · ${state.settings.roundStep} U steps`,
+    'settings-ratios': state.settings.scheduleMode === '24h'
+      ? `Same ratios all day · ICR ${state.settings.flatIcr} g/U · ISF ${state.settings.flatIsf} mmol/L/U`
+      : `${slots.map((slot) => `${slot.icon} ${slot.name}`).join(' · ')}`,
+    'settings-presets':
+      state.quickCarbs.map((q) => `${q.label} ${q.carbs}g`).join(' · ') || 'No quick carb buttons',
+    'settings-appearance':
+      `${ageMode === 'child' ? 'Child' : 'Adult'} wording · ${theme === 'system' ? 'match phone theme' : theme + ' theme'} · Dot ${dotVisible(ageMode, adultDotEnabled) ? 'on' : 'off'}${grownupContact ? ` · call ${grownupContact.label}` : ''}`,
+    'settings-dexcom': dexcomLogin
+      ? 'Logged in and syncing'
+      : 'Not connected',
+    'settings-data': `${state.history.length} log ${state.history.length === 1 ? 'entry' : 'entries'} on this phone`,
+    'settings-install': isStandaloneDisplay() ? 'Installed as an app' : 'Add to Home Screen',
+    'settings-about': `GlycoBalance v${APP_VERSION} · privacy & disclaimer`,
+    'settings-updates': `Current version v${APP_VERSION}`,
+    'settings-danger': 'Clear everything on this phone'
+  };
+}
+function renderSettingsMenu() {
+  const summaries = settingsMenuSummaries();
+  document.querySelectorAll('[data-summary-for]').forEach((node) => {
+    const summary = summaries[node.dataset.summaryFor];
+    if (summary) node.textContent = summary;
+  });
+  const menu = $('settingsMenu');
+  const bar = $('settingsSectionBar');
+  if (menu) menu.hidden = Boolean(openSettingsSectionId);
+  if (bar) bar.hidden = !openSettingsSectionId;
+  setText('settingsSectionTitle', SETTINGS_SECTION_TITLES[openSettingsSectionId] || '');
+  for (const id of SETTINGS_SECTION_IDS) {
+    const card = $(id);
+    if (card) card.hidden = openSettingsSectionId !== id;
+  }
+}
+function openSettingsSection(id) {
+  if (!SETTINGS_SECTION_IDS.includes(id)) id = 'settings-clinical';
+  openSettingsSectionId = id;
+  renderSettingsMenu();
+  window.scrollTo(0, 0);
+  $('settingsBackBtn')?.focus({ preventScroll: true });
+}
+function closeSettingsSection() {
+  // Back saves like leaving Settings does; invalid settings stay put
+  // with the error showing instead of being lost or clamped.
+  if (settingsDirty() && !saveSettings()) return false;
+  openSettingsSectionId = null;
+  renderSettingsMenu();
+  window.scrollTo(0, 0);
+  $('settingsSearch')?.focus({ preventScroll: true });
+  return true;
+}
+function filterSettingsMenu(query) {
+  const needle = String(query || '').trim().toLowerCase();
+  let anyVisible = false;
+  document.querySelectorAll('[data-settings-group]').forEach((group) => {
+    let groupVisible = false;
+    group.querySelectorAll('[data-settings-open]').forEach((row) => {
+      const haystack = `${row.textContent} ${row.dataset.search || ''}`.toLowerCase();
+      const show = !needle || haystack.includes(needle);
+      row.hidden = !show;
+      groupVisible = groupVisible || show;
+    });
+    group.hidden = !groupVisible;
+    anyVisible = anyVisible || groupVisible;
+  });
+  const empty = $('settingsSearchEmpty');
+  if (empty) empty.hidden = anyVisible;
+}
+function bindSettingsMenu() {
+  document.querySelectorAll('[data-settings-open]').forEach((row) => {
+    row.addEventListener('click', () => openSettingsSection(row.dataset.settingsOpen));
+  });
+  $('settingsBackBtn')?.addEventListener('click', closeSettingsSection);
+  $('settingsSearch')?.addEventListener('input', (event) => {
+    filterSettingsMenu(event.target.value);
+  });
+  $('adultDotToggle')?.addEventListener('change', (event) => {
+    adultDotEnabled = saveAdultDotEnabled(event.target.checked);
+    refreshWording();
+    renderSettingsMenu();
+    recalculate();
+    toast(adultDotEnabled
+      ? 'Dot is on in Adult mode on this phone'
+      : 'Dot is off in Adult mode — Child mode always shows Dot');
+  });
+  renderSettingsMenu();
+}
 /** Jump to a Settings section (buttons, so the tab hash is untouched). */
 function jumpToSettingsSection(id) {
   if (currentTab !== 'settings') switchTab('settings');
-  const node = $(id);
-  if (node) node.scrollIntoView({ block: 'start' });
+  openSettingsSection(id);
 }
 
 /* ------------------------------------------------------------------- tabs */
@@ -1021,6 +1221,10 @@ async function switchTab(tab) {
       $('tab-settings')?.focus();
       return;
     }
+  }
+  if (tab === 'settings' && currentTab !== 'settings') {
+    openSettingsSectionId = null;
+    renderSettingsMenu();
   }
   currentTab = tab;
   for (const name of TABS) {
@@ -1580,9 +1784,10 @@ function renderDexcomSettings(statusMessage = null) {
   }
 }
 
-function startDexcomAccountChange() {
+async function startDexcomAccountChange() {
   const control = cloudDexcomControl(cloudState);
   if (!dexcomLogin || (control.managed && !control.canUnlink)) return;
+  if (!(await requireDestructivePin('Changing the saved Dexcom account'))) return;
   dexcomEditingAccount = true;
   renderDexcomSettings('Change the Dexcom account below. Leave the password blank only if keeping the same account and its saved password.');
   $('dexcomAccount')?.focus({ preventScroll: true });
@@ -1674,7 +1879,8 @@ function renderDexcomSettingsKeepStatus() {
   renderDexcomSettings(status);
 }
 
-function disconnectDexcom() {
+async function disconnectDexcom() {
+  if (!(await requireDestructivePin('Disconnecting Dexcom and forgetting its login'))) return;
   // Only the main account may unlink Dexcom from family cloud sync.
   // Joined phones have no button, and this guard backs that up.
   const control = cloudDexcomControl(cloudState);
@@ -1684,6 +1890,14 @@ function disconnectDexcom() {
     toast('Only the main account can unlink Dexcom', 'error');
     return;
   }
+  const ok = await confirmAction({
+    title: 'Disconnect Dexcom?',
+    body: cloudState.enabled
+      ? 'The saved Dexcom login will be wiped from this phone and removed from family cloud sync on the next sync. Saved glucose history stays on the Data tab.'
+      : 'The saved Dexcom login will be wiped from this phone. Saved glucose history stays on the Data tab.',
+    okLabel: 'Disconnect Dexcom'
+  });
+  if (!ok) return;
   clearDexcomLogin();
   dexcomLogin = null;
   dexcomEditingAccount = false;
@@ -4003,6 +4217,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
 }
 
 async function deleteEntry(id) {
+  if (!(await requireDestructivePin('Deleting a log entry'))) return;
   const entry = state.history.find((h) => h.id === id);
   if (!entry) return;
   const when = new Date(entry.timestamp).toLocaleString('en-GB', {
@@ -4342,6 +4557,7 @@ function renderSettings() {
   draftCarbs = state.quickCarbs.map((q) => ({ ...q }));
   renderCarbsEditor();
   renderInstallSettings();
+  renderSettingsMenu();
 }
 
 function setScheduleMode(mode) {
@@ -4501,6 +4717,7 @@ function addSlot() {
 }
 
 async function removeSlot(index) {
+  if (!(await requireDestructivePin('Removing a meal time'))) return;
   readSlotsFromInputs();
   if (draftSlots.length <= 1) {
     toast('Keep at least one slot, or use Same ratios all day', 'error');
@@ -4540,6 +4757,7 @@ function renderCarbsEditor() {
     });
     remove.setAttribute('aria-label', `Remove preset ${preset.label}`);
     remove.addEventListener('click', async () => {
+      if (!(await requireDestructivePin('Removing a quick carb preset'))) return;
       readCarbsFromInputs();
       const name = draftCarbs[i] ? draftCarbs[i].label : preset.label;
       const lastOne = draftCarbs.length <= 1;
@@ -6254,6 +6472,7 @@ async function applyCloudSettingsReview() {
 
 async function changeCloudPassphrase() {
   if (!cloudState.enabled || cloudBusy) return;
+  if (!(await requireDestructivePin('Changing the family passphrase'))) return;
   if (!cloudState.canEdit) {
     toast('This phone has view-only access. The file owner must change the passphrase.', 'error');
     return;
@@ -6336,6 +6555,7 @@ async function changeCloudPassphrase() {
 
 async function disconnectCloudSync() {
   if (!cloudState.enabled) return;
+  if (!(await requireDestructivePin('Disconnecting cloud sync on this phone'))) return;
   const ok = await confirmAction({
     title: 'Disconnect cloud sync on this phone?',
     body:
@@ -6980,6 +7200,7 @@ async function mergePendingSync() {
 }
 
 async function importData(file) {
+  if (!(await requireDestructivePin('Importing a backup and replacing settings'))) return;
   let parsed;
   try {
     parsed = JSON.parse(await file.text());
@@ -7037,6 +7258,7 @@ async function importData(file) {
 }
 
 async function clearAll() {
+  if (!(await requireDestructivePin('Clearing all GlycoBalance data on this phone'))) return;
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
     body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder and Dot voice choice will be permanently deleted from this phone only, and setup will show again. ` +
@@ -7091,6 +7313,9 @@ async function clearAll() {
     recheckReminder = clearRecheckReminder();
     clearDotVoiceEnabled();
     dotVoiceEnabled = loadDotVoiceEnabled();
+    clearAdultDotEnabled();
+    adultDotEnabled = loadAdultDotEnabled();
+    refreshWording();
     scheduleServiceWorkerReminder();
     renderRecheckReminder();
   } catch { /* ignore */ }
@@ -7254,6 +7479,7 @@ function bindSettings() {
     renderCarbsEditor();
   });
   $('resetCarbsBtn').addEventListener('click', async () => {
+    if (!(await requireDestructivePin('Resetting quick carb presets'))) return;
     const ok = await confirmAction({
       title: 'Reset presets to defaults?',
       body: 'Your quick carb presets will be replaced with the default presets. This applies when settings are saved.',
@@ -7315,13 +7541,7 @@ function bindSettings() {
     if (file) importData(file);
   });
   $('clearBtn').addEventListener('click', clearAll);
-  document.querySelectorAll('[data-settings-jump]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-settings-jump]').forEach((b) =>
-        b.classList.toggle('chip-active', b === btn));
-      jumpToSettingsSection(btn.dataset.settingsJump);
-    });
-  });
+  bindSettingsMenu();
   document.querySelectorAll('[data-age-mode]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if(ageMode==='child' && hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
@@ -7368,7 +7588,16 @@ function bindSettings() {
     toast('Grown-up contact saved on this phone only');
   });
   $('grownupContactRemoveBtn')?.addEventListener('click', async () => {
-    if (!(await grownupContactGate())) { renderGrownupContactSettings(); return; }
+    if (!(await requireDestructivePin('Removing the grown-up call contact'))) {
+      renderGrownupContactSettings();
+      return;
+    }
+    const ok = await confirmAction({
+      title: 'Remove grown-up contact?',
+      body: 'The label and telephone number will be removed from this phone. The child will no longer see a tap-to-call button on serious screens.',
+      okLabel: 'Remove contact'
+    });
+    if (!ok) { renderGrownupContactSettings(); return; }
     clearGrownupContact();
     grownupContact = null;
     renderGrownupContactSettings('Grown-up contact removed from this phone.');
@@ -7378,7 +7607,7 @@ function bindSettings() {
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
     const pin=$('parentPinInput').value;
     if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
-    if(hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
+    if(hasPin() && !(await requireDestructivePin('Changing the PIN'))) return;
     if(await setPin(pin)){parentUnlockedUntil=Date.now()+5*60*1000;$('parentPinInput').value='';renderAgeSettings();toast('Parent PIN set');}
   });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
