@@ -2458,3 +2458,50 @@ html[data-text-size="extra-large"] .nav-label { white-space: normal; }
 
 /* Dose-card Log button: big and prominent, no floating bar. */
 .log-dose-btn { min-height: 56px; font-size: 1.05rem; width: 100%; }
+
+/* v4.40.0 family invite link / QR --------------------------------------
+   QR stays black-on-white in both themes (scanners need contrast);
+   fields are full-width 48px targets that cannot overflow a phone. */
+.invite-field { display: block; margin: 10px 0; }
+.invite-field span { display: block; margin-bottom: 6px; font-weight: 600; }
+.invite-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 1rem;
+}
+.invite-qr {
+  width: min(240px, 80vw);
+  margin: 14px auto;
+  padding: 10px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+.invite-qr svg { display: block; width: 100%; height: auto; }
+.invite-qr:empty { display: none; }
+#cloudInvitePanel .btn-primary,
+#cloudInviteBanner .btn-primary { width: 100%; min-height: 52px; }
+#cloudInviteShareStatus { overflow-wrap: anywhere; }
+
+/* v4.40.0 header family-sync pill: tappable, tone dot, never wraps
+   mid-phrase on phones; extra-large text may wrap the status line. */
+.family-sync-pill {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  max-width: 100%;
+}
+.family-sync-pill:focus-visible { outline: none; box-shadow: var(--focus); }
+.family-sync-pill .local-dot { background: var(--muted); }
+.family-sync-pill[data-tone="synced"] .local-dot { background: var(--green); }
+.family-sync-pill[data-tone="pending"] .local-dot { background: var(--status-below-target-text); }
+.family-sync-pill[data-tone="error"] .local-dot { background: var(--status-hypo-text); }
+.family-sync-pill[data-tone="error"] { border-color: var(--status-hypo-text); font-weight: 600; }
+#familySyncText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-text-size="extra-large"] #familySyncText { white-space: normal; }

@@ -154,6 +154,75 @@ export function syncReminderText({
   };
 }
 
+/** Compact "just now / 5 min ago / 15 Dec, 19:49" for the header pill. */
+export function relativeSyncLabel(timestamp, now = Date.now()) {
+  const at = finite(timestamp);
+  if (at === null || at <= 0) return null;
+  const diff = Math.max(0, now - at);
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) {
+    const mins = Math.floor(diff / 60000);
+    return `${mins} min ago`;
+  }
+  return formatSyncTimestamp(at);
+}
+
+/**
+ * Header (first-page) family-sync status. One compact line that
+ * answers "is this synced to family?" at a glance, from cloud state
+ * first and WhatsApp sharing second. Tones: synced (green), pending
+ * (amber), error (red), off (grey). Tapping the pill opens Sync.
+ */
+export function familySyncStatusText({
+  cloudEnabled = false,
+  cloudPending = false,
+  cloudBusy = false,
+  cloudError = false,
+  online = true,
+  lastSyncedAt = null,
+  messagePending = 0,
+  settingsPending = false,
+  sharingUsed = false,
+  lastShareAt = null,
+  now = Date.now()
+} = {}) {
+  if (cloudEnabled) {
+    if (cloudBusy) return { tone: 'pending', text: 'Family sync on · syncing…' };
+    if (cloudError) {
+      return { tone: 'error', text: 'Family sync on · needs attention — tap' };
+    }
+    if (cloudPending) {
+      return {
+        tone: 'pending',
+        text: online
+          ? 'Family sync on · waiting to sync'
+          : 'Family sync on · waiting to sync (offline)'
+      };
+    }
+    const when = relativeSyncLabel(lastSyncedAt, now);
+    return when
+      ? { tone: 'synced', text: `Family sync on · synced ${when}` }
+      : { tone: 'pending', text: 'Family sync on · not synced yet' };
+  }
+  const count = Math.max(0, Math.floor(finite(messagePending) ?? 0));
+  if (count > 0 || settingsPending) {
+    return {
+      tone: 'pending',
+      text: count > 0
+        ? `Not shared yet · ${count} ${count === 1 ? 'entry' : 'entries'} to share`
+        : 'Not shared yet · settings changed'
+    };
+  }
+  if (sharingUsed) {
+    const when = relativeSyncLabel(lastShareAt, now);
+    return {
+      tone: 'synced',
+      text: when ? `Shared with family · ${when}` : 'Shared with family'
+    };
+  }
+  return { tone: 'off', text: 'This phone only · family sync off' };
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "15 Dec, 19:49" in local time, or null for no/invalid timestamp. */
@@ -399,6 +468,15 @@ export function exampleChartSvg(kind = 'data') {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.40.0',
+    summary:
+      'Family invite link and QR code: share the sync files by email from ' +
+      'inside the app, then send the invite or let family scan the QR code — ' +
+      'joining shows exactly the family files for one Select tap. The header ' +
+      'now shows family sync state at a glance. Dexcom login is always in ' +
+      'encrypted cloud sync (no tick box), and only the main account can unlink it.'
+  },
   {
     version: '4.39.0',
     summary:

@@ -9,7 +9,9 @@ import {
   b64urlEncode,
   buildCloudGlucosePlaintext,
   clearCloudState,
+  cloudDexcomControl,
   cloudStatusText,
+  dexcomForCloudUpload,
   createCloudFiles,
   decideCloudSettings,
   decideCloudStart,
@@ -97,10 +99,10 @@ const applyTo = (local) => (merged, info) => {
   if (info && info.dexcomLogin) local.receivedDexcom = info.dexcomLogin;
 };
 
-async function setupFamily({ aEntries = [], bEntries = [], aGlucose = null, dexcomLogin = null, includeDexcom = false } = {}) {
+async function setupFamily({ aEntries = [], bEntries = [], aGlucose = null, dexcomLogin = null } = {}) {
   const drive = new MockDrive();
   const a = makeLocal({ entries: aEntries, glucose: aGlucose, dexcomLogin, deviceId: 'dev_phoneA' });
-  const aState = await createCloudFiles({ drive, passphrase: PASS, local: a, includeDexcom, now: NOW });
+  const aState = await createCloudFiles({ drive, passphrase: PASS, local: a, now: NOW });
   const b = makeLocal({ entries: bEntries, deviceId: 'dev_phoneB' });
   const preview = await previewCloudJoin({ drive, mainFileId: aState.mainFileId, passphrase: PASS, now: NOW });
   const bState = joinedCloudState({
@@ -234,30 +236,87 @@ test('cloud: conflict revision check retries and merges both phones', async () =
   assert.equal(a.history.length, 3);
 });
 
-test('cloud: Dexcom login only when opted in, never plaintext, removal works', async () => {
+test('cloud: Dexcom always included encrypted, only main account unlinks', async () => {
   const login = { account: 'parent@example.com', password: 'dexcom-secret-pw', region: 'ous', shareLogin: false };
-  // Off by default.
-  const off = await setupFamily({ dexcomLogin: login, includeDexcom: false });
-  const offText = off.drive.files.get(off.aState.mainFileId).text;
-  assert.equal(offText.includes('dexcom-secret-pw'), false);
-  assert.equal(off.preview.incoming.dexcom, null);
-  // Opted in: encrypted in file, receiver gets it after merge.
-  const on = await setupFamily({ dexcomLogin: login, includeDexcom: true });
-  const onText = on.drive.files.get(on.aState.mainFileId).text;
-  assert.equal(onText.includes('dexcom-secret-pw'), false);
-  assert.equal(onText.includes('parent@example.com'), false);
-  assert.equal(on.preview.incoming.dexcom.account, 'parent@example.com');
-  await syncCloudOnce({ drive: on.drive, cloudState: on.bState, getLocal: () => on.b, applyLocal: applyTo(on.b), now: NOW + 1000 });
-  assert.equal(on.b.receivedDexcom.password, 'dexcom-secret-pw');
-  // Receiver never opted in, but its upload preserves the cloud copy.
-  const preserved = await previewCloudJoin({ drive: on.drive, mainFileId: on.aState.mainFileId, passphrase: PASS, now: NOW + 2000 });
+  // No tick box: connected on the main account means it is in the
+  // encrypted cloud file from setup, never plaintext.
+  const fam = await setupFamily({ dexcomLogin: login });
+  const text = fam.drive.files.get(fam.aState.mainFileId).text;
+  assert.equal(text.includes('dexcom-secret-pw'), false);
+  assert.equal(text.includes('parent@example.com'), false);
+  assert.equal(fam.preview.incoming.dexcom.account, 'parent@example.com');
+  assert.equal(fam.aState.role, 'owner');
+  assert.equal(fam.bState.role, 'member');
+  // Joined phone receives it automatically on sync.
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.bState, getLocal: () => fam.b, applyLocal: applyTo(fam.b), now: NOW + 1000 });
+  assert.equal(fam.b.receivedDexcom.password, 'dexcom-secret-pw');
+  // Joined phone cannot remove or overwrite: local change + remove
+  // flag are both ignored by the sync-layer guard.
+  fam.b.dexcomLogin = { account: 'other@example.com', password: 'other-pw', region: 'us' };
+  fam.bState.removeDexcom = true;
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.bState, getLocal: () => fam.b, applyLocal: applyTo(fam.b), now: NOW + 2000 });
+  const preserved = await previewCloudJoin({ drive: fam.drive, mainFileId: fam.aState.mainFileId, passphrase: PASS, now: NOW + 3000 });
   assert.equal(preserved.incoming.dexcom.account, 'parent@example.com');
-  // Owner switches it off: next upload removes it.
-  on.aState.includeDexcom = false;
-  on.aState.removeDexcom = true;
-  await syncCloudOnce({ drive: on.drive, cloudState: on.aState, getLocal: () => on.a, applyLocal: applyTo(on.a), now: NOW + 3000 });
-  const removed = await previewCloudJoin({ drive: on.drive, mainFileId: on.aState.mainFileId, passphrase: PASS, now: NOW + 4000 });
+  // Main account disconnect removes it on next sync.
+  fam.a.dexcomLogin = null;
+  fam.aState.removeDexcom = true;
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.aState, getLocal: () => fam.a, applyLocal: applyTo(fam.a), now: NOW + 4000 });
+  const removed = await previewCloudJoin({ drive: fam.drive, mainFileId: fam.aState.mainFileId, passphrase: PASS, now: NOW + 5000 });
   assert.equal(removed.incoming.dexcom, null);
+  // Existing file without a Dexcom copy gains it next owner sync.
+  fam.a.dexcomLogin = login;
+  fam.aState.removeDexcom = false;
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.aState, getLocal: () => fam.a, applyLocal: applyTo(fam.a), now: NOW + 6000 });
+  const regained = await previewCloudJoin({ drive: fam.drive, mainFileId: fam.aState.mainFileId, passphrase: PASS, now: NOW + 7000 });
+  assert.equal(regained.incoming.dexcom.account, 'parent@example.com');
+});
+
+test('cloud: Dexcom control — owner, joined, same-account, unknown', async () => {
+  assert.equal(cloudDexcomControl({ enabled: false }).canUnlink, true);
+  assert.equal(cloudDexcomControl({ enabled: true, role: 'owner' }).canUnlink, true);
+  const member = cloudDexcomControl({ enabled: true, role: 'member' });
+  assert.equal(member.canUnlink, false);
+  assert.match(member.reason, /Only the main account can unlink Dexcom/);
+  const unknown = cloudDexcomControl({ enabled: true, role: null });
+  assert.equal(unknown.canUnlink, false);
+  assert.match(unknown.reason, /Sync now/);
+  // Upload guard matrix.
+  const local = { account: 'a@x', password: 'p' };
+  const incoming = { account: 'b@x', password: 'q' };
+  assert.equal(dexcomForCloudUpload({
+    cloudState: { enabled: true, role: 'owner' }, localLogin: local, incomingLogin: incoming
+  }), local);
+  assert.equal(dexcomForCloudUpload({
+    cloudState: { enabled: true, role: 'member', removeDexcom: true },
+    localLogin: local, incomingLogin: incoming
+  }), incoming);
+  assert.equal(dexcomForCloudUpload({
+    cloudState: { enabled: true, role: null }, localLogin: local, incomingLogin: null
+  }), null);
+  assert.equal(dexcomForCloudUpload({
+    cloudState: { enabled: true, role: 'owner', removeDexcom: true },
+    localLogin: null, incomingLogin: incoming
+  }), null);
+  // Same Google account on a second device: ownedByMe at join makes
+  // it the main account there too; a sync also upgrades the role.
+  const fam = await setupFamily({});
+  const joinedAsOwner = joinedCloudState({
+    mainFileId: fam.aState.mainFileId, glucoseFileId: fam.aState.glucoseFileId,
+    envelope: fam.preview.envelope, masterSecret: fam.preview.masterSecret,
+    canEdit: true, ownedByMe: true,
+    settingsBaseHash: fam.preview.incoming.share.settingsHash, now: NOW
+  });
+  assert.equal(joinedAsOwner.role, 'owner');
+  fam.drive.files.get(fam.aState.mainFileId).ownedByMe = true;
+  const origGetMeta = fam.drive.getMeta.bind(fam.drive);
+  fam.drive.getMeta = async (id) => ({ ...(await origGetMeta(id)), ownedByMe: true });
+  fam.bState.role = null;
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.bState, getLocal: () => fam.b, applyLocal: applyTo(fam.b), now: NOW + 1000 });
+  assert.equal(fam.bState.role, 'owner');
+  // Explicit non-ownership downgrades a stale owner role.
+  fam.drive.getMeta = async (id) => ({ ...(await origGetMeta(id)), ownedByMe: false });
+  await syncCloudOnce({ drive: fam.drive, cloudState: fam.bState, getLocal: () => fam.b, applyLocal: applyTo(fam.b), now: NOW + 2000 });
+  assert.equal(fam.bState.role, 'member');
 });
 
 test('cloud: wrong passphrase at join merges nothing', async () => {
@@ -319,7 +378,7 @@ test('cloud: state storage, disconnect wipe, token never persisted', () => {
     accessToken: 'also-not'
   });
   assert.equal(state.enabled, true);
-  assert.equal(state.includeDexcom, false);
+  assert.equal(state.includeDexcom, true); // forced on when cloud sync is on
   saveCloudState(state, storage);
   const saved = store.get(CLOUD_STORAGE_KEY);
   assert.equal(saved.includes('should-never-persist'), false);
@@ -409,7 +468,7 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of [
     'cloudSyncCard', 'cloudStatus', 'cloudSetupBtn', 'cloudJoinBtn',
-    'cloudSyncNowBtn', 'cloudSignInBtn', 'cloudDexcomToggle',
+    'cloudSyncNowBtn', 'cloudSignInBtn', 'cloudInvitePanel',
     'cloudSettingsReview', 'cloudJoinPreview', 'cloudDisconnectBtn',
     'cloudErrorBanner', 'cloudErrorText', 'cloudErrorDismissBtn',
     'cloudTestBtn', 'cloudTestResults', 'cloudTestClearBtn', 'cloudProgress'

@@ -67,6 +67,7 @@ import {
   buildCloudGlucosePlaintext,
   buildCloudMainPlaintext,
   clearCloudState,
+  cloudDexcomControl,
   cloudStatusText,
   createCloudFiles,
   decideCloudStart,
@@ -84,6 +85,7 @@ import {
   previewCloudJoin,
   runGoogleConnectionTest,
   saveCloudState,
+  shareCloudFilesWithEmail,
   syncCloudOnce,
   tokenResponseGrantsDriveScope,
   validateCloudGlucosePlaintext,
@@ -105,6 +107,7 @@ import { APP_VERSION } from './version.js';
 import {
   doseLogState,
   exampleChartSvg,
+  familySyncStatusText,
   filterLogEntries,
   googleSignInMessage,
   installButtonState,
@@ -126,6 +129,18 @@ import {
   needsDisclaimerAcknowledgement
 } from './disclaimer.js';
 import { launchPlan, resumePlan } from './launch.js';
+import {
+  buildInviteLink,
+  encodeInviteCode,
+  identifyInvitedFiles,
+  inviteFromHash,
+  inviteJoinDecision,
+  invitePickerFileIds,
+  inviteQrSvg,
+  makeInvite,
+  parseInviteInput,
+  validateInviteEmail
+} from './invite.js';
 import {
   DEXCOM_PASSPHRASE_MIN,
   buildDexcomShareBlock,
@@ -279,6 +294,9 @@ let cloudError = null;
 let cloudErrorDetail = null;
 let cloudJoinPreview = null;
 let cloudFoundFiles = null; // existing files visible to signed-in account
+let pendingInvite = null; // family invite from link/code, awaiting Join tap
+let inviteBannerMessage = null; // plain no-op explanation (already joined etc.)
+let dexcomLockKey = null; // last rendered owner-lock state
 let cloudSyncTimer = null;
 let cloudSettingsRenderedHash = null;
 let googleTokenClient = null;
@@ -690,15 +708,32 @@ function renderDexcomSettings(statusMessage = null) {
     password.value = '';
     password.placeholder = dexcomLogin ? 'Saved on this phone' : '';
   }
-  if (disconnect) disconnect.hidden = !dexcomLogin;
-  if (connect) connect.textContent = dexcomLogin ? 'Reconnect Dexcom' : 'Connect Dexcom';
+  const dexcomControl = cloudDexcomControl(cloudState);
+  const dexcomLocked = dexcomControl.managed && !dexcomControl.canUnlink;
+  if (disconnect) disconnect.hidden = !dexcomLogin || dexcomLocked;
+  if (connect) {
+    connect.textContent = dexcomLogin ? 'Reconnect Dexcom' : 'Connect Dexcom';
+    connect.hidden = dexcomLocked;
+  }
+  for (const field of [region, account, password]) {
+    if (field) field.disabled = dexcomLocked;
+  }
+  const ownerNote = $('dexcomOwnerNote');
+  if (ownerNote) {
+    ownerNote.hidden = !dexcomLocked;
+    ownerNote.textContent = dexcomLocked
+      ? `${dexcomControl.reason} Dexcom is managed by the main account ` +
+        'through family cloud sync, so the login cannot be changed or ' +
+        'unlinked on this phone.'
+      : '';
+  }
   const shareToggle = $('dexcomShareToggle');
   if (shareToggle) {
     shareToggle.checked = Boolean(dexcomLogin && dexcomLogin.shareLogin);
-    shareToggle.disabled = !dexcomLogin;
+    shareToggle.disabled = !dexcomLogin || dexcomLocked;
   }
   const shareReason = $('dexcomShareReason');
-  if (shareReason) shareReason.hidden = Boolean(dexcomLogin);
+  if (shareReason) shareReason.hidden = Boolean(dexcomLogin) && !dexcomLocked;
   const fetchBtn = $('dexcomFetchBtn');
   if (fetchBtn && !dexcomBusy) {
     fetchBtn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings';
@@ -707,7 +742,11 @@ function renderDexcomSettings(statusMessage = null) {
   else if (dexcomLogin) {
     setText(
       'dexcomSettingsStatus',
-      `Connected as ${dexcomLogin.account} — login remembered on this phone only.`
+      dexcomLocked
+        ? `Connected as ${dexcomLogin.account} — managed by the main account through family cloud sync.`
+        : cloudState.enabled
+          ? `Connected as ${dexcomLogin.account} — included encrypted in family cloud sync.`
+          : `Connected as ${dexcomLogin.account} — login remembered on this phone only.`
     );
   } else {
     setText('dexcomSettingsStatus', 'Not connected. Manual glucose entry works as normal.');
@@ -716,6 +755,12 @@ function renderDexcomSettings(statusMessage = null) {
 
 async function connectDexcom() {
   if (dexcomBusy) return;
+  const control = cloudDexcomControl(cloudState);
+  if (control.managed && !control.canUnlink) {
+    setText('dexcomSettingsStatus',
+      `${control.reason} Dexcom cannot be changed on this joined phone.`);
+    return;
+  }
   const account = ($('dexcomAccount')?.value || '').trim();
   const typedPassword = $('dexcomPassword')?.value || '';
   const region = normalizeDexcomRegion($('dexcomRegion')?.value);
@@ -748,10 +793,19 @@ async function connectDexcom() {
     dexcomReading = reading;
     storeFetchedReadings(fetched);
     renderDexcomSettings(
-      `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
+      cloudState.enabled
+        ? `Connected — ${dexcomStatusText(reading)}. The login will be included encrypted in family cloud sync.`
+        : `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
     );
     renderDexcomStatus();
     toast('Dexcom connected');
+    // Forced cloud inclusion: a newly connected login reaches the
+    // encrypted cloud copy on the next sync, no tick box.
+    if (cloudState.enabled) {
+      cloudState.removeDexcom = false;
+      persistCloud();
+      scheduleCloudSync(1000);
+    }
   } catch (error) {
     setText(
       'dexcomSettingsStatus',
@@ -773,18 +827,43 @@ function renderDexcomSettingsKeepStatus() {
 }
 
 function disconnectDexcom() {
-  // Only the Dexcom login goes. Cloud sync, the logbook and saved
-  // glucose history are untouched.
+  // Only the main account may unlink Dexcom from family cloud sync.
+  // Joined phones have no button, and this guard backs that up.
+  const control = cloudDexcomControl(cloudState);
+  if (control.managed && !control.canUnlink) {
+    setText('dexcomSettingsStatus',
+      `${control.reason} Nothing was changed on this phone.`);
+    toast('Only the main account can unlink Dexcom', 'error');
+    return;
+  }
   clearDexcomLogin();
   dexcomLogin = null;
   dexcomReading = null;
   renderDexcomStatus();
-  renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone. Saved glucose history stays on the Data tab; Clear all data wipes it.');
+  if (cloudState.enabled) {
+    // Owner unlink: remove the encrypted cloud copy on next sync.
+    // Other family phones keep their saved copy until they sync
+    // and receive the removal; a phone that reconnects Dexcom as
+    // main account adds it back.
+    cloudState.removeDexcom = true;
+    persistCloud();
+    scheduleCloudSync(1000);
+    renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone and will be removed from family cloud sync on the next sync. Saved glucose history stays on the Data tab.');
+  } else {
+    renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone. Saved glucose history stays on the Data tab; Clear all data wipes it.');
+  }
   toast('Dexcom disconnected');
 }
 
 function onDexcomShareToggle() {
   const toggle = $('dexcomShareToggle');
+  const control = cloudDexcomControl(cloudState);
+  if (control.managed && !control.canUnlink) {
+    if (toggle) toggle.checked = Boolean(dexcomLogin && dexcomLogin.shareLogin);
+    setText('dexcomSettingsStatus',
+      `${control.reason} Dexcom sharing cannot be changed on this joined phone.`);
+    return;
+  }
   if (!dexcomLogin) {
     if (toggle) toggle.checked = false;
     setText('dexcomSettingsStatus', 'Connect Dexcom first, then switch this on.');
@@ -3270,8 +3349,43 @@ function persistSync() {
   renderSyncStatus();
 }
 
+/**
+ * Header pill on the first page: is this synced to family, right
+ * now? Cloud state first, WhatsApp sharing second. Tap opens Sync.
+ */
+function renderFamilySyncPill() {
+  const pill = $('familySyncPill');
+  if (!pill) return;
+  const pending =
+    unsyncedEntries(state.history, syncState).length + unsyncedTombstones(syncState).length;
+  const view = familySyncStatusText({
+    cloudEnabled: cloudState.enabled,
+    cloudPending: cloudState.pending,
+    cloudBusy,
+    cloudError: Boolean(cloudError),
+    online: navigator.onLine !== false,
+    lastSyncedAt: cloudState.lastSyncedAt,
+    messagePending: pending,
+    settingsPending: settingsSharePending(state.settings, state.quickCarbs, syncState),
+    sharingUsed: sharingInUse({
+      cloudEnabled: cloudState.enabled,
+      lastShareAt: syncState.lastShareAt,
+      lastSyncAt: syncState.lastSync ? syncState.lastSync.at : null,
+      sharedCount: Object.keys(syncState.shared || {}).length
+    }),
+    lastShareAt: Math.max(
+      syncState.lastShareAt || 0,
+      syncState.lastSync ? syncState.lastSync.at : 0) || null
+  });
+  pill.dataset.tone = view.tone;
+  setText('familySyncText', view.text);
+  pill.setAttribute('aria-label', `${view.text}. Open the Sync tab.`);
+  pill.title = view.text;
+}
+
 /** Last-synced / unsynced indicator in the Family sync card. */
 function renderSyncStatus() {
+  renderFamilySyncPill();
   const node = $('syncStatus');
   if (!node && !$('logSyncReminder')) return;
   const pending =
@@ -3545,14 +3659,14 @@ function applyCloudLocal(merged, info = {}) {
       dexcomLogin.password !== incoming.password ||
       dexcomLogin.region !== incoming.region;
     if (changed) {
-      // Saved to this phone's separate Dexcom key only. Re-sharing /
-      // cloud inclusion stays as this phone already had it.
+      // Saved to this phone's separate Dexcom key. Cloud inclusion
+      // is automatic; only the main account can change/unlink it.
       dexcomLogin = {
         ...incoming,
         shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
       };
       saveDexcomLogin(dexcomLogin);
-      renderDexcomSettings(`Dexcom login received by cloud sync and saved on this phone only (${dexcomLogin.account}).`);
+      renderDexcomSettings(`Dexcom login received by family cloud sync (${dexcomLogin.account}).`);
     }
   }
   ketoneRequirement = null;
@@ -3662,8 +3776,6 @@ function renderCloudSync() {
     syncNow.disabled = cloudBusy;
     syncNow.textContent = cloudBusy ? 'Syncing…' : 'Sync now';
   }
-  const toggle = $('cloudDexcomToggle');
-  if (toggle) toggle.checked = Boolean(cloudState.includeDexcom);
   const mainLink = $('cloudShareMainLink');
   if (mainLink) mainLink.href = driveFileLink(cloudState.mainFileId);
   const glucoseLink = $('cloudShareGlucoseLink');
@@ -3673,7 +3785,59 @@ function renderCloudSync() {
   }
   const pick = $('cloudPickGlucoseBtn');
   if (pick) pick.hidden = !cloudState.enabled || Boolean(cloudState.glucoseFileId);
+  renderInviteBanner();
+  renderInvitePanel();
+  renderFamilySyncPill();
+  // Refresh Dexcom lock UI only when ownership state actually
+  // changes (e.g. a sync verifies this is the main account), so a
+  // half-typed Dexcom password is never cleared by a re-render.
+  const lockKey = `${cloudState.enabled}:${cloudState.role}`;
+  if (lockKey !== dexcomLockKey) {
+    dexcomLockKey = lockKey;
+    renderDexcomSettings();
+  }
   renderCloudSettingsReview();
+}
+
+let inviteQrForLink = null;
+
+/** Owner invite panel: link, code and on-device QR for these files. */
+function renderInvitePanel() {
+  const panel = $('cloudInvitePanel');
+  if (!panel) return;
+  const invite = cloudState.enabled ? makeInvite(cloudState) : null;
+  panel.hidden = !invite;
+  if (!invite) return;
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const link = buildInviteLink(base, invite);
+  const linkInput = $('cloudInviteLink');
+  if (linkInput && linkInput.value !== link) linkInput.value = link || '';
+  const codeInput = $('cloudInviteCode');
+  const code = encodeInviteCode(invite);
+  if (codeInput && codeInput.value !== code) codeInput.value = code || '';
+  const qrBox = $('cloudInviteQr');
+  if (qrBox && link && inviteQrForLink !== link) {
+    inviteQrForLink = link;
+    // Generated on this device only; if QR fails the link still works.
+    qrBox.innerHTML = inviteQrSvg(link) || '';
+  }
+  const shareBtn = $('cloudInviteShareBtn');
+  if (shareBtn) shareBtn.disabled = cloudBusy;
+}
+
+/** Receiver invite banner (link opened or code pasted). */
+function renderInviteBanner() {
+  const banner = $('cloudInviteBanner');
+  if (!banner) return;
+  const show = Boolean(pendingInvite || inviteBannerMessage);
+  banner.hidden = !show;
+  if (!show) return;
+  if (inviteBannerMessage) setText('cloudInviteBannerBody', inviteBannerMessage);
+  const joinBtn = $('cloudInviteJoinBtn');
+  if (joinBtn) {
+    joinBtn.hidden = !pendingInvite;
+    joinBtn.disabled = cloudBusy;
+  }
 }
 
 const CLOUD_SETUP_KEY = 'glycobalance_cloudsync_setup_v1';
@@ -4075,7 +4239,6 @@ async function setupCloudSync({ forceNew = false } = {}) {
       drive: cloudDrive(),
       passphrase: prompt.passphrase,
       local: cloudLocalSnapshot(),
-      includeDexcom: false,
       resume: loadCloudSetupProgress(),
       onProgress: saveCloudSetupProgress
     });
@@ -4107,7 +4270,7 @@ function cleanupPickerOverlay() {
     .forEach((node) => node.remove());
 }
 
-async function pickDriveFiles({ multi = true } = {}) {
+async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
   await requestGoogleToken({ interactive: true });
   await loadGoogleScript(GOOGLE_PICKER_SRC);
   await withCloudTimeout(
@@ -4141,28 +4304,45 @@ async function pickDriveFiles({ multi = true } = {}) {
   }
   return withCloudTimeout(new Promise((resolve) => {
     const picker = window.google.picker;
-    // Two views: files shared with this account AND files this
-    // account owns. Owned-only or shared-only filtering left the
-    // owner (same account as the first phone) staring at an empty
-    // or ghosted picker with their own files hidden.
-    const sharedView = new picker.DocsView(picker.ViewId.DOCS)
-      .setMimeTypes('application/json')
-      .setSelectFolderEnabled(false)
-      .setOwnedByMe(false)
-      .setQuery('GlycoBalance');
-    const ownView = new picker.DocsView(picker.ViewId.DOCS)
-      .setMimeTypes('application/json')
-      .setSelectFolderEnabled(false)
-      .setOwnedByMe(true)
-      .setQuery('GlycoBalance');
-    const builder = new picker.PickerBuilder()
-      .addView(sharedView)
-      .addView(ownView)
+    const builder = new picker.PickerBuilder();
+    if (fileIds) {
+      // Invite join: pre-navigate to exactly the invited files.
+      // Google excludes files this account cannot access, so an
+      // empty/short picker means "not shared to this account".
+      const inviteView = new picker.DocsView(picker.ViewId.DOCS)
+        .setMimeTypes('application/json')
+        .setSelectFolderEnabled(false);
+      if (typeof inviteView.setFileIds === 'function') {
+        inviteView.setFileIds(fileIds);
+      } else {
+        inviteView.setQuery('GlycoBalance');
+      }
+      builder.addView(inviteView);
+    } else {
+      // Two views: files shared with this account AND files this
+      // account owns. Owned-only or shared-only filtering left the
+      // owner (same account as the first phone) staring at an empty
+      // or ghosted picker with their own files hidden.
+      const sharedView = new picker.DocsView(picker.ViewId.DOCS)
+        .setMimeTypes('application/json')
+        .setSelectFolderEnabled(false)
+        .setOwnedByMe(false)
+        .setQuery('GlycoBalance');
+      const ownView = new picker.DocsView(picker.ViewId.DOCS)
+        .setMimeTypes('application/json')
+        .setSelectFolderEnabled(false)
+        .setOwnedByMe(true)
+        .setQuery('GlycoBalance');
+      builder.addView(sharedView).addView(ownView);
+    }
+    builder
       .setOAuthToken(token)
       .setOrigin(window.location.origin)
       .setDeveloperKey(GOOGLE_API_KEY)
       .setAppId(GOOGLE_APP_ID)
-      .setTitle(multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
+      .setTitle(fileIds
+        ? 'Select the GlycoBalance family files'
+        : multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
       .setCallback((data) => {
         if (data.action === picker.Action.PICKED) {
           cleanupPickerOverlay();
@@ -4195,29 +4375,43 @@ function identifyPickedFiles(docs) {
   return { main, glucose };
 }
 
-async function joinCloudSync() {
+async function joinCloudSync(invite = null) {
   if (cloudBusy) return;
+  const cleanInvite = invite ? makeInvite(invite) : null;
   clearCloudError();
-  setCloudProgress('Joining family cloud sync — step 1 of 3: sign in and check for family sync files.');
+  setCloudProgress(cleanInvite
+    ? 'Joining from your invite — step 1 of 3: sign in with your own Google account.'
+    : 'Joining family cloud sync — step 1 of 3: sign in and check for family sync files.');
   let docs = null;
   cloudBusy = true;
   renderCloudSync();
   try {
     // Token request starts in the tap gesture where possible.
     await requestGoogleToken({ interactive: true });
-    // Files already visible to this account (same account as the
-    // first phone, or previously picked) join directly — no
-    // Picker needed, so no picker ghosting can strand the join.
-    const existing = await checkExistingCloudFiles();
-    if (decideCloudStart({ existing, intent: 'join' }) === 'join-found') {
-      docs = [existing.main, existing.glucose].filter(Boolean)
-        .map((f) => ({ id: f.id, name: f.name || '' }));
-      setCloudProgress('Family sync files found in this Google account — joining those.');
-    } else {
+    if (cleanInvite) {
+      // Invite join: the picker is pre-navigated to exactly the
+      // invited files. One Select tap grants drive.file access.
+      // Files not shared to this account are excluded by Google,
+      // which the missing-file check below explains plainly.
       setCloudProgress(
-        'No family sync files are visible to this Google account yet, so the ' +
-        'Google file picker will open — pick the shared GlycoBalance files.');
-      docs = await pickDriveFiles({ multi: true });
+        'Google will now show the family files from your invite — select ' +
+        'both files, then tap Select. That one tap lets GlycoBalance use them.');
+      docs = await pickDriveFiles({ multi: true, fileIds: invitePickerFileIds(cleanInvite) });
+    } else {
+      // Files already visible to this account (same account as the
+      // first phone, or previously picked) join directly — no
+      // Picker needed, so no picker ghosting can strand the join.
+      const existing = await checkExistingCloudFiles();
+      if (decideCloudStart({ existing, intent: 'join' }) === 'join-found') {
+        docs = [existing.main, existing.glucose].filter(Boolean)
+          .map((f) => ({ id: f.id, name: f.name || '' }));
+        setCloudProgress('Family sync files found in this Google account — joining those.');
+      } else {
+        setCloudProgress(
+          'No family sync files are visible to this Google account yet, so the ' +
+          'Google file picker will open — pick the shared GlycoBalance files.');
+        docs = await pickDriveFiles({ multi: true });
+      }
     }
   } catch (error) {
     setCloudProgress(null);
@@ -4227,14 +4421,42 @@ async function joinCloudSync() {
     cloudBusy = false;
     renderCloudSync();
   }
-  if (!docs.length) {
+  if (cleanInvite) {
+    const picked = identifyInvitedFiles(docs, cleanInvite);
+    if (picked.missingMain) {
+      setCloudProgress(null);
+      setCloudError(
+        new Error(
+          'The family sync file was not available to this Google account, so ' +
+          'nothing was joined and nothing changed. Ask the person who invited ' +
+          'you to share the sync files with the Google account you just signed ' +
+          'in with (Sync → Invite a family member → Share sync files with them), ' +
+          'then tap Join from this invite again. If you signed in with the ' +
+          'wrong account, sign in with the invited one instead.'),
+        'Invite files not shared to this account.');
+      return;
+    }
+    if (picked.missingGlucose) {
+      // Joining with the log file alone is fine; glucose can be
+      // picked later. Say so, do not block.
+      setCloudError(
+        new Error(
+          'Only the family log file was selected — joining with that. The ' +
+          'glucose history file can be picked later from this card, or ask ' +
+          'family to share it with this Google account too.'),
+        'Glucose file not selected.');
+    }
+    docs = [picked.main, picked.glucose].filter(Boolean);
+  } else if (!docs.length) {
     setCloudProgress(null);
     setCloudError(
       new Error('No files were picked, so nothing was joined and nothing changed. Tap Join family cloud sync to try again.'),
       'Join cancelled.');
     return;
   }
-  const { main, glucose } = identifyPickedFiles(docs);
+  const { main, glucose } = cleanInvite
+    ? { main: docs[0], glucose: docs[1] || null }
+    : identifyPickedFiles(docs);
   if (!main) {
     setCloudProgress(null);
     setCloudError(new Error(`Pick the file named “${CLOUD_MAIN_FILE_NAME}”, then tap Join family cloud sync again.`), 'Pick the family sync file.');
@@ -4258,6 +4480,13 @@ async function joinCloudSync() {
         return null;
       } catch (error) {
         if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
+        if (cleanInvite && error && (error.code === 'not-found' || error.code === 'forbidden')) {
+          return 'Google would not open the family sync file for this account. ' +
+            'It may have been unshared or deleted, or you signed in with a ' +
+            'different account than the one it was shared with. Ask family to ' +
+            'share it again with this account, then try the invite again. ' +
+            'Nothing was changed.';
+        }
         return error && error.message ? error.message : 'That passphrase did not unlock it.';
       }
     }
@@ -4309,8 +4538,6 @@ async function joinCloudSync() {
   }
   const dexcomRow = $('cloudJoinDexcomRow');
   if (dexcomRow) dexcomRow.hidden = !preview.incoming.dexcom;
-  const accept = $('cloudJoinDexcomAccept');
-  if (accept) accept.checked = true;
   const panel = $('cloudJoinPreview');
   if (panel) panel.hidden = false;
   panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4337,21 +4564,24 @@ async function mergeCloudJoin() {
     envelope: preview.envelope,
     masterSecret: preview.masterSecret,
     canEdit: preview.meta.canEdit,
+    ownedByMe: preview.meta.ownedByMe,
     settingsBaseHash: resultHash === share.settingsHash ? share.settingsHash : null
   });
   if (resultHash !== share.settingsHash) {
     cloudState.settingsRejectedHash = share.settingsHash;
     cloudState.settingsRejectedLocalHash = resultHash;
   }
-  if (preview.incoming.dexcom && $('cloudJoinDexcomAccept')?.checked) {
+  if (preview.incoming.dexcom) {
     dexcomLogin = {
       ...preview.incoming.dexcom,
       shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
     };
     saveDexcomLogin(dexcomLogin);
-    renderDexcomSettings(`Dexcom login saved on this phone only (${dexcomLogin.account}).`);
+    renderDexcomSettings(`Dexcom login set up on this phone from family cloud sync (${dexcomLogin.account}).`);
   }
   cloudJoinPreview = null;
+  pendingInvite = null;
+  inviteBannerMessage = null;
   setCloudProgress(null);
   const panel = $('cloudJoinPreview');
   if (panel) panel.hidden = true;
@@ -4454,7 +4684,7 @@ async function changeCloudPassphrase() {
       await drive.updateFile(cloudState.glucoseFileId, JSON.stringify(glucoseEnvelope));
     }
     const built = buildCloudMainPlaintext(local, {
-      dexcomLogin: cloudState.includeDexcom ? dexcomLogin : null,
+      dexcomLogin: dexcomLogin || null,
       glucoseFileId: cloudState.glucoseFileId
     });
     const mainEnvelope = await encryptCloudEnvelope({
@@ -4558,6 +4788,126 @@ function testGoogleConnection() {
   });
 }
 
+/**
+ * An invite arrived (link fragment or pasted code). Decide plainly:
+ * join, already joined to these files, or already in a different
+ * family — never silently switch. Returns true when Sync should be
+ * shown for the banner.
+ */
+function acceptInvite(parsed) {
+  if (!parsed) return false;
+  if (!parsed.ok) {
+    pendingInvite = null;
+    inviteBannerMessage = parsed.error;
+    renderCloudSync();
+    return true;
+  }
+  const decision = inviteJoinDecision({ invite: parsed.invite, cloudState });
+  if (decision === 'already-joined') {
+    pendingInvite = null;
+    inviteBannerMessage =
+      'This phone is already joined to that family sync, so there is ' +
+      'nothing to do. Your log keeps syncing as normal.';
+  } else if (decision === 'different-family') {
+    pendingInvite = null;
+    inviteBannerMessage =
+      'This phone is already joined to a different family sync, so the ' +
+      'invite was not used and nothing changed. To join this invite ' +
+      'instead, disconnect cloud sync first (below), then open the ' +
+      'invite again.';
+  } else {
+    pendingInvite = parsed.invite;
+    inviteBannerMessage = null;
+  }
+  renderCloudSync();
+  return true;
+}
+
+/** Copy text with a select-the-field fallback; plain result toast. */
+async function copyInviteText(text, inputId, doneMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(doneMessage);
+    return true;
+  } catch {
+    const input = $(inputId);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+    toast('Copying was blocked — the text is selected, copy it now.', 'error');
+    return false;
+  }
+}
+
+/**
+ * Owner step 1: share both sync files with the family member's
+ * Google account from inside the app. Exact email + access level
+ * are confirmed first; partial failure is reported per file.
+ */
+async function shareInviteFiles() {
+  if (!cloudState.enabled || cloudBusy) return;
+  const checked = validateInviteEmail($('cloudInviteEmail')?.value);
+  const status = $('cloudInviteShareStatus');
+  if (!checked.ok) {
+    if (status) status.textContent = checked.error;
+    $('cloudInviteEmail')?.focus();
+    return;
+  }
+  const viewOnly = Boolean($('cloudInviteViewOnly')?.checked);
+  const ok = await confirmAction({
+    title: 'Share sync files with them?',
+    body:
+      `Google Drive will share both GlycoBalance sync files with ${checked.email} ` +
+      `(${viewOnly ? 'view-only: they receive updates but cannot upload logs' : 'edit access: their phone can upload its own logs'}). ` +
+      'Google will email them about it. The files stay encrypted — they still ' +
+      'need the invite link and the family passphrase from you. ' +
+      'Check the email address carefully before confirming.',
+    okLabel: 'Share with them'
+  });
+  if (!ok) return;
+  clearCloudError();
+  if (status) status.textContent = `Sharing with ${checked.email}…`;
+  cloudBusy = true;
+  renderCloudSync();
+  try {
+    await requestGoogleToken({ interactive: true });
+    const result = await shareCloudFilesWithEmail({
+      drive: cloudDrive(),
+      mainFileId: cloudState.mainFileId,
+      glucoseFileId: cloudState.glucoseFileId,
+      email: checked.email,
+      role: viewOnly ? 'reader' : 'writer'
+    });
+    if (!result.failed.length) {
+      if (status) {
+        status.textContent =
+          `Shared with ${checked.email}. Now send them the invite link or QR ` +
+          'code below, and tell them the family passphrase separately.';
+      }
+      toast(`Sync files shared with ${checked.email}`);
+    } else if (result.shared.includes('main')) {
+      if (status) {
+        status.textContent =
+          `The family log file was shared with ${checked.email}, but the ` +
+          'glucose history file was not. They can still join with the invite; ' +
+          'share the glucose file in Drive later, or tap Share again to retry.';
+      }
+    } else {
+      const first = result.failed[0]?.error;
+      if (status) status.textContent = '';
+      setCloudError(first, 'The sync files could not be shared. Nothing was changed.');
+    }
+  } catch (error) {
+    if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
+    if (status) status.textContent = '';
+    setCloudError(error, 'The sync files could not be shared. Nothing was changed.');
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+  }
+}
+
 function bindCloudSync() {
   $('cloudErrorDismissBtn')?.addEventListener('click', () => {
     clearCloudError();
@@ -4571,7 +4921,7 @@ function bindCloudSync() {
     renderCloudTestResults();
   });
   $('cloudSetupBtn')?.addEventListener('click', () => setupCloudSync());
-  $('cloudFoundJoinBtn')?.addEventListener('click', joinCloudSync);
+  $('cloudFoundJoinBtn')?.addEventListener('click', () => joinCloudSync());
   $('cloudStartNewBtn')?.addEventListener('click', () => {
     const ok = window.confirm(
       'Family sync files already exist in this Google account.\n\n' +
@@ -4580,7 +4930,43 @@ function bindCloudSync() {
       'different family or an old test.\n\nStart a new family instead?');
     if (ok) setupCloudSync({ forceNew: true });
   });
-  $('cloudJoinBtn')?.addEventListener('click', joinCloudSync);
+  $('cloudJoinBtn')?.addEventListener('click', () => joinCloudSync());
+  $('cloudInviteJoinBtn')?.addEventListener('click', () => {
+    if (pendingInvite) joinCloudSync(pendingInvite);
+  });
+  $('cloudInviteDismissBtn')?.addEventListener('click', () => {
+    pendingInvite = null;
+    inviteBannerMessage = null;
+    renderCloudSync();
+  });
+  $('cloudInviteCodeJoinBtn')?.addEventListener('click', () => {
+    const parsed = parseInviteInput($('cloudInviteCodeInput')?.value || '');
+    acceptInvite(parsed);
+    $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('cloudInviteShareBtn')?.addEventListener('click', shareInviteFiles);
+  $('cloudInviteCopyBtn')?.addEventListener('click', () => {
+    copyInviteText($('cloudInviteLink')?.value || '', 'cloudInviteLink',
+      'Invite link copied — send it privately to family');
+  });
+  $('cloudInviteCopyCodeBtn')?.addEventListener('click', () => {
+    copyInviteText($('cloudInviteCode')?.value || '', 'cloudInviteCode',
+      'Invite code copied — send it privately to family');
+  });
+  $('cloudInviteShareLinkBtn')?.addEventListener('click', async () => {
+    const link = $('cloudInviteLink')?.value || '';
+    if (!link) return;
+    const text =
+      'Join our GlycoBalance family sync: open this link, sign in with ' +
+      'your Google account, select the family files, then enter the ' +
+      `family passphrase I give you separately. ${link}`;
+    const result = await shareText('GlycoBalance family invite', text,
+      'Invite link copied — send it privately to family');
+    if (result === 'failed') {
+      copyInviteText(link, 'cloudInviteLink',
+        'Invite link copied — send it privately to family');
+    }
+  });
   $('cloudSyncNowBtn')?.addEventListener('click', () => runCloudSync({ interactive: true, announce: true }));
   $('cloudSignInBtn')?.addEventListener('click', async () => {
     clearCloudError();
@@ -4601,21 +4987,6 @@ function bindCloudSync() {
       .forEach((box) => { box.checked = false; });
   });
   $('cloudSettingsApplyBtn')?.addEventListener('click', applyCloudSettingsReview);
-  $('cloudDexcomToggle')?.addEventListener('change', () => {
-    const toggle = $('cloudDexcomToggle');
-    if (toggle?.checked && !dexcomLogin) {
-      toggle.checked = false;
-      toast('Connect Dexcom in Settings first, then switch this on.', 'error');
-      return;
-    }
-    cloudState.includeDexcom = Boolean(toggle?.checked);
-    cloudState.removeDexcom = !cloudState.includeDexcom;
-    persistCloud();
-    toast(cloudState.includeDexcom
-      ? 'Dexcom login will be included, encrypted, in cloud sync.'
-      : 'Dexcom login will be removed from cloud sync on the next sync.');
-    scheduleCloudSync(1000);
-  });
   $('cloudPickGlucoseBtn')?.addEventListener('click', async () => {
     try {
       const docs = await pickDriveFiles({ multi: false });
@@ -5019,7 +5390,11 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login and saved glucose history will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login and saved glucose history will be permanently deleted from this phone only, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. ` +
+      (cloudState.enabled
+        ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
+        : '') +
+      'Export a backup first if you might want them back.',
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -5199,6 +5574,7 @@ function bindSettings() {
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
   $('logSyncReminder').addEventListener('click', () => switchTab('sync'));
+  $('familySyncPill')?.addEventListener('click', () => switchTab('sync'));
   $('shareFamilyBtn').addEventListener('click', () => shareFamilyUpdate());
   $('shareFullBtn').addEventListener('click', () => shareFamilyUpdate({ full: true }));
   $('shareSummaryBtn').addEventListener('click', shareLogSummary);
@@ -6343,14 +6719,23 @@ function init() {
 
   // Launch always starts on the Calculator at the top, whatever tab
   // or scroll position was left behind (hash is ignored on launch).
-  // The one exception: a message shared into the app (Android share
-  // target) is an explicit incoming action and opens the Sync merge
-  // preview; it never merges without the Merge tap.
+  // The exceptions: a message shared into the app (Android share
+  // target) or a family invite link — explicit incoming actions that
+  // open Sync; neither merges without the user's taps. The invite
+  // fragment is consumed here and replaced by #sync, so the file IDs
+  // do not linger in the address bar or history.
+  const inviteParsed = inviteFromHash(location.hash);
   const plan = launchPlan({
-    hasShareTarget: extractShareTargetText(location.search) !== null
+    hasShareTarget: extractShareTargetText(location.search) !== null,
+    hasInvite: Boolean(inviteParsed)
   });
   switchTab(plan.tab);
   const sharedImport = plan.tab === 'sync' ? handleShareTargetOnLoad() : false;
+  const inviteImport = inviteParsed ? acceptInvite(inviteParsed) : false;
+  if (inviteImport) {
+    $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  const incomingAction = sharedImport || inviteImport;
   if (plan.scrollTop) window.scrollTo(0, 0);
   renderInstallSettings();
   // First-ever use: ratio setup first, install welcome after it
@@ -6359,7 +6744,7 @@ function init() {
   // settings and completes setup; cancelling leaves setup owed,
   // shown next time the calculator is opened.
   setupPending = setupIsNeeded();
-  if (setupPending && sharedImport) {
+  if (setupPending && incomingAction) {
     setupDeferredForImport = true;
   } else if (setupPending) {
     showSetupOverlay();
@@ -6376,8 +6761,8 @@ function init() {
     // install guidance follows it, never stacked. A shared-message
     // preview takes precedence and the disclaimer queues behind it
     // via the merge/cancel paths and foreground checks.
-    if (!sharedImport && !maybeShowDisclaimer()) maybeShowFirstRunInstall();
-    if (sharedImport) pendingDisclaimer = needsDisclaimerAcknowledgement(installState);
+    if (!incomingAction && !maybeShowDisclaimer()) maybeShowFirstRunInstall();
+    if (incomingAction) pendingDisclaimer = needsDisclaimerAcknowledgement(installState);
     maybeShowInstallReminder();
   }
 
@@ -6391,7 +6776,16 @@ function init() {
   if (cloudState.enabled) {
     cloudSyncTimer = setTimeout(() => runCloudSync(), 1500);
   }
-  window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => {
+    const parsed = inviteFromHash(location.hash);
+    if (parsed) {
+      switchTab('sync');
+      acceptInvite(parsed);
+      $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    switchTab(location.hash.slice(1));
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       // Foreground resume without a reload: back to the top of the
@@ -6403,7 +6797,7 @@ function init() {
       const resume = resumePlan({
         hasTypedEntry: typed,
         overlayOpen: anyOverlayOpen() || setupPending,
-        previewPending: Boolean(pendingSyncImport)
+        previewPending: Boolean(pendingSyncImport || pendingInvite || cloudJoinPreview)
       });
       if (resume.reset) {
         switchTab(resume.tab);
@@ -6425,6 +6819,7 @@ function init() {
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     if (currentTab === 'calc') recalculate();
+    renderFamilySyncPill();
     // Merged-log active insulin is the calculator's IOB, refreshed
     // above; the logbook sync reminder and Sync tab status stay
     // current while either is open.

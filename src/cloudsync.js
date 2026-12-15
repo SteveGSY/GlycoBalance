@@ -290,7 +290,10 @@ export function normalizeCloudState(raw) {
     glucoseFileId: cleanFileId(raw.glucoseFileId),
     familySalt,
     masterKey,
-    includeDexcom: raw.includeDexcom === true,
+    // Dexcom login is always part of cloud sync when connected
+    // (Stephen's decision, v4.40.0 — no tick box). Field kept for
+    // stored-state compatibility; enabled sync forces it on.
+    includeDexcom: enabled ? true : raw.includeDexcom === true,
     removeDexcom: raw.removeDexcom === true,
     canEdit: raw.canEdit !== false,
     pending: raw.pending === true,
@@ -431,9 +434,9 @@ function cleanDexcomForCloud(login) {
 
 /**
  * Main-file plaintext. The share payload inside reuses the exact
- * family-share validation/merge rules. The Dexcom login is present
- * only when the sender explicitly opted in (or an existing cloud
- * copy is being preserved — see syncCloudOnce).
+ * family-share validation/merge rules. The Dexcom login is always
+ * included when connected on the main account (encrypted); joined
+ * phones preserve the cloud copy — see dexcomForCloudUpload.
  */
 export function buildCloudMainPlaintext(local, { now = Date.now(), dexcomLogin = null, glucoseFileId = null } = {}) {
   const built = buildFullSyncPayload(local.history, local.settings, local.syncState, {
@@ -769,7 +772,7 @@ export class DriveClient {
   }
 
   async getMeta(fileId) {
-    const fields = encodeURIComponent('id,name,headRevisionId,modifiedTime,capabilities(canEdit)');
+    const fields = encodeURIComponent('id,name,headRevisionId,modifiedTime,ownedByMe,capabilities(canEdit,canShare)');
     const response = await this.request(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}`,
       {}, 'check file');
@@ -779,7 +782,11 @@ export class DriveClient {
       name: meta.name || '',
       headRevisionId: meta.headRevisionId || null,
       modifiedTime: meta.modifiedTime || null,
-      canEdit: !meta.capabilities || meta.capabilities.canEdit !== false
+      canEdit: !meta.capabilities || meta.capabilities.canEdit !== false,
+      // Main-account identification: the Google account that owns
+      // the sync file. Same account on another device reports true.
+      ownedByMe: typeof meta.ownedByMe === 'boolean' ? meta.ownedByMe : null,
+      canShare: meta.capabilities ? meta.capabilities.canShare === true : null
     };
   }
 
@@ -876,6 +883,32 @@ export class DriveClient {
       'upload file');
     const meta = await response.json();
     return { id: meta.id, name: meta.name || '', headRevisionId: meta.headRevisionId || null, canEdit: true };
+  }
+
+  /**
+   * Share one sync file with a family member's Google account
+   * (permissions.create, which the drive.file scope allows for
+   * files the app created or the user picked). Role 'writer' lets
+   * their phone upload its own logs; 'reader' is receive-only.
+   * Google sends them a notification email unless told not to.
+   * Only ever called after the owner confirms the exact email.
+   */
+  async shareFileWithEmail(fileId, email, { role = 'writer', sendNotificationEmail = true } = {}) {
+    const response = await this.request(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}` +
+        `/permissions?sendNotificationEmail=${sendNotificationEmail ? 'true' : 'false'}&fields=id,role,emailAddress`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'user', role, emailAddress: email })
+      },
+      'share file');
+    const permission = await response.json().catch(() => ({}));
+    return {
+      id: permission.id || null,
+      role: permission.role || role,
+      emailAddress: permission.emailAddress || email
+    };
   }
 }
 
@@ -1013,6 +1046,55 @@ export async function runGoogleConnectionTest({ loadGis, requestToken, drive, on
   return { ok: steps.every((s) => s.status === 'ok' || s.status === 'skip'), steps };
 }
 
+/* ------------------------------------------------- Dexcom ownership */
+
+/**
+ * Who may unlink/change the Dexcom login in cloud sync?
+ * The main account is the Google account that owns the sync files
+ * (the first phone that set family sync up; the same account on
+ * another device is still the main account — Drive reports
+ * ownedByMe and sync/join upgrade the stored role). Joined family
+ * phones cannot unlink, remove or overwrite the cloud Dexcom copy.
+ * Unknown role fails safe: no unlink until ownership is verified
+ * by a sync. With cloud sync off there is no cloud copy, so local
+ * disconnect is always allowed.
+ */
+export function cloudDexcomControl(cloudState) {
+  if (!cloudState || !cloudState.enabled) {
+    return { managed: false, isOwner: false, canUnlink: true, reason: null };
+  }
+  if (cloudState.role === 'owner') {
+    return { managed: true, isOwner: true, canUnlink: true, reason: null };
+  }
+  if (cloudState.role === 'member') {
+    return {
+      managed: true, isOwner: false, canUnlink: false,
+      reason: 'Only the main account can unlink Dexcom.'
+    };
+  }
+  return {
+    managed: true, isOwner: false, canUnlink: false,
+    reason: 'Only the main account can unlink Dexcom. Tap Sync now so ' +
+      'GlycoBalance can check whether this is the main account, then try again.'
+  };
+}
+
+/**
+ * Which Dexcom login (if any) an upload carries. Owner phone: its
+ * connected login always (forced inclusion), or nothing after an
+ * explicit owner disconnect (removeDexcom with no local login).
+ * Joined/unknown phones: the existing cloud copy is preserved
+ * exactly — a joined phone can neither remove nor overwrite it,
+ * whatever it has saved locally.
+ */
+export function dexcomForCloudUpload({ cloudState, localLogin, incomingLogin } = {}) {
+  const control = cloudDexcomControl(cloudState);
+  if (!control.isOwner) return incomingLogin || null;
+  if (localLogin) return localLogin;
+  if (cloudState && cloudState.removeDexcom) return null;
+  return incomingLogin || null;
+}
+
 /* ------------------------------------------------------------ sync engine */
 
 function localSettingsHash(local) {
@@ -1044,6 +1126,11 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
   for (let attempt = 0; attempt < 3; attempt++) {
     const meta = await drive.getMeta(cloudState.mainFileId);
     cloudState.canEdit = meta.canEdit;
+    // Main-account check from Drive itself: same Google account on
+    // another device owns the file and is the main account there
+    // too. Explicit non-ownership downgrades a stale owner role.
+    if (meta.ownedByMe === true) cloudState.role = 'owner';
+    else if (meta.ownedByMe === false) cloudState.role = 'member';
     const envelope = parseCloudEnvelopeText(await drive.downloadText(cloudState.mainFileId), 'main');
     const incoming = validateCloudMainPlaintext(
       await decryptCloudEnvelope(envelope, masterSecret, cryptoImpl),
@@ -1084,7 +1171,9 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       updated: plan.updated,
       duplicates: plan.duplicates,
       settingsPending: Boolean(cloudState.pendingSettings),
-      dexcomLogin: incoming.dexcom,
+      dexcomLogin: cloudState.role === 'owner' &&
+        cloudState.removeDexcom && !local.dexcomLogin
+        ? null : incoming.dexcom,
       viewOnly: !meta.canEdit,
       glucoseError: null,
       uploaded: false
@@ -1107,12 +1196,14 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
           quickCarbs: incoming.share.settings.quickCarbs
         }
       : mergedLocal;
-    // Dexcom login: include only on explicit opt-in. An existing
-    // cloud copy is preserved by phones that never opted in, so they
-    // cannot wipe it; turning the toggle off sets removeDexcom.
-    let dexcomForUpload = null;
-    if (cloudState.includeDexcom && local.dexcomLogin) dexcomForUpload = local.dexcomLogin;
-    else if (!cloudState.removeDexcom && incoming.dexcom) dexcomForUpload = incoming.dexcom;
+    // Dexcom login is always included in cloud sync (encrypted)
+    // when a phone has it connected — no tick box (Stephen's
+    // decision, v4.40.0). A phone without it preserves the cloud
+    // copy; only an explicit Dexcom disconnect on a phone
+    // (removeDexcom, with no local login) removes it on next sync.
+    const dexcomForUpload = dexcomForCloudUpload({
+      cloudState, localLogin: local.dexcomLogin, incomingLogin: incoming.dexcom
+    });
 
     const built = buildCloudMainPlaintext(uploadLocal, {
       now,
@@ -1230,7 +1321,7 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
  * over the family's files.
  */
 export async function createCloudFiles({
-  drive, passphrase, local, includeDexcom = false,
+  drive, passphrase, local,
   resume = null, onProgress = null,
   now = Date.now(), cryptoImpl = globalThis.crypto
 }) {
@@ -1344,7 +1435,7 @@ export async function createCloudFiles({
     CLOUD_GLUCOSE_FILE_NAME, JSON.stringify(glucoseEnvelope), 'glucoseFileId');
   const built = buildCloudMainPlaintext(local, {
     now,
-    dexcomLogin: includeDexcom ? local.dexcomLogin : null,
+    dexcomLogin: local.dexcomLogin || null,
     glucoseFileId: glucoseFile.id
   });
   const mainEnvelope = await encryptCloudEnvelope(
@@ -1368,7 +1459,7 @@ export async function createCloudFiles({
     glucoseFileId: glucoseFile.id,
     familySalt: progress.familySalt,
     masterKey: b64urlEncode(masterSecret),
-    includeDexcom: includeDexcom === true,
+    includeDexcom: true,
     canEdit: true,
     pending: false,
     lastSyncedAt: now,
@@ -1443,21 +1534,48 @@ export async function previewCloudJoin({ drive, mainFileId, passphrase, now = Da
   return { meta, envelope, masterSecret, incoming };
 }
 
-export function joinedCloudState({ mainFileId, glucoseFileId, envelope, masterSecret, canEdit, settingsBaseHash, now = Date.now() }) {
+export function joinedCloudState({ mainFileId, glucoseFileId, envelope, masterSecret, canEdit, ownedByMe = null, settingsBaseHash, now = Date.now() }) {
   return normalizeCloudState({
     enabled: true,
-    role: 'member',
+    // Same Google account as the owner (e.g. Stephen's browser)
+    // is the main account on this device too.
+    role: ownedByMe === true ? 'owner' : 'member',
     mainFileId,
     glucoseFileId: glucoseFileId || null,
     familySalt: envelope.familySalt,
     masterKey: b64urlEncode(masterSecret),
-    includeDexcom: false,
+    includeDexcom: true,
     canEdit: canEdit !== false,
     pending: true,
     lastSyncedAt: null,
     lastRevision: Number.isInteger(envelope.rev) ? envelope.rev : 0,
     settingsBaseHash: settingsBaseHash || null
   });
+}
+
+/**
+ * Share both sync files with one family member's Google account.
+ * Returns { shared: ['main','glucose'], failed: [{kind,error}] } so
+ * the UI can report partial success plainly instead of pretending.
+ * A member who only received the glucose file cannot join; a member
+ * who received the main file can join and pick glucose later.
+ */
+export async function shareCloudFilesWithEmail({ drive, mainFileId, glucoseFileId, email, role = 'writer' }) {
+  const shared = [];
+  const failed = [];
+  const targets = [
+    ['main', mainFileId],
+    ['glucose', glucoseFileId]
+  ].filter(([, id]) => cleanFileId(id));
+  for (const [kind, fileId] of targets) {
+    try {
+      await drive.shareFileWithEmail(fileId, email, { role });
+      shared.push(kind);
+    } catch (error) {
+      failed.push({ kind, error });
+    }
+  }
+  return { shared, failed };
 }
 
 /** Drive share-page link for owner guidance. */

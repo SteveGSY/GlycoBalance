@@ -9,10 +9,13 @@
  * @param {boolean} signals.hasShareTarget  a message was shared into
  *   the app (Android share target) — an explicit incoming action that
  *   opens the Sync preview instead of the Calculator.
+ * @param {boolean} signals.hasInvite  a family invite link was opened
+ *   — also an explicit incoming action; land on Sync with the invite
+ *   banner instead of the Calculator.
  * @returns {{tab:string, scrollTop:boolean, focusTop:boolean}}
  */
-export function launchPlan({ hasShareTarget = false } = {}) {
-  if (hasShareTarget) {
+export function launchPlan({ hasShareTarget = false, hasInvite = false } = {}) {
+  if (hasShareTarget || hasInvite) {
     return { tab: 'sync', scrollTop: true, focusTop: false };
   }
   return { tab: 'calc', scrollTop: true, focusTop: true };
