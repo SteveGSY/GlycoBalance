@@ -36,8 +36,8 @@ test('bottom tab buttons share icon and label baselines', () => {
   assert.match(phone, /\.nav-btn \{[^}]*grid-template-rows: 19px auto;[^}]*min-height: 56px;/s);
 });
 
-test('sticky dose bar clears tab bar plus safe area', () => {
+test('no floating dose bar; calc padding normal', () => {
   const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
-  assert.match(phone, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 82px\); \}/);
-  assert.match(phone, /#view-calc \{ padding-bottom: calc\(158px \+ env\(safe-area-inset-bottom\)\); \}/);
+  assert.doesNotMatch(phone, /\.sticky-dose/);
+  assert.match(phone, /#view-calc \{ padding-bottom: 16px; \}/);
 });

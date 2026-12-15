@@ -67,7 +67,7 @@
             <span class="local-dot"></span>
             <span>Saved on this phone</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.38.1
+          <span class="local-pill" id="appVersion" title="App version">v4.39.0
           </span>
         </div>
       </div>
@@ -237,7 +237,7 @@
             <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="0.00" autocomplete="off" aria-describedby="doseError" />
             <span class="field-error" id="doseError" role="alert"></span>
           </div>
-          <button type="button" class="btn-primary" id="logDoseBtn" disabled aria-describedby="logDoseReason">Log dose</button>
+          <button type="button" class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason">Log dose</button>
         </div>
         <p class="log-dose-reason" id="logDoseReason" role="status">Enter glucose and carbs to calculate a dose, then logging will be enabled.</p>
       </div>
@@ -463,17 +463,24 @@
             <summary>How automatic sync works</summary>
             <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
           </details>
-          <p class="sync-phone-label">First phone — the one that creates the family sync files</p>
+          <div class="sync-preview" id="cloudFoundPanel" hidden>
+          <div class="card-title card-title--spaced"><span>Family sync files found</span></div>
+          <p class="share-note" id="cloudFoundBody">This Google account already has GlycoBalance family sync files, so this device should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
+          <button type="button" class="btn-primary" id="cloudFoundJoinBtn">Join this family sync</button>
+          <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
+          <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
+        </div>
+        <p class="sync-phone-label" id="cloudSetupLabel">First phone — the one that creates the family sync files</p>
           <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up cloud sync</button>
           <details class="sync-explainer">
             <summary>First phone details</summary>
             <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
           </details>
-          <p class="sync-phone-label">Another phone — joining a family sync that already exists</p>
+          <p class="sync-phone-label" id="cloudJoinLabel">Another phone — joining a family sync that already exists</p>
           <button type="button" class="btn-secondary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
           <details class="sync-explainer">
             <summary>Another phone details</summary>
-            <p class="share-note">Sign in with your own Google account, pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges.</p>
+            <p class="share-note">Sign in with your own Google account. GlycoBalance first checks whether sync files are already visible to that account and joins those; if not, you pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges.</p>
           </details>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
@@ -779,7 +786,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.38.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.39.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -813,14 +820,6 @@
     </div>
   </div>
 
-  <div class="sticky-dose" id="stickyDoseBar">
-    <div class="sticky-dose-main">
-      <span class="sticky-dose-label"><span id="stickyWindow">—</span> · Recommended dose</span>
-      <span class="sticky-dose-value is-empty" id="stickyDose" aria-live="polite" aria-atomic="true">Enter glucose and carbs</span>
-      <span class="sticky-log-reason" id="stickyLogReason">Enter glucose and carbs to enable logging</span>
-    </div>
-    <button type="button" class="btn-primary sticky-log-btn" id="stickyLogBtn" disabled aria-describedby="stickyLogReason">Log dose</button>
-  </div>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle">Are you sure?</h2>

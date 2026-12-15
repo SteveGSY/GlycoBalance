@@ -322,7 +322,7 @@ test('UI wiring: prompt, settings control, IOB warning, order of checks', () => 
   assert.match(logDoseBody, /stackingAcknowledged/);
   // Both Log dose buttons go through the same checked path.
   assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
-  assert.match(ui, /\$\('stickyLogBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
+  assert.doesNotMatch(ui, /stickyLogBtn/);
   // Exact prompt wording.
   assert.match(ui, /Insulin is still active from earlier doses\. Adding more now can stack/);
   assert.match(ui, /Only continue if this is part of your agreed plan/);

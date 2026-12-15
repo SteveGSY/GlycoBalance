@@ -69,10 +69,12 @@ import {
   clearCloudState,
   cloudStatusText,
   createCloudFiles,
+  decideCloudStart,
   decryptCloudEnvelope,
   deriveMasterSecret,
   driveFileLink,
   encryptCloudEnvelope,
+  findExistingCloudFiles,
   googleSignInErrorInfo,
   joinedCloudState,
   loadCloudState,
@@ -84,7 +86,8 @@ import {
   saveCloudState,
   syncCloudOnce,
   tokenResponseGrantsDriveScope,
-  validateCloudGlucosePlaintext
+  validateCloudGlucosePlaintext,
+  withCloudTimeout
 } from './cloudsync.js';
 import {
   UPDATE_CHECK_INTERVAL_MS,
@@ -275,6 +278,7 @@ let cloudBusy = false;
 let cloudError = null;
 let cloudErrorDetail = null;
 let cloudJoinPreview = null;
+let cloudFoundFiles = null; // existing files visible to signed-in account
 let cloudSyncTimer = null;
 let cloudSettingsRenderedHash = null;
 let googleTokenClient = null;
@@ -528,8 +532,6 @@ function switchTab(tab) {
     }
   }
   currentTab = tab;
-  const sticky = $('stickyDoseBar');
-  if (sticky) sticky.hidden = tab !== 'calc';
   for (const name of TABS) {
     const view = $('view-' + name);
     const btn = $('tab-' + name);
@@ -555,7 +557,7 @@ function switchTab(tab) {
     renderSyncStatus();
     renderHistory();
   }
-  if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); preloadGoogleSignIn(); }
+  if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); preloadGoogleSignIn(); preloadGooglePicker(); }
   if (tab === 'settings') renderSettings();
 }
 
@@ -1899,12 +1901,8 @@ function renderAlert(result) {
   const bg = num($('bgInput').value);
   const { cls, title, sub } = alertForResult(result, bg, state.settings.dia);
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
-  // Hero dose panel and sticky bar carry the same status colour, so the
-  // status stays visible when the banner is scrolled off screen.
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
-  const sticky = $('stickyDoseBar');
-  if (sticky) sticky.className = 'sticky-dose' + (cls ? ' ' + cls : '');
   setText('alertTitle', title);
   setSegmentedText('alertSub', sub);
   renderKetoneCard(bg, result.status);
@@ -1990,7 +1988,7 @@ function showKetoneGuidance(entry) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -2004,7 +2002,7 @@ function hideKetoneGuidance() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -2132,7 +2130,7 @@ function showKetonePrompt(bg) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -2146,7 +2144,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketoneGuidance, #stackingPrompt, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -2256,7 +2254,7 @@ function logKetone(fromPrompt = false) {
   // Guidance is open, so this queues until it is acknowledged.
   queueShareReminder(entry);
   // Dose/IOB are unaffected by a ketone entry; recalculate to prove it
-  // on screen and keep the sticky dose current.
+  // on screen and keep the dose current.
   recalculate();
 }
 
@@ -2285,14 +2283,13 @@ function recalculate() {
   setText('targetBgLabel', result.targetBg.toFixed(1));
   setText('diaLabel', Number(state.settings.dia).toFixed(1));
   // Meal window in force, prominent in the hero panel (and named in
-  // the card title + sticky bar). Derived from the calculation result
+  // the card title). Derived from the calculation result
   // itself, refreshed on every recalculation incl. the 30s tick, so it
   // follows window boundaries and settings changes automatically.
   const mealWindow = mealWindowDisplay(result);
   setText('mealWindowTitle', mealWindow.title);
   setText('mealWindowRange', mealWindow.range);
   setSegmentedText('mealWindowDetail', mealWindow.ratios);
-  setText('stickyWindow', mealWindow.sticky);
   const hero = $('doseHero');
   if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
     hero.setAttribute('aria-label', mealWindow.ariaLabel);
@@ -2322,7 +2319,7 @@ function recalculate() {
     actual.value = suggestion;
     lastSuggestion = suggestion;
   }
-  // No fake 0.00 U dose, and Log stays disabled (inline and sticky)
+  // No fake 0.00 U dose, and Log stays aria-disabled
   // until there is a valid dose, with the reason beside both.
   const logState = doseLogState({
     status: result.status,
@@ -2333,22 +2330,21 @@ function recalculate() {
     maxUnits: LIMITS.units.max
   });
   setText('totalCell', logState.heroText);
-  setText('stickyDose', logState.stickyText);
   $('totalCell')?.classList.toggle('is-empty', logState.empty);
-  $('stickyDose')?.classList.toggle('is-empty', logState.empty);
   const guardActive = Date.now() < logGuardUntil;
-  for (const id of ['logDoseBtn', 'stickyLogBtn']) {
+  for (const id of ['logDoseBtn']) {
     const btn = $(id);
-    if (btn) btn.disabled = guardActive || !logState.canLog;
+    // Never the disabled attribute: a disabled button swallows the
+    // tap silently on iOS, so Log dose looked broken.
+    // aria-disabled keeps the look; the tap always answers with
+    // either logging or a plain explanation.
+    if (btn) {
+      btn.disabled = false;
+      btn.setAttribute('aria-disabled', String(guardActive || !logState.canLog));
+      btn.classList.toggle('is-disabled', guardActive || !logState.canLog);
+    }
   }
   setText('logDoseReason', logState.reason);
-  const stickyReason = $('stickyLogReason');
-  if (stickyReason) {
-    stickyReason.textContent = logState.reason
-      ? logState.reason
-      : '';
-    stickyReason.hidden = !logState.reason;
-  }
   renderExampleSettingsBanner();
   updateIOBDisplay();
   return result;
@@ -2422,9 +2418,13 @@ function updateIOBDisplay() {
 }
 
 function setLogButtonsDisabled(disabled) {
-  for (const id of ['logDoseBtn', 'stickyLogBtn']) {
+  for (const id of ['logDoseBtn']) {
     const btn = $(id);
-    if (btn) btn.disabled = disabled;
+    if (btn) {
+      btn.disabled = false;
+      btn.setAttribute('aria-disabled', String(disabled));
+      btn.classList.toggle('is-disabled', disabled);
+    }
   }
 }
 
@@ -2555,7 +2555,7 @@ function showStackingPrompt(decision) {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -2569,7 +2569,7 @@ function hideStackingPrompt({ returnFocus = true } = {}) {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #installOverlay, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -2606,12 +2606,24 @@ function logDose({ stackingAcknowledged = false } = {}) {
   }
   // Double-tap guard: buttons disable briefly, and an identical dose
   // logged moments ago is refused rather than double-counting IOB.
-  if (Date.now() < logGuardUntil) return;
+  if (Date.now() < logGuardUntil) {
+    toast('That dose was just logged — Undo is showing if it was a mistake');
+    return;
+  }
   const result = recalculate();
-  const units = num($('actualDoseInput').value);
-
+  let units = num($('actualDoseInput').value);
+  // Tapping Log dose with a recommended dose on
+  // screen logs that dose, even if the dose-taken field was cleared.
+  if ((units === null || units <= 0) && result.total > 0 &&
+      result.status !== 'blocked' && result.status !== 'hypo') {
+    units = Number(result.total.toFixed(2));
+    $('actualDoseInput').value = units.toFixed(2);
+    lastSuggestion = units.toFixed(2);
+  }
   if (units === null || units <= 0 || units > LIMITS.units.max) {
     showFieldError('doseError', `Enter a dose between 0 and ${LIMITS.units.max} U`);
+    toast('Enter glucose and carbs first — then Log dose will work', 'error');
+    $('bgInput')?.focus({ preventScroll: false });
     return;
   }
   showFieldError('doseError', '');
@@ -3618,9 +3630,19 @@ function renderCloudSync() {
         ? `Details (safe to screenshot): ${cloudErrorDetail}` : '';
     }
   }
-  for (const id of ['cloudSetupBtn', 'cloudJoinBtn']) {
+  for (const id of ['cloudSetupBtn', 'cloudJoinBtn', 'cloudFoundJoinBtn', 'cloudStartNewBtn']) {
     const btn = $(id);
     if (btn) btn.disabled = cloudBusy || cloudTestRunning;
+  }
+  // Existing files found for this Google account: Join is the
+  // primary (only obvious) route; creating new is demoted behind
+  // the found panel's explicit secondary button.
+  const foundPanel = $('cloudFoundPanel');
+  const showFound = Boolean(!cloudState.enabled && cloudFoundFiles && cloudFoundFiles.found);
+  if (foundPanel) foundPanel.hidden = !showFound;
+  for (const id of ['cloudSetupLabel', 'cloudSetupBtn', 'cloudJoinLabel', 'cloudJoinBtn']) {
+    const node = $(id);
+    if (node) node.hidden = showFound;
   }
   const testBtn = $('cloudTestBtn');
   if (testBtn) {
@@ -3720,25 +3742,28 @@ function saveCloudSetupProgress(progress) {
 
 const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
 
+const GOOGLE_PICKER_SRC = 'https://apis.google.com/js/api.js';
+
 function loadGoogleScriptOnce(src) {
+  const label = src === GOOGLE_PICKER_SRC ? 'Google file picker' : 'Google sign-in';
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
     const timer = setTimeout(() => {
       script.remove();
-      const error = new Error('Google sign-in took too long to load.');
+      const error = new Error(`${label} took too long to load.`);
       error.code = 'signin-load';
-      error.detail = 'loading Google sign-in script timed out';
+      error.detail = `loading ${label} script timed out`;
       reject(error);
     }, 15000);
     script.onload = () => { clearTimeout(timer); resolve(); };
     script.onerror = () => {
       clearTimeout(timer);
       script.remove();
-      const error = new Error('Google sign-in could not load.');
+      const error = new Error(`${label} could not load.`);
       error.code = 'signin-load';
-      error.detail = 'loading Google sign-in script failed';
+      error.detail = `loading ${label} script failed`;
       reject(error);
     };
     document.head.append(script);
@@ -3767,6 +3792,15 @@ function loadGoogleScript(src) {
         }
       }
       delete googleScriptPromises[src];
+      if (src === GOOGLE_PICKER_SRC) {
+        const error = new Error(
+          'The Google file picker could not load on this device. Nothing was changed. ' +
+          'Tap Join again to retry — if family sync files are already visible to this ' +
+          'Google account, GlycoBalance joins those without the picker.');
+        error.code = 'picker-load';
+        error.detail = 'loading Google file picker script failed after 3 attempts';
+        throw error;
+      }
       if (src === GOOGLE_GSI_SRC) {
         const info = googleSignInErrorInfo('script_load');
         const error = new Error(info.message);
@@ -3845,6 +3879,26 @@ function preloadGoogleSignIn() {
   loadGoogleScript(GOOGLE_GSI_SRC)
     .then(() => { ensureGoogleTokenClient(); })
     .catch(() => { /* reported properly on the tap */ });
+}
+
+/** Warm the Picker script on Sync open so Join does not stall on it. */
+function preloadGooglePicker() {
+  if (cloudState.enabled) return;
+  loadGoogleScript(GOOGLE_PICKER_SRC).catch(() => { /* reported on tap */ });
+}
+
+/**
+ * After sign-in, check for sync files already visible to this
+ * Google account and remember them for steering. Returns the
+ * findExistingCloudFiles result. Throws on Drive failure so the
+ * caller stops with a persistent error instead of creating
+ * duplicates blind.
+ */
+async function checkExistingCloudFiles() {
+  const existing = await findExistingCloudFiles(cloudDrive());
+  cloudFoundFiles = existing.found ? existing : null;
+  renderCloudSync();
+  return existing;
 }
 
 /**
@@ -3962,7 +4016,7 @@ function scheduleCloudSync(delay = 3000) {
   cloudSyncTimer = setTimeout(() => runCloudSync(), delay);
 }
 
-async function setupCloudSync() {
+async function setupCloudSync({ forceNew = false } = {}) {
   if (cloudBusy) return;
   clearCloudError();
   setCloudProgress('Setting up cloud sync — step 1 of 3: sign in with Google.');
@@ -3975,6 +4029,26 @@ async function setupCloudSync() {
     setCloudProgress(null);
     setCloudError(error, 'Google sign-in did not finish.');
     return;
+  }
+  if (!forceNew) {
+    setCloudProgress('Checking whether family sync files already exist in this Google account…');
+    let existing;
+    try {
+      existing = await checkExistingCloudFiles();
+    } catch (error) {
+      setCloudProgress(null);
+      setCloudError(error, 'Could not check Google Drive for existing family sync files. Nothing was created — tap Set up again to retry.');
+      return;
+    }
+    if (decideCloudStart({ existing, intent: 'setup' }) === 'join-found') {
+      setCloudProgress(
+        'Family sync files already exist in this Google account, so this device ' +
+        'should join that family sync instead of starting a new one. Tap ' +
+        '“Join this family sync” below.');
+      renderCloudSync();
+      $('cloudFoundPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
   }
   setCloudProgress('Setting up cloud sync — step 2 of 3: choose the family passphrase.');
   const prompt = await promptPassphrase({
@@ -4025,38 +4099,87 @@ async function setupCloudSync() {
   }
 }
 
+function cleanupPickerOverlay() {
+  // A Picker that fails to initialise can leave its grey overlay
+  // ("ghosted over") covering the app with no callback. Remove any
+  // leftover Picker DOM so the app is usable again.
+  document.querySelectorAll('.picker-dialog, .picker-dialog-bg, .picker-dialog-shim')
+    .forEach((node) => node.remove());
+}
+
 async function pickDriveFiles({ multi = true } = {}) {
   await requestGoogleToken({ interactive: true });
-  await loadGoogleScript('https://apis.google.com/js/api.js');
-  await new Promise((resolve, reject) => {
-    window.gapi.load('picker', { callback: resolve, onerror: reject });
+  await loadGoogleScript(GOOGLE_PICKER_SRC);
+  await withCloudTimeout(
+    new Promise((resolve, reject) => {
+      if (!window.gapi?.load) {
+        reject(new Error('Google file picker is not available.'));
+        return;
+      }
+      window.gapi.load('picker', { callback: resolve, onerror: reject });
+    }),
+    15000,
+    'The Google file picker took too long to open. Nothing was changed — tap Join again to retry.',
+    'picker-load'
+  ).catch((error) => {
+    cleanupPickerOverlay();
+    if (error && error.code) throw error;
+    const wrapped = new Error(
+      'The Google file picker could not open on this device. Nothing was changed — tap Join again to retry.');
+    wrapped.code = 'picker-load';
+    wrapped.detail = 'picker library failed to initialise';
+    throw wrapped;
   });
   const token = cloudToken.get();
   if (!token || !window.google?.picker) {
-    throw new Error('Google file picker is not available. Sign in again and try again.');
+    cleanupPickerOverlay();
+    const error = new Error(
+      'The Google file picker is not available on this device. Nothing was changed — tap Join again to retry.');
+    error.code = 'picker-load';
+    error.detail = 'picker unavailable after load';
+    throw error;
   }
-  return new Promise((resolve) => {
-    const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+  return withCloudTimeout(new Promise((resolve) => {
+    const picker = window.google.picker;
+    // Two views: files shared with this account AND files this
+    // account owns. Owned-only or shared-only filtering left the
+    // owner (same account as the first phone) staring at an empty
+    // or ghosted picker with their own files hidden.
+    const sharedView = new picker.DocsView(picker.ViewId.DOCS)
       .setMimeTypes('application/json')
       .setSelectFolderEnabled(false)
       .setOwnedByMe(false)
       .setQuery('GlycoBalance');
-    const builder = new window.google.picker.PickerBuilder()
-      .addView(view)
+    const ownView = new picker.DocsView(picker.ViewId.DOCS)
+      .setMimeTypes('application/json')
+      .setSelectFolderEnabled(false)
+      .setOwnedByMe(true)
+      .setQuery('GlycoBalance');
+    const builder = new picker.PickerBuilder()
+      .addView(sharedView)
+      .addView(ownView)
       .setOAuthToken(token)
       .setOrigin(window.location.origin)
       .setDeveloperKey(GOOGLE_API_KEY)
       .setAppId(GOOGLE_APP_ID)
       .setTitle(multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
       .setCallback((data) => {
-        if (data.action === window.google.picker.Action.PICKED) {
+        if (data.action === picker.Action.PICKED) {
+          cleanupPickerOverlay();
           resolve((data.docs || []).map((doc) => ({ id: doc.id, name: doc.name || '' })));
-        } else if (data.action === window.google.picker.Action.CANCEL) {
+        } else if (data.action === picker.Action.CANCEL) {
+          cleanupPickerOverlay();
           resolve([]);
         }
       });
-    if (multi) builder.enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED);
+    if (multi) builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
     builder.build().setVisible(true);
+  }), 180000,
+  'The Google file picker did not finish. Nothing was changed — tap Join again to retry. ' +
+  'If it keeps happening, the family sync files may need sharing with this Google account first.',
+  'picker-timeout').catch((error) => {
+    cleanupPickerOverlay();
+    throw error;
   });
 }
 
@@ -4075,16 +4198,42 @@ function identifyPickedFiles(docs) {
 async function joinCloudSync() {
   if (cloudBusy) return;
   clearCloudError();
-  setCloudProgress('Joining family cloud sync — step 1 of 3: sign in and pick the shared GlycoBalance files.');
-  let docs;
+  setCloudProgress('Joining family cloud sync — step 1 of 3: sign in and check for family sync files.');
+  let docs = null;
+  cloudBusy = true;
+  renderCloudSync();
   try {
-    docs = await pickDriveFiles({ multi: true });
+    // Token request starts in the tap gesture where possible.
+    await requestGoogleToken({ interactive: true });
+    // Files already visible to this account (same account as the
+    // first phone, or previously picked) join directly — no
+    // Picker needed, so no picker ghosting can strand the join.
+    const existing = await checkExistingCloudFiles();
+    if (decideCloudStart({ existing, intent: 'join' }) === 'join-found') {
+      docs = [existing.main, existing.glucose].filter(Boolean)
+        .map((f) => ({ id: f.id, name: f.name || '' }));
+      setCloudProgress('Family sync files found in this Google account — joining those.');
+    } else {
+      setCloudProgress(
+        'No family sync files are visible to this Google account yet, so the ' +
+        'Google file picker will open — pick the shared GlycoBalance files.');
+      docs = await pickDriveFiles({ multi: true });
+    }
   } catch (error) {
     setCloudProgress(null);
-    setCloudError(error, 'Could not open the Google file picker.');
+    setCloudError(error, 'Could not start joining family cloud sync.');
+    return;
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+  }
+  if (!docs.length) {
+    setCloudProgress(null);
+    setCloudError(
+      new Error('No files were picked, so nothing was joined and nothing changed. Tap Join family cloud sync to try again.'),
+      'Join cancelled.');
     return;
   }
-  if (!docs.length) { setCloudProgress(null); return; }
   const { main, glucose } = identifyPickedFiles(docs);
   if (!main) {
     setCloudProgress(null);
@@ -4421,7 +4570,16 @@ function bindCloudSync() {
     if (clear) clear.hidden = true;
     renderCloudTestResults();
   });
-  $('cloudSetupBtn')?.addEventListener('click', setupCloudSync);
+  $('cloudSetupBtn')?.addEventListener('click', () => setupCloudSync());
+  $('cloudFoundJoinBtn')?.addEventListener('click', joinCloudSync);
+  $('cloudStartNewBtn')?.addEventListener('click', () => {
+    const ok = window.confirm(
+      'Family sync files already exist in this Google account.\n\n' +
+      'Starting a new family creates a separate sync and this device will not ' +
+      'join the existing family. Only do this if those files belong to a ' +
+      'different family or an old test.\n\nStart a new family instead?');
+    if (ok) setupCloudSync({ forceNew: true });
+  });
   $('cloudJoinBtn')?.addEventListener('click', joinCloudSync);
   $('cloudSyncNowBtn')?.addEventListener('click', () => runCloudSync({ interactive: true, announce: true }));
   $('cloudSignInBtn')?.addEventListener('click', async () => {
@@ -5009,7 +5167,6 @@ function bindCalculator() {
   $('ketoneGuidanceUndo').addEventListener('click', undoLog);
   document.addEventListener('keydown', onGuidanceKeydown, true);
   $('logDoseBtn').addEventListener('click', () => logDose());
-  $('stickyLogBtn').addEventListener('click', () => logDose());
   $('stackingCancelBtn').addEventListener('click', () => hideStackingPrompt());
   $('stackingConfirmBtn').addEventListener('click', confirmStackingAndLog);
   $('undoLogBtn').addEventListener('click', undoLog);
@@ -5367,7 +5524,7 @@ function showSetupOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #installOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -5381,7 +5538,7 @@ function hideSetupOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #installOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #installOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }
@@ -5612,7 +5769,7 @@ function showDisclaimerOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = true;
   }
@@ -5626,7 +5783,7 @@ function hideDisclaimerOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #ketoneGuidance, #ketonePrompt, #stackingPrompt, #installOverlay, #setupOverlay'
   )) {
     node.inert = false;
   }
@@ -5751,7 +5908,7 @@ function showInstallOverlay() {
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = true;
   }
@@ -5765,7 +5922,7 @@ function hideInstallOverlay() {
   document.documentElement.classList.remove('guidance-open');
   document.body.classList.remove('guidance-open');
   for (const node of document.querySelectorAll(
-    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #stickyDoseBar, #confirmDialog, #setupOverlay, #disclaimerOverlay'
+    '.skip-link, .top-nav, #toast, #main, #undoBar, #shareReminder, #confirmDialog, #setupOverlay, #disclaimerOverlay'
   )) {
     node.inert = false;
   }

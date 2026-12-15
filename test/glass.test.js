@@ -30,7 +30,7 @@ test('glass: frosted cards over a tinted backdrop, both themes', () => {
   assert.match(glass, /\.card \{[^}]*-webkit-backdrop-filter: blur\(20px\) saturate\(160%\);/s);
   assert.match(glass, /\.card \{[^}]*inset 0 1px 0 var\(--glass-highlight\)/s);
   // Floating bars share the glass treatment.
-  assert.match(glass, /\.sticky-dose, \.undo-bar, \.share-reminder/);
+  assert.match(glass, /\.undo-bar, \.share-reminder/);
 });
 
 test('glass: safety surfaces stay solid, warning cards keep identity', () => {

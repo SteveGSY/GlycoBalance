@@ -19,7 +19,7 @@ test('recommended dose is one summary card: window, dose, breakdown, ratios', ()
   }
   // Each fact once in the dose area: no duplicate badge or ratio notes.
   assert.doesNotMatch(html, /activeWindowBadge|icrUsed|isfUsed|dose-table/);
-  assert.equal((html.match(/Recommended dose/g) || []).length, 3); // comment + card + sticky bar
+  assert.equal((html.match(/Recommended dose/g) || []).length, 2); // comment + card
 });
 
 test('dose is the single dominant element, breakdown values aligned', () => {
@@ -49,8 +49,8 @@ test('mealWindowDisplay splits range and ratios for the card head/foot', () => {
   assert.match(allDay.ratios, /^Same ratios all day · /);
 });
 
-test('sticky bar dose announcement and status painting preserved', () => {
-  assert.match(html, /id="stickyDose" aria-live="polite" aria-atomic="true"/);
+test('dose announcement and status painting preserved, no floating bar', () => {
+  assert.doesNotMatch(html, /stickyDoseBar/);
   assert.match(ui, /hero\.className = 'dose-hero' \+ \(cls \? ' ' \+ cls : ''\);/);
   assert.match(ui, /setText\('mealWindowRange', mealWindow\.range\);/);
   assert.match(ui, /setSegmentedText\('mealWindowDetail', mealWindow\.ratios\);/);

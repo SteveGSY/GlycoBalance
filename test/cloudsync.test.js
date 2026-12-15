@@ -12,10 +12,12 @@ import {
   cloudStatusText,
   createCloudFiles,
   decideCloudSettings,
+  decideCloudStart,
   decryptCloudEnvelope,
   deriveMasterSecret,
   googleSignInErrorInfo,
   encryptCloudEnvelope,
+  findExistingCloudFiles,
   joinedCloudState,
   loadCloudState,
   newFamilySalt,
@@ -27,7 +29,8 @@ import {
   saveCloudState,
   syncCloudOnce,
   tokenResponseGrantsDriveScope,
-  validateCloudMainPlaintext
+  validateCloudMainPlaintext,
+  withCloudTimeout
 } from '../src/cloudsync.js';
 import { defaultState, defaultSyncState } from '../src/state.js';
 import { sharedSettingsHash } from '../src/familyshare.js';
@@ -807,9 +810,54 @@ test('cloud: persistent banner, preload, synchronous token, setup avoids Picker'
   // Guided progress for setup and join.
   assert.match(ui, /step 1 of 3: sign in with Google/);
   assert.match(ui, /step 3 of 3: creating your encrypted files/);
-  assert.match(ui, /step 1 of 3: sign in and pick/);
+  assert.match(ui, /step 1 of 3: sign in and check for family sync files/);
   // Dexcom disconnect only wipes the Dexcom login.
   const disconnect = ui.slice(ui.indexOf('function disconnectDexcom'),
     ui.indexOf('function onDexcomShareToggle'));
   assert.doesNotMatch(disconnect, /clearCloudState|clearGlucoseHistory/);
+});
+
+
+test('existing sync files steer to join, never silent new setup', async () => {
+  const drive = {
+    async findFilesByName(name) {
+      if (name.includes('family')) return [
+        { id: 'old-main', name, modifiedTime: '2026-12-14T00:00:00Z' },
+        { id: 'new-main', name, modifiedTime: '2026-12-15T00:00:00Z' }
+      ];
+      return [{ id: 'glucose-1', name, modifiedTime: '2026-12-15T00:00:00Z' }];
+    }
+  };
+  const existing = await findExistingCloudFiles(drive);
+  assert.equal(existing.found, true);
+  assert.equal(existing.main.id, 'new-main');
+  assert.equal(existing.glucose.id, 'glucose-1');
+  assert.equal(decideCloudStart({ existing, intent: 'setup' }), 'join-found');
+  assert.equal(decideCloudStart({ existing, intent: 'join' }), 'join-found');
+  assert.equal(decideCloudStart({ existing, intent: 'setup', forceNew: true }), 'create-new');
+  const none = { found: false, main: null, glucose: null };
+  assert.equal(decideCloudStart({ existing: none, intent: 'join' }), 'picker-join');
+  assert.equal(decideCloudStart({ existing: none, intent: 'setup' }), 'create');
+});
+
+test('cloud timeout rejects plainly instead of hanging ghosted', async () => {
+  await assert.rejects(
+    withCloudTimeout(new Promise(() => {}), 20, 'Picker did not finish.', 'picker-timeout'),
+    (error) => error.code === 'picker-timeout' && /did not finish/.test(error.message));
+  assert.equal(await withCloudTimeout(Promise.resolve(7), 1000, 'x'), 7);
+});
+
+test('join checks existing files before picker and picker cannot ghost', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const join = ui.slice(ui.indexOf('async function joinCloudSync'));
+  assert.ok(join.indexOf('checkExistingCloudFiles') < join.indexOf('pickDriveFiles({ multi: true })'));
+  assert.match(ui, /cleanupPickerOverlay/);
+  assert.match(ui, /picker-dialog-bg/);
+  assert.match(ui, /setOwnedByMe\(false\)/);
+  assert.match(ui, /setOwnedByMe\(true\)/);
+  assert.match(ui, /preloadGooglePicker/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /cloudFoundPanel/);
+  assert.match(html, /Join this family sync/);
+  assert.match(html, /Start a new family instead/);
 });

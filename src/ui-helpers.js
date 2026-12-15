@@ -400,6 +400,14 @@ export function exampleChartSvg(kind = 'data') {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.39.0',
+    summary:
+      'Joining family sync is foolproof: GlycoBalance checks for existing ' +
+      'sync files after sign-in and joins those instead of starting new, ' +
+      'and the Google file picker can no longer leave the app ghosted over. ' +
+      'The floating dose bar is removed for a neater one-screen calculator; Log dose is big in the dose card and always answers a tap.'
+  },
+  {
     version: '4.38.1',
     summary:
       'Phone layout fix: the app header now sits clear of the iPhone ' +

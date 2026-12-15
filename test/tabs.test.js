@@ -88,7 +88,7 @@ test('routing: reminder tap and share-target import open the Sync tab', () => {
   assert.ok(!shareTarget.slice(0, 900).includes("switchTab('log')"));
   // Sticky dose bar remains Calculator-only; settings auto-save on
   // leave is untouched by the extra tab.
-  assert.match(ui, /sticky\.hidden = tab !== 'calc';/);
+  assert.doesNotMatch(ui, /stickyDoseBar/);
   assert.match(ui, /currentTab === 'settings' && tab !== 'settings' && settingsDirty\(\)/);
   // Share message directions point at the Sync tab now.
   const family = readFileSync(new URL('../src/familyshare.js', import.meta.url), 'utf8');

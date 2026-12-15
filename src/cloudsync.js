@@ -1377,6 +1377,57 @@ export async function createCloudFiles({
   });
 }
 
+/** Race a promise against a timeout; rejects with a plain error. */
+export function withCloudTimeout(promise, ms, message, code = 'timeout') {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(message);
+      error.code = code;
+      error.detail = `timed out after ${Math.round(ms / 1000)}s`;
+      reject(error);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+const newestFirst = (files) => (files || [])
+  .filter((f) => f && f.id)
+  .slice()
+  .sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
+
+/**
+ * Look for existing GlycoBalance sync files this Google account can
+ * already let the app see (created by the app for this account, or
+ * previously picked). drive.file cannot see files merely shared to
+ * the account until they are picked once in the Picker — callers
+ * must fall back to the Picker when this finds no main file.
+ */
+export async function findExistingCloudFiles(drive) {
+  const mains = newestFirst(await drive.findFilesByName(CLOUD_MAIN_FILE_NAME));
+  const glucoses = newestFirst(await drive.findFilesByName(CLOUD_GLUCOSE_FILE_NAME));
+  return {
+    main: mains[0] || null,
+    glucose: glucoses[0] || null,
+    mains,
+    glucoses,
+    found: mains.length > 0
+  };
+}
+
+/**
+ * Steering decision after sign-in. Existing main file always wins:
+ * join it, never silently create a second family. No visible main
+ * file: Join intent goes to the Picker (shared files are invisible
+ * until picked); Setup intent may create. Explicit start-new is
+ * the only override, and the UI must warn before using it.
+ */
+export function decideCloudStart({ existing, intent, forceNew = false } = {}) {
+  if (forceNew) return 'create-new';
+  if (existing && existing.found) return 'join-found';
+  return intent === 'join' ? 'picker-join' : 'create';
+}
+
 /**
  * Download and unlock a shared main file for the join preview.
  * Wrong passphrase throws before anything merges.

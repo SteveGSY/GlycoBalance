@@ -160,7 +160,7 @@ test('forced prompt is a full-screen modal and dose logging is guarded', () => {
   assert.match(ui, /ketoneCheckRequired\(bg, result\.status, ketoneRequirement\)/);
   assert.match(ui, /showKetonePrompt\(bg\)/);
   assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
-  assert.match(ui, /\$\('stickyLogBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
+  assert.doesNotMatch(ui, /stickyLogBtn/);
   assert.match(ui, /syncKetoneRequirement\(ketoneRequirement, bg, status\)/);
   assert.match(ui, /satisfyKetoneCheck\(bg, result\.status, entry\.id, 'ketone'\)/);
   assert.match(ui, /satisfyKetoneCheck\(bg, result\.status, entry\.id, 'ketone-declined'\)/);

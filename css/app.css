@@ -1102,59 +1102,10 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .stepper-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* Room so the fixed dose bar never covers the last card. */
-#view-calc { padding-bottom: 104px; }
+#view-calc { padding-bottom: 16px; }
 
-.sticky-dose {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom) + 10px);
-  width: min(calc(100vw - 24px), calc(var(--max-width) - 32px));
-  z-index: 1500;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 12px 12px 12px 18px;
-}
-.sticky-dose[hidden] { display: none; }
 /* Status edge + dose colour follow the banner, so status stays visible
    while scrolling. Dose text colours are the AA-on-surface variants. */
-.sticky-dose.in-range { border-top: 6px solid var(--status-in-range-bg); }
-.sticky-dose.in-range .sticky-dose-value { color: var(--status-in-range-text); }
-.sticky-dose.below-target { border-top: 6px solid var(--status-below-target-bg); }
-.sticky-dose.below-target .sticky-dose-value { color: var(--status-below-target-text); }
-.sticky-dose.high { border-top: 6px solid var(--status-high-bg); }
-.sticky-dose.high .sticky-dose-value { color: var(--status-high-text); }
-.sticky-dose.hypo { border-top: 6px solid var(--status-hypo-bg); }
-.sticky-dose.hypo .sticky-dose-value { color: var(--status-hypo-text); }
-.sticky-dose.ketone { border-top: 6px solid var(--status-ketone-bg); }
-.sticky-dose.ketone .sticky-dose-value { color: var(--status-ketone-text); }
-.sticky-dose-main { display: flex; flex-direction: column; min-width: 0; }
-.sticky-dose-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-#stickyWindow {
-  font-size: 0.95rem;
-  font-weight: 850;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  color: var(--text);
-}
-.sticky-dose-value { font-size: 1.65rem; font-weight: 800; color: var(--accent); line-height: 1.15; white-space: nowrap; }
-.sticky-log-btn { width: auto; flex: 0 0 auto; min-height: 48px; padding: 12px 20px; }
 
 .undo-bar {
   position: fixed;
@@ -1192,7 +1143,7 @@ dialog p { margin: 0 0 16px; font-size: 0.86rem; color: var(--text-secondary); }
 .settings-error:empty { display: none; }
 
 @media print {
-  .sticky-dose, .undo-bar, .stepper-btn { display: none !important; }
+  .undo-bar, .stepper-btn { display: none !important; }
 }
 
 /* 12. Ketone log + guidance --------------------------------------------------
@@ -1714,7 +1665,7 @@ p, .share-note, .safety-note, .ketone-intro, .install-intro,
 
 /* Value + unit always stay together. */
 .dose-breakdown dd,
-.stat-value, .iob-value, .dose-hero-value, .sticky-dose-value,
+.stat-value, .iob-value, .dose-hero-value-value,
 .log-main, .local-pill, #liveClock, .badge-uk { white-space: nowrap; }
 
 /* Buttons: centred, balanced labels, never hyphenated or cramped. */
@@ -1775,7 +1726,6 @@ p, .share-note, .safety-note, .ketone-intro, .install-intro,
 .slot-top .btn-danger { flex: 0 0 auto; }
 
 /* Sticky bar / undo / share reminder: label truncates, dose never wraps. */
-.sticky-dose-main { min-width: 0; flex: 1 1 auto; }
 .undo-bar > span, .share-reminder > span { min-width: 0; text-wrap: balance; }
 
 /* Narrow phones (~320–430px): stack paired button rows and the
@@ -1889,7 +1839,7 @@ input, select, textarea {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 /* Floating bars join the glass family; their status edges stay solid. */
-.sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card {
+.undo-bar, .share-reminder, .install-bar, .install-card {
   background: linear-gradient(150deg, var(--glass-hi), var(--glass-lo));
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
@@ -1968,12 +1918,12 @@ dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
 /* Fallbacks: no backdrop-filter, or reduced transparency preferred —
    solid surfaces, same titles, same contrast. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card {
+  .card, .undo-bar, .share-reminder, .install-bar, .install-card {
     background: var(--surface-solid);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar, .install-card, .top-nav {
+  .card, .undo-bar, .share-reminder, .install-bar, .install-card, .top-nav {
     background: var(--surface-solid);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1981,7 +1931,7 @@ dialog h2 { font-size: 1.2rem; font-weight: 850; letter-spacing: -0.015em; }
   .stat, .slot-box, .segmented, .sync-setting-change { background: var(--surface-2); }
 }
 @media print {
-  .card, .sticky-dose, .undo-bar, .share-reminder, .install-bar {
+  .card, .undo-bar, .share-reminder, .install-bar {
     background: #fff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -2226,8 +2176,6 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
 html[data-text-size="large"] { font-size: 112.5%; }
 html[data-text-size="extra-large"] { font-size: 125%; }
 html[data-text-size="extra-large"] .nav-btn { white-space: normal; line-height: 1.1; }
-html[data-text-size="extra-large"] .sticky-dose { flex-wrap: wrap; }
-html[data-text-size="extra-large"] .sticky-log-btn { flex: 1 1 100%; }
 html[data-text-size="extra-large"] .grid-calc-inputs,
 html[data-text-size="extra-large"] .grid-2 { grid-template-columns: minmax(0, 1fr); }
 html[data-text-size="extra-large"] .stat-row,
@@ -2301,11 +2249,8 @@ html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overf
 
 /* Dose hero / sticky empty state + log reasons. */
 .dose-hero-value.is-empty { font-size: 1.45rem; line-height: 1.25; text-align: center; }
-.sticky-dose-value.is-empty { font-size: 1.02rem; white-space: normal; line-height: 1.25; }
 .log-dose-reason { font-size: 0.84rem; color: var(--muted); margin: 8px 2px 0; line-height: 1.45; }
 .log-dose-reason:empty { display: none; }
-.sticky-log-reason { display: block; font-size: 0.72rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
-.sticky-log-reason[hidden] { display: none; }
 .slot-flat-note {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 48px; padding: 6px 6px 6px 12px; border: 1px solid var(--border);
@@ -2406,7 +2351,7 @@ html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overf
   .nav-btn { min-height: 54px; font-size: 0.64rem; padding: 6px 1px 5px; gap: 2px; }
   .nav-btn svg { width: 19px; height: 19px; }
   .container { padding: 12px 14px calc(96px + env(safe-area-inset-bottom)); }
-  #view-calc { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  #view-calc { padding-bottom: 16px; }
   .app-header { margin-bottom: 10px; align-items: center; }
   .brand h1 { font-size: 1.08rem; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
   .brand-mark { width: 26px; height: 26px; font-size: 0.8rem; border-radius: 8px; }
@@ -2416,9 +2361,8 @@ html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overf
   .safety-note { padding: 9px 11px; font-size: 0.74rem; margin-bottom: 10px; }
   .alert-banner { padding: 12px 14px; margin-bottom: 10px; }
   .card { padding: 14px; margin-bottom: 12px; }
-  .sticky-dose { bottom: calc(env(safe-area-inset-bottom) + 76px); }
-  .undo-bar { bottom: calc(env(safe-area-inset-bottom) + 168px); }
-  .share-reminder { bottom: calc(env(safe-area-inset-bottom) + 240px); }
+  .undo-bar { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+  .share-reminder { bottom: calc(env(safe-area-inset-bottom) + 156px); }
   .toast { top: calc(env(safe-area-inset-top) + 10px); }
   .settings-jump { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .settings-jump .chip { flex: 0 0 auto; }
@@ -2428,7 +2372,7 @@ html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overf
   .brand h1 { font-size: 1rem; }
 }
 @media print {
-  .top-nav, .sticky-dose, .toast { display: none !important; }
+  .top-nav, .toast { display: none !important; }
 }
 .toast { visibility: hidden; }
 .toast.show { visibility: visible; }
@@ -2502,6 +2446,15 @@ html[data-text-size="extra-large"] .nav-label { white-space: normal; }
   .nav-btn svg { width: 19px; height: 19px; }
   /* Sticky dose bar clears the tab bar (56px + nav padding/border)
      plus the home-indicator inset; calc view keeps room for both. */
-  .sticky-dose { bottom: calc(env(safe-area-inset-bottom) + 82px); }
-  #view-calc { padding-bottom: calc(158px + env(safe-area-inset-bottom)); }
+  #view-calc { padding-bottom: 16px; }
 }
+
+
+/* v4.39.0 Log dose always answers taps. */
+.btn-primary.is-disabled, .btn-primary[aria-disabled="true"] {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+
+/* Dose-card Log button: big and prominent, no floating bar. */
+.log-dose-btn { min-height: 56px; font-size: 1.05rem; width: 100%; }

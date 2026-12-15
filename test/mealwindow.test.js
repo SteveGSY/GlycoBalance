@@ -94,14 +94,14 @@ test('resolveActiveSlot selection metadata matches the slot maths uses', () => {
   assert.equal(resolveActiveSlot(settings, at(12), 'nope').name, 'Lunch');
 });
 
-test('dose summary card and sticky bar carry the meal window prominently', () => {
+test('dose summary card carries the meal window prominently, no floating bar', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
 
   assert.match(html, /id="mealWindowTitle"/);
   assert.match(html, /id="mealWindowDetail"/);
-  assert.match(html, /id="stickyWindow"/);
+  assert.doesNotMatch(html, /id="stickyWindow"/);
   // No duplicate window badge in the card title: the summary card
   // head is the one place the window is named in the dose area.
   assert.doesNotMatch(html, /activeWindowBadge/);
@@ -118,5 +118,5 @@ test('dose summary card and sticky bar carry the meal window prominently', () =>
   // Rendered from the calculation result on every recalculation.
   assert.match(ui, /const mealWindow = mealWindowDisplay\(result\);/);
   assert.match(ui, /setText\('mealWindowTitle', mealWindow\.title\);/);
-  assert.match(ui, /setText\('stickyWindow', mealWindow\.sticky\);/);
+  assert.doesNotMatch(ui, /stickyWindow/);
 });

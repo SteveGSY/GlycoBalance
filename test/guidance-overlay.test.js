@@ -13,7 +13,7 @@ test('ketone guidance is a full-screen modal overlay, not an in-page panel', () 
   // Overlay lives outside <main>, after the sticky dose bar, so it can
   // cover the whole app including nav and sticky bars.
   assert.ok(html.indexOf('id="ketoneGuidance"') > html.indexOf('</main>'));
-  assert.ok(html.indexOf('id="ketoneGuidance"') > html.indexOf('id="stickyDoseBar"'));
+  assert.ok(html.indexOf('id="ketoneGuidance"') > html.indexOf('id="shareReminder"'));
   // Real tap-to-call anchor and big acknowledgement/undo actions.
   assert.match(html, /<a class="ketone-guidance-call" id="ketoneGuidanceCall" href="tel:999"/);
   assert.match(html, /id="ketoneGuidanceDismiss"/);

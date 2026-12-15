@@ -36,9 +36,9 @@ test('edit 3: blank calculator shows no fake 0.00 U and logging is disabled with
   assert.match(blank.reason, /logging will be enabled/);
   assert.doesNotMatch(html, /id="totalCell">0\.00 U/);
   assert.doesNotMatch(html, /id="stickyDose"[^>]*>0\.00 U/);
-  assert.match(html, /id="logDoseBtn" disabled aria-describedby="logDoseReason"/);
-  assert.match(html, /id="stickyLogBtn" disabled aria-describedby="stickyLogReason"/);
-  assert.match(ui, /btn\.disabled = guardActive \|\| !logState\.canLog/);
+  assert.match(html, /id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason"/);
+  assert.doesNotMatch(html, /stickyLogBtn/);
+  assert.match(ui, /btn\.setAttribute\('aria-disabled', String\(guardActive \|\| !logState\.canLog\)\)/);
 });
 
 test('edit 3: valid calculated or typed dose enables logging; hypo/blocked never do', () => {
@@ -53,7 +53,7 @@ test('edit 1/13: tab switch scrolls to top; bottom tab bar on phones, top nav on
   assert.match(ui, /history\.replaceState\(null, '', '#' \+ tab\);\n  window\.scrollTo\(0, 0\);/);
   assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*\.top-nav \{[^}]*position: fixed;[^}]*bottom: 0;/);
   assert.match(css, /padding-bottom: env\(safe-area-inset-bottom\)/);
-  assert.match(css, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 82px\); \}/);
+  assert.doesNotMatch(css, /\.sticky-dose/);
   // Labels kept for all six tabs.
   for (const label of ['Calc', 'Data', 'Insights', 'Log', 'Sync', 'Settings']) {
     assert.match(html, new RegExp(`<span class=\"nav-label\">${label}</span>`));
@@ -147,7 +147,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.38\.1/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.39\.0/);
   assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -220,9 +220,10 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.38.1');
-  assert.match(CHANGELOG[0].summary, /Phone layout fix/);
-  assert.match(CHANGELOG[1].summary, /Sync fix/);
+  assert.equal(CHANGELOG[0].version, '4.39.0');
+  assert.match(CHANGELOG[0].summary, /Joining family sync/);
+  assert.match(CHANGELOG[1].summary, /Phone layout fix/);
+  assert.match(CHANGELOG[2].summary, /Sync fix/);
   assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
   assert.match(html, /id="updateWhatsNew"/);
   assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);
@@ -264,4 +265,18 @@ test('foolproof: error toasts persist with dismiss; no phone-settings workaround
   assert.match(ui, /Nothing was imported and your saved data on this phone is safe/);
   assert.match(ui, /Nothing was saved and manual glucose entry still works\. Next tap:/);
   assert.match(html, /id="setupProgress"/);
+});
+
+
+
+test('no floating dose bar; dose-card Log dose always answers taps', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /stickyDoseBar|stickyLogBtn/);
+  assert.doesNotMatch(ui, /stickyLogBtn|stickyDoseBar/);
+  assert.match(html, /class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true"/);
+  assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
+  assert.match(css, /\.log-dose-btn \{ min-height: 56px;/);
+  assert.match(css, /touch-action: manipulation/);
 });
