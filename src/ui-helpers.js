@@ -23,7 +23,7 @@ const finite = (value) => {
  * dose areas should say. A blank calculator must never show a fake
  * "0.00 U" dose: it says what to enter instead, and logging stays
  * disabled until there is a valid dose (the calculated suggestion, or
- * a dose-actually-taken the user typed themselves).
+ * an adjusted dose the user typed themselves).
  */
 export function doseLogState({
   status = 'neutral',
@@ -55,20 +55,27 @@ export function doseLogState({
       empty: true
     };
   }
-  if (actual !== null && actual > 0 && actual <= maxUnits) {
-    const text = `${calculated > 0 ? calculated.toFixed(2) : actual.toFixed(2)} U`;
-    return { canLog: true, heroText: text, stickyText: text, reason: '', empty: false };
-  }
   if (calculated > 0) {
-    // A calculated dose exists but the dose-taken field was cleared or
-    // typed over with something unusable.
+    // Default: log the recommended Give dose. An adjusted dose is
+    // optional (behind Adjust insulin dose + warning); blank means
+    // recommended, a valid adjusted figure replaces it.
     const text = `${calculated.toFixed(2)} U`;
+    if (actual === null) {
+      return { canLog: true, heroText: text, stickyText: text, reason: '', empty: false, adjusted: false };
+    }
+    if (actual > 0 && actual <= maxUnits) {
+      return {
+        canLog: true, heroText: text, stickyText: text, reason: '', empty: false,
+        adjusted: Math.abs(actual - calculated) > 0.001
+      };
+    }
     return {
       canLog: false,
       heroText: text,
       stickyText: text,
-      reason: 'Enter the dose actually taken (U) to enable logging.',
-      empty: false
+      reason: `Adjusted dose must be between 0 and ${maxUnits} U — or tap Use recommended dose.`,
+      empty: false,
+      adjusted: true
     };
   }
   if (noInputs) {
@@ -84,7 +91,7 @@ export function doseLogState({
     canLog: false,
     heroText: 'No dose to log',
     stickyText: 'No dose to log',
-    reason: 'No dose is calculated from these inputs. Check glucose and carbs, or enter the dose actually taken.',
+    reason: 'No dose is calculated from these inputs. Check glucose and carbs.',
     empty: true
   };
 }
@@ -520,6 +527,13 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.47.1',
+    summary:
+      'Bottom tab buttons now stay inside the screen edge, including Settings. ' +
+      'The dose-actually-taken box is gone: Log dose uses the recommended dose, ' +
+      'with an Adjust insulin dose option and warning if you need to change it.'
+  },
   {
     version: '4.47.0',
     summary:

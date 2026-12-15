@@ -130,3 +130,19 @@ test('invite instructions as numbered steps (v4.42.3)', () => {
   assert.match(css, /\.invite-step\.is-done \.invite-step-num/);
   assert.match(ui, /inviteStep1Done = true/);
 });
+
+test('bottom tab pill stays inside screen edge (v4.47.1)', () => {
+  const fix = css.slice(css.indexOf('v4.47.1 bottom tab edge'));
+  assert.match(fix, /\.top-nav \{[^}]*box-sizing: border-box;[^}]*max-width: 100vw;[^}]*overflow: hidden;/s);
+  assert.match(fix, /\.nav-btn \{[^}]*width: 100%;[^}]*min-width: 0;[^}]*max-width: 100%;[^}]*overflow: hidden;/s);
+  assert.match(fix, /\.nav-label \{[^}]*max-width: 100%;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/s);
+  assert.match(fix, /padding-left: max\(8px, env\(safe-area-inset-left\)\)/);
+  assert.match(fix, /padding-right: max\(8px, env\(safe-area-inset-right\)\)/);
+  assert.match(fix, /html\[data-text-size="extra-large"\] \.nav-label \{[^}]*overflow-wrap: anywhere;/s);
+  // Geometry: six equal columns fit 360/390/430 with 8px bar padding
+  // each side + 2px inner padding + 2px gaps; Settings label fits.
+  for (const w of [360, 390, 430]) {
+    const col = (w - 16 - 4 - 10) / 6;
+    assert.ok(col > 50, `${w}px column ${col}`);
+  }
+});

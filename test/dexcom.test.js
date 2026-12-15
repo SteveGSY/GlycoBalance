@@ -203,7 +203,7 @@ test('dexcom: UI is wired — calculator button, settings card, manual override'
   assert.match(html, /only the main account \(the Google account that set family sync up\) can change or unlink/);
   assert.match(html, /Backups and exports never include the login/);
   // Manual glucose entry and steppers clear the Dexcom badge.
-  assert.match(ui, /clearDexcomBadge\(\);\s*\n\s*recalculate\(\)/);
+  assert.match(ui, /clearDexcomBadge\(\);[\s\S]{0,80}recalculate\(\)/);
   assert.match(ui, /bgStepDown.*clearDexcomBadge/);
   // Clear-all wipes the saved login too.
   assert.match(ui, /clearDexcomLogin\(\);\s*\n\s*dexcomLogin = null;/);

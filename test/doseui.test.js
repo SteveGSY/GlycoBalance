@@ -55,3 +55,19 @@ test('dose announcement and status painting preserved, no floating bar', () => {
   assert.match(ui, /setText\('mealWindowRange', mealWindow\.range\);/);
   assert.match(ui, /setSegmentedText\('mealWindowDetail', mealWindow\.ratios\);/);
 });
+
+test('no dose-actually-taken card; adjust option with warning (v4.47.1)', () => {
+  assert.doesNotMatch(html, /Dose actually taken/);
+  assert.match(html, /id="adjustDoseBtn"[^>]*>Adjust insulin dose</);
+  assert.match(html, /id="adjustDosePanel" hidden>/);
+  assert.match(html, /Warning: this changes the dose from the recommended amount/);
+  assert.match(html, /id="adjustDoseStepDown"/);
+  assert.match(html, /id="adjustDoseStepUp"/);
+  assert.match(html, /id="adjustDoseResetBtn">Use recommended dose</);
+  // Adjust option lives inside the dose card; Log dose is full width.
+  assert.ok(html.indexOf('adjustDoseBtn') < html.indexOf('logDoseBtn'));
+  assert.match(ui, /Tell a grown-up and check with them before changing it/);
+  assert.match(ui, /Warning: this is an adjusted dose/);
+  assert.match(ui, /function resetDoseAdjustment\(\)/);
+  assert.match(css, /\.adjust-dose-panel\[hidden\] \{ display: none; \}/);
+});

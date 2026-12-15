@@ -2914,3 +2914,48 @@ html[data-text-size="extra-large"] body{font-size:1.15rem}
 .settings-group-label{grid-column:1/-1;font-weight:850;color:var(--muted);font-size:.82em;letter-spacing:.04em;text-transform:uppercase;margin-top:6px}
 .settings-group-label:first-child{margin-top:0}
 .dose-entered-title{margin:10px 0 6px;font-weight:800;color:var(--muted);font-size:.9em;text-align:center}
+
+/* v4.47.1 bottom tab edge + adjust-dose option --------------------
+   Stephen's screenshot: selected Settings pill clipped at the right
+   screen edge. Long nowrap labels (Settings/Insights, larger text)
+   could overflow their equal grid column. Every tab now stays
+   inside its column and the bar keeps clear side padding. */
+.top-nav { box-sizing: border-box; max-width: 100vw; overflow: hidden; }
+.nav-inner { box-sizing: border-box; width: 100%; min-width: 0; }
+.nav-btn { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+.nav-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 700px) {
+  .top-nav {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+  .nav-inner { padding: 8px 2px 6px; gap: 2px; }
+  .nav-btn { padding-left: 0; padding-right: 0; letter-spacing: 0; }
+  .nav-label { font-size: 0.62rem; }
+}
+@media (max-width: 380px) {
+  .nav-label { font-size: 0.58rem; }
+}
+html[data-text-size="extra-large"] .nav-label {
+  font-size: 0.56rem; white-space: normal; overflow-wrap: anywhere;
+}
+/* Adjust insulin dose: discreet link in the dose card, warning-led
+   panel only when opened. No standalone dose-actually-taken card. */
+.adjust-dose-link {
+  appearance: none; border: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 0.86rem; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+  min-height: 44px; padding: 8px 12px; margin: 6px auto 0;
+  display: block; cursor: pointer;
+}
+.adjust-dose-link[hidden], .adjust-dose-panel[hidden] { display: none; }
+.adjust-dose-panel {
+  margin-top: 10px; padding: 12px; text-align: left;
+  border: 2px solid var(--amber); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--amber) 14%, var(--surface-solid));
+  color: var(--text);
+}
+.adjust-dose-warning { margin: 0 0 10px; font-weight: 700; line-height: 1.45; }
+.adjust-dose-reset { width: 100%; margin-top: 10px; }
+
+.log-dose-btn { margin-top: 12px; }

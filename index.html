@@ -237,18 +237,25 @@
             </div>
           </dl>
           <p class="meal-window-detail" id="mealWindowDetail" hidden>—</p>
+          <button type="button" class="adjust-dose-link" id="adjustDoseBtn" aria-expanded="false" aria-controls="adjustDosePanel" hidden>Adjust insulin dose</button>
+          <div class="adjust-dose-panel" id="adjustDosePanel" hidden>
+            <p class="adjust-dose-warning" id="adjustDoseWarning" role="alert">Warning: this changes the dose from the recommended amount. Only adjust it if that is part of your agreed plan — if unsure, check with your diabetes team.</p>
+            <div class="field">
+              <label for="actualDoseInput">Adjusted insulin dose (U)</label>
+              <div class="stepper">
+                <button type="button" class="stepper-btn" id="adjustDoseStepDown" aria-label="Decrease adjusted dose">−</button>
+                <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="—" autocomplete="off" aria-describedby="doseError adjustDoseWarning" />
+                <button type="button" class="stepper-btn" id="adjustDoseStepUp" aria-label="Increase adjusted dose">+</button>
+              </div>
+              <span class="field-error" id="doseError" role="alert"></span>
+            </div>
+            <button type="button" class="btn-secondary adjust-dose-reset" id="adjustDoseResetBtn">Use recommended dose</button>
+          </div>
         </div>
 
         <p class="field-error" id="calcWarning" role="status"></p>
 
-        <div class="grid-2 mt-3 align-end">
-          <div class="field">
-            <label for="actualDoseInput">Dose actually taken (U)</label>
-            <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="—" autocomplete="off" aria-describedby="doseError" />
-            <span class="field-error" id="doseError" role="alert"></span>
-          </div>
-          <button type="button" class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason">Log dose</button>
-        </div>
+        <button type="button" class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason">Log dose</button>
         <p class="log-dose-reason" id="logDoseReason" role="status">Use the glucose and carbs boxes above — then you can log the dose.</p>
       </div>
 
@@ -256,7 +263,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.47.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.47.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.47.1. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.47.1</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -902,14 +909,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.47.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.47.1</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.47.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.47.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

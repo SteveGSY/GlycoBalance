@@ -1043,6 +1043,7 @@ async function fetchDexcomGlucose() {
     dexcomReading = reading;
     storeFetchedReadings([reading]);
     $('bgInput').value = reading.mmolText;
+    resetDoseAdjustment();
     showFieldError('bgError', '');
     renderDexcomStatus();
     recalculate();
@@ -1990,7 +1991,7 @@ function clearCalculatorInputs() {
     if (input) input.value = '';
   }
   clearDexcomBadge();
-  lastSuggestion = '';
+  resetDoseAdjustment();
   showFieldError('bgError', '');
   showFieldError('carbsError', '');
   showFieldError('doseError', '');
@@ -2011,6 +2012,7 @@ function renderQuickCarbs() {
       const input = $('carbsInput');
       const current = num(input.value) ?? 0;
       input.value = String(Math.min(LIMITS.carbs.max, current + preset.carbs));
+      resetDoseAdjustment();
       recalculate();
     });
     row.append(btn);
@@ -2020,7 +2022,7 @@ function renderQuickCarbs() {
     className: 'chip chip-clear',
     textContent: 'Clear glucose + carbs'
   });
-  clear.setAttribute('aria-label', 'Clear blood glucose, carbohydrates and dose actually taken');
+  clear.setAttribute('aria-label', 'Clear blood glucose, carbohydrates and any adjusted dose');
   clear.addEventListener('click', clearCalculatorInputs);
   row.append(clear);
   const hypoBtn=$('hypoTreatBtn');
@@ -2422,6 +2424,17 @@ function renderExampleSettingsBanner() {
   });
 }
 
+function resetDoseAdjustment() {
+  const panel = $('adjustDosePanel');
+  const btn = $('adjustDoseBtn');
+  if (panel) panel.hidden = true;
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  const actual = $('actualDoseInput');
+  if (actual) actual.value = '';
+  lastSuggestion = '';
+  showFieldError('doseError', '');
+}
+
 function recalculate() {
   const result = calculateBolus(
     {
@@ -2524,6 +2537,20 @@ function recalculate() {
     }
   }
   setText('logDoseReason', logState.reason);
+  const adjustBtn = $('adjustDoseBtn');
+  const adjustPanel = $('adjustDosePanel');
+  const canAdjust = result.total > 0 && result.status !== 'blocked' && result.status !== 'hypo';
+  if (adjustBtn) adjustBtn.hidden = !canAdjust;
+  if (!canAdjust && adjustPanel) {
+    adjustPanel.hidden = true;
+    adjustBtn?.setAttribute('aria-expanded', 'false');
+  }
+  setText('adjustDoseWarning', ageMode === 'child'
+    ? 'Warning: this changes the dose from the recommended amount. Tell a grown-up and check with them before changing it.'
+    : 'Warning: this changes the dose from the recommended amount. Only adjust it if that is part of your agreed plan — if unsure, check with your diabetes team.');
+  if (logState.adjusted && adjustPanel && !adjustPanel.hidden) {
+    setText('logDoseReason', `Adjusted dose: ${num(actual?.value)?.toFixed(2)} U instead of recommended ${result.total.toFixed(2)} U.`);
+  }
   renderExampleSettingsBanner();
   updateIOBDisplay();
   return result;
@@ -2782,7 +2809,7 @@ function logHypoTreatment(){
   const entry={type:'hypo-treatment',timestamp:now,carbs:15,bg:bg===null?null:Number(bg.toFixed(1))};
   Object.assign(entry,nextEntryIdentity(syncState,'hypo-treatment',now)); persistSync();
   state.history.unshift(entry); persist(); renderHistory();
-  $('bgInput').value=''; $('carbsInput').value=''; $('actualDoseInput').value=''; lastSuggestion='';
+  $('bgInput').value=''; $('carbsInput').value=''; resetDoseAdjustment();
   recalculate(); showUndo(entry,'Hypo treatment logged — no insulin dose for this');
   toast((ageMode==='child'?'Tell a grown-up now. ':'')+'Hypo treatment logged. Test again in 15 minutes. Do NOT dose for this.');
   queueShareReminder(entry);
@@ -2810,9 +2837,16 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
     lastSuggestion = units.toFixed(2);
   }
   if (units === null || units <= 0 || units > LIMITS.units.max) {
-    showFieldError('doseError', `Enter a dose between 0 and ${LIMITS.units.max} U`);
-    toast('Enter glucose and carbs first — then Log dose will work', 'error');
-    $('bgInput')?.focus({ preventScroll: false });
+    if (result.total > 0) {
+      const panel = $('adjustDosePanel');
+      if (panel) panel.hidden = false;
+      $('adjustDoseBtn')?.setAttribute('aria-expanded', 'true');
+      showFieldError('doseError', `Adjusted dose must be between 0 and ${LIMITS.units.max} U — or tap Use recommended dose.`);
+      $('actualDoseInput')?.focus({ preventScroll: false });
+    } else {
+      toast('Enter glucose and carbs first — then Log dose will work', 'error');
+      $('bgInput')?.focus({ preventScroll: false });
+    }
     return;
   }
   showFieldError('doseError', '');
@@ -2851,8 +2885,13 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   // configured level needs explicit acknowledgement; cancelling
   // logs nothing. Below the level it logs with no prompt.
   if (!givenConfirmed) {
+    const adjusted = Math.abs(units - result.total) > 0.001;
     const ok = await confirmAction({title:`Have you given ${units} units?`,
-      body: ageMode==='child' ? 'Only tap Yes given after the insulin has actually been given. If not yet, tap Not yet.' : 'Confirm this dose has actually been given before it is logged.',
+      body: (adjusted
+        ? `Warning: this is an adjusted dose — ${units} units instead of the recommended ${result.total.toFixed(2)} units. ` +
+          (ageMode==='child' ? 'Check with a grown-up. ' : 'Only log it if that is part of your agreed plan. ')
+        : '') +
+        (ageMode==='child' ? 'Only tap Yes given after the insulin has actually been given. If not yet, tap Not yet.' : 'Confirm this dose has actually been given before it is logged.'),
       okLabel:'Yes, given'});
     if(!ok){ toast('Not logged yet — tap Log dose after giving it'); return; }
   }
@@ -2882,8 +2921,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   // accident; the entry itself is in the log (and Undo is offered).
   $('bgInput').value = '';
   $('carbsInput').value = '';
-  $('actualDoseInput').value = '';
-  lastSuggestion = '';
+  resetDoseAdjustment();
   recalculate();
   showUndo(entry);
   queueShareReminder(entry);
@@ -5807,6 +5845,7 @@ function stepField(inputId, direction, options) {
   const input = $(inputId);
   if (!input) return;
   input.value = String(stepInputValue(input.value, direction, options));
+  if (inputId === 'bgInput' || inputId === 'carbsInput') resetDoseAdjustment();
   recalculate();
 }
 
@@ -5814,10 +5853,26 @@ function bindCalculator() {
   document.addEventListener('wheel', (e)=>{ if(e.target?.matches?.('input[type="number"]')) e.target.blur(); }, {passive:true});
   $('bgInput').addEventListener('input', () => {
     clearDexcomBadge();
+    resetDoseAdjustment();
     recalculate();
   });
-  $('carbsInput').addEventListener('input', recalculate);
+  $('carbsInput').addEventListener('input', () => { resetDoseAdjustment(); recalculate(); });
   $('actualDoseInput').addEventListener('input', recalculate);
+  $('adjustDoseBtn')?.addEventListener('click', () => {
+    const panel = $('adjustDosePanel');
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    $('adjustDoseBtn').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) $('actualDoseInput')?.focus({ preventScroll: true });
+  });
+  $('adjustDoseResetBtn')?.addEventListener('click', () => { resetDoseAdjustment(); recalculate(); });
+  const adjustStep = () => ({
+    step: state.settings.roundStep || 0.05,
+    min: 0, max: LIMITS.units.max,
+    blankStart: num($('actualDoseInput').value) ?? 0, decimals: 2
+  });
+  $('adjustDoseStepDown')?.addEventListener('click', () => stepField('actualDoseInput', -1, adjustStep()));
+  $('adjustDoseStepUp')?.addEventListener('click', () => stepField('actualDoseInput', 1, adjustStep()));
   $('dexcomFetchBtn').addEventListener('click', fetchDexcomGlucose);
   // Blank glucose steps from target; blank carbs step from 0.
   const bgStep = () => ({
@@ -5832,7 +5887,7 @@ function bindCalculator() {
   $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); });
   $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
   $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
-  $('slotSelect').addEventListener('change', recalculate);
+  $('slotSelect').addEventListener('change', () => { resetDoseAdjustment(); recalculate(); });
   const ketoneStep = { step: 0.1, min: 0, max: KETONE_MAX, blankStart: 0, decimals: 1 };
   $('ketoneStepDown').addEventListener('click', () => {
     const input = $('ketoneInput');

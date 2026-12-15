@@ -9,7 +9,7 @@ const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
 test('Clear clears blood glucose as well as carbs and the actual-dose override', () => {
   // The chip is labelled for what it now does, with a fuller aria-label.
   assert.match(ui, /textContent: 'Clear glucose \+ carbs'/);
-  assert.match(ui, /aria-label', 'Clear blood glucose, carbohydrates and dose actually taken'/);
+  assert.match(ui, /aria-label', 'Clear blood glucose, carbohydrates and any adjusted dose'/);
   assert.match(ui, /clear\.addEventListener\('click', clearCalculatorInputs\)/);
 
   const start = ui.indexOf('function clearCalculatorInputs()');
@@ -18,7 +18,7 @@ test('Clear clears blood glucose as well as carbs and the actual-dose override',
   // Glucose, carbs and actual dose all cleared — not carbs alone.
   assert.match(body, /\['bgInput', 'carbsInput', 'actualDoseInput'\]/);
   assert.match(body, /input\.value = ''/);
-  assert.match(body, /lastSuggestion = ''/);
+  assert.match(body, /resetDoseAdjustment\(\)/);
   for (const errorId of ['bgError', 'carbsError', 'doseError']) {
     assert.match(body, new RegExp(`showFieldError\\('${errorId}', ''\\)`));
   }
