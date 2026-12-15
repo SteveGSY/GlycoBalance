@@ -213,12 +213,13 @@
             <span class="meal-window-range" id="mealWindowRange"></span>
           </div>
           <div class="dose-hero-centre">
-            <span class="dose-hero-label">Recommended dose</span>
-            <span class="dose-hero-value is-empty" id="totalCell">Enter glucose and carbs</span>
+            <span class="dose-hero-label">Dose from entered glucose and carbs</span>
+            <span class="dose-hero-value is-empty" id="totalCell">No dose yet</span>
             <span class="dose-worked-out" id="doseWorkedOut" hidden></span>
-            <div class="dose-entered" id="doseEntered" aria-label="What you have entered">
-              <span class="dose-entered-chip is-missing" id="doseEnteredGlucose">Glucose: not entered yet</span>
-              <span class="dose-entered-chip is-missing" id="doseEnteredCarbs">Carbs: not entered yet</span>
+            <p class="dose-entered-title">Entered glucose and carbs</p>
+            <div class="dose-entered" id="doseEntered" aria-label="Entered glucose and carbs">
+              <span class="dose-entered-chip is-missing" id="doseEnteredGlucose">Glucose: nothing entered yet</span>
+              <span class="dose-entered-chip is-missing" id="doseEnteredCarbs">Carbs: nothing entered yet</span>
             </div>
           </div>
           <dl class="dose-breakdown" id="doseBreakdown" aria-label="Bolus breakdown" hidden>
@@ -248,14 +249,14 @@
           </div>
           <button type="button" class="btn-primary log-dose-btn" id="logDoseBtn" aria-disabled="true" aria-describedby="logDoseReason">Log dose</button>
         </div>
-        <p class="log-dose-reason" id="logDoseReason" role="status">Enter glucose and carbs to calculate a dose, then logging will be enabled.</p>
+        <p class="log-dose-reason" id="logDoseReason" role="status">Use the glucose and carbs boxes above — then you can log the dose.</p>
       </div>
 
       <button type="button" class="disclaimer-footer" id="disclaimerFooterBtn">
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.45.2. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.45.2</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.46.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.46.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -290,7 +291,7 @@
       </div>
 
       <div class="card" id="dataStatsCard">
-        <div class="card-title"><span>Statistics</span></div>
+        <div class="card-title"><span>Glucose summary</span></div>
         <div class="segmented segmented-4" id="dataStatsControls" role="group" aria-label="Statistics period">
           <button type="button" class="seg-btn" data-stats-days="1" aria-pressed="true">24h</button>
           <button type="button" class="seg-btn" data-stats-days="7" aria-pressed="false">7 days</button>
@@ -301,12 +302,12 @@
                 <details class="data-help" id="dataStatsHelp">
           <summary>What do these mean?</summary>
           <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets. Check yours with your diabetes team.</p>
-          <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated HbA1c (GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor active at least 70% of the time.</p>
-          <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period actually has readings; low coverage makes every other statistic less reliable.</p>
+          <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time.</p>
+          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period actually has readings; low cover makes every other statistic less reliable.</p>
           <p><strong>Low-glucose episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
         </details>
         <div class="data-stats" id="dataStats"></div>
-        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated HbA1c (GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
+        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated long-term glucose (HbA1c/GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
         <div id="dataInsights"></div>
       </div>
 
@@ -343,7 +344,7 @@
       <div class="card insights-detail-card" id="insightsAgpCard">
         <div class="card-title"><span>Typical day pattern (AGP)</span></div>
         <p class="share-note">How to read this: the dark line is your typical (median) glucose at each time of day. The inner band is where the middle half of readings fell; the outer band covers most readings. The green band is the 3.9–10.0 mmol/L target range. A wide band means that time of day varies a lot.</p>
-        <div class="data-chart" id="insightsAgp" role="img" aria-label="Ambulatory glucose profile chart"></div>
+        <div class="data-chart" id="insightsAgp" role="img" aria-label="Typical day pattern chart"></div>
         <p class="data-legend"><span class="legend-swatch legend-median"></span> Median
           <span class="legend-swatch legend-iqr"></span> Middle half (25–75%)
           <span class="legend-swatch legend-outer"></span> Most readings (10–90%)</p>
@@ -360,7 +361,7 @@
       <div class="card insights-detail-card" id="insightsPatternsCard">
         <div class="card-title"><span>Patterns by time</span></div>
         <div id="insightsBlocks"></div>
-        <p class="share-note">Heatmap: average glucose by weekday and hour. Greener is closer to target, red is low, blue is high; blank means not enough data. Hours run midnight to 11pm across the top.</p>
+        <p class="share-note">Weekday and hour chart: average glucose by weekday and hour. Greener is closer to target, red is low, blue is high; blank means not enough data. Hours run midnight to 11pm across the top.</p>
         <div class="insights-heatmap-wrap" id="insightsHeatmap"></div>
       </div>
 
@@ -381,8 +382,8 @@
         <details class="data-help">
           <summary>What do these mean?</summary>
           <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets.</p>
-          <p><strong>Estimated HbA1c (GMI)</strong> converts average glucose into the HbA1c it roughly corresponds to. It is most meaningful with at least 14 days of data and the sensor active at least 70% of the time, and it is not a lab HbA1c.</p>
-          <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period has readings; low coverage makes every pattern less reliable.</p>
+          <p><strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts average glucose into the HbA1c it roughly corresponds to. It is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time, and it is not a lab HbA1c.</p>
+          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average — lower is steadier, under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period has readings; low cover makes every pattern less reliable.</p>
           <p><strong>Post-meal rise</strong> compares glucose just before logged carbs with the highest reading in the next 3 hours. It describes what was observed; meals, insulin timing and activity all affect it.</p>
           <p>Imported Glooko insulin and carbs are summarised separately from your GlycoBalance log and are never added to your dose log, so active insulin cannot count insulin twice.</p>
         </details>
@@ -691,13 +692,17 @@
         <strong>Example settings.</strong> Fields marked EXAMPLE still match the app's example values — replace them with your own, agreed with your diabetes team, or confirm below on the Calc tab.
       </div>
       <nav class="settings-jump" aria-label="Settings sections">
+        <span class="settings-group-label">Doses</span>
         <button type="button" class="chip" data-settings-jump="settings-clinical">Dose settings</button>
         <button type="button" class="chip" data-settings-jump="settings-ratios">Ratios</button>
-        <button type="button" class="chip" data-settings-jump="settings-presets">Presets</button>
+        <button type="button" class="chip" data-settings-jump="settings-presets">Quick carb buttons</button>
+        <span class="settings-group-label">Display</span>
         <button type="button" class="chip" data-settings-jump="settings-appearance">Appearance</button>
+        <span class="settings-group-label">Sharing &amp; data</span>
         <button type="button" class="chip" data-settings-jump="settings-dexcom">Dexcom</button>
-        <button type="button" class="chip" data-settings-jump="settings-data">Data</button>
-        <button type="button" class="chip" data-settings-jump="settings-install">Install</button>
+        <button type="button" class="chip" data-settings-jump="settings-data">Backup &amp; data</button>
+        <button type="button" class="chip" data-settings-jump="settings-install">Install app</button>
+        <span class="settings-group-label">About</span>
         <button type="button" class="chip" data-settings-jump="settings-about">About</button>
         <button type="button" class="chip" data-settings-jump="settings-updates">Updates</button>
         <button type="button" class="chip chip-danger" data-settings-jump="settings-danger">Delete data</button>
@@ -895,14 +900,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.45.2</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.46.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.45.2</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.46.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

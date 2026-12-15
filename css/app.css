@@ -2910,3 +2910,7 @@ html[data-text-size="extra-large"] .nav-label{font-size:.72rem;line-height:1.1}
 .privacy-back a{min-height:44px}
 html[data-text-size="extra-large"] body{font-size:1.15rem}
 .meal-window-range{font-size:.85em;opacity:.8}
+
+.settings-group-label{grid-column:1/-1;font-weight:850;color:var(--muted);font-size:.82em;letter-spacing:.04em;text-transform:uppercase;margin-top:6px}
+.settings-group-label:first-child{margin-top:0}
+.dose-entered-title{margin:10px 0 6px;font-weight:800;color:var(--muted);font-size:.9em;text-align:center}

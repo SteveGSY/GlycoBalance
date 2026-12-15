@@ -1264,23 +1264,23 @@ function renderDataStats() {
     statCard('Above range', pctText(stats.abovePercent), `over 10.0 · very high ${pctText(stats.veryHighPercent)}`),
     statCard('Average glucose', `${stats.meanMmol.toFixed(1)}`, 'mmol/L'),
     statCard(
-      'Estimated HbA1c (GMI)',
+      'Estimated long-term glucose (HbA1c/GMI)',
       `${Math.round(stats.gmiMmolMol)}`,
-      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good coverage' : 'early estimate'}`,
+      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good cover' : 'early estimate'}`,
       'data-gmi'
     ),
-    statCard('Variability (CV)', pctText(stats.cvPercent), 'lower is steadier'),
+    statCard('How steady glucose is (CV)', pctText(stats.cvPercent), 'lower is steadier'),
     statCard('Sensor active', pctText(stats.activePercent), 'of the period'),
     statCard('Lowest', stats.lowestMmol.toFixed(1), 'mmol/L'),
     statCard('Highest', stats.highestMmol.toFixed(1), 'mmol/L')
   );
   const notes = [];
-  notes.push(`Estimated HbA1c (GMI) ${Math.round(stats.gmiMmolMol)} mmol/mol (${stats.gmiPercent.toFixed(1)}%) from average glucose ${stats.meanMmol.toFixed(1)} mmol/L with sensor active ${pctText(stats.activePercent)}. ${reliability.text}`);
+  notes.push(`Estimated HbA1c (GMI) ${Math.round(stats.gmiMmolMol)} mmol/mol (${stats.gmiPercent.toFixed(1)}%) from average glucose ${stats.meanMmol.toFixed(1)} mmol/L with sensor readings cover ${pctText(stats.activePercent)}. ${reliability.text}`);
   const hypos = hypoEpisodes(rows);
   const hypoMinutes = hypos.reduce((sum, e) => sum + e.minutes, 0);
   notes.push(hypos.length
     ? `${hypos.length} hypo episode${hypos.length === 1 ? '' : 's'} below 3.9 mmol/L in this period, about ${hypoMinutes} minutes in total.`
-    : 'No hypo episodes below 3.9 mmol/L in this period.');
+    : 'No low-glucose episodes below 3.9 mmol/L in this period.');
   const overnight = overnightStats(rows);
   if (overnight && overnight.count >= 12) {
     notes.push(`Overnight (midnight–6am): average ${overnight.meanMmol.toFixed(1)} mmol/L, ${pctText(overnight.inRangePercent)} in range, ${pctText(overnight.belowPercent)} below.`);
@@ -1761,7 +1761,7 @@ function renderInsightsTab() {
   const coveredDays = Math.max(0, (stats.lastAt - stats.firstAt) / 86400000);
   coverage.textContent =
     `${stats.count} readings · ${fmtDateTime(stats.firstAt)} to ${fmtDateTime(stats.lastAt)} · ` +
-    `sensor active ${pctText(stats.activePercent)} of the ${insightsDays} days` +
+    `sensor readings cover ${pctText(stats.activePercent)} of the ${insightsDays} days` +
     (coveredDays < insightsDays - 0.5
       ? ` (data covers about ${coveredDays < 1 ? 'part of a day' : `${coveredDays.toFixed(1)} days`}).`
       : '.');
@@ -1774,12 +1774,12 @@ function renderInsightsTab() {
     statCard('Below range', pctText(stats.belowPercent), `under 3.9 · very low ${pctText(stats.veryLowPercent)}`),
     statCard('Above range', pctText(stats.abovePercent), `over 10.0 · very high ${pctText(stats.veryHighPercent)}`),
     statCard('Average glucose', stats.meanMmol.toFixed(1), 'mmol/L'),
-    statCard('Estimated HbA1c (GMI)', `${Math.round(stats.gmiMmolMol)}`,
-      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good coverage' : 'early estimate'}`,
+    statCard('Estimated long-term glucose (HbA1c/GMI)', `${Math.round(stats.gmiMmolMol)}`,
+      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good cover' : 'early estimate'}`,
       'data-gmi'),
-    statCard('Variability (CV)', pctText(stats.cvPercent), 'lower is steadier'),
+    statCard('How steady glucose is (CV)', pctText(stats.cvPercent), 'lower is steadier'),
     statCard('Sensor active', pctText(stats.activePercent), 'of the period'),
-    statCard('Median glucose', stats.medianMmol.toFixed(1), 'mmol/L'),
+    statCard('Typical (median) glucose', stats.medianMmol.toFixed(1), 'mmol/L'),
     statCard('Lowest / highest', `${stats.lowestMmol.toFixed(1)} / ${stats.highestMmol.toFixed(1)}`, 'mmol/L')
   );
 
@@ -1885,7 +1885,7 @@ function renderInsightsTab() {
     if (!episodes.length) {
       hyposNode.replaceChildren(el('p', {
         className: 'share-note',
-        textContent: `No hypo episodes below 3.9 mmol/L in the last ${insightsDays} days.`
+        textContent: `No low-glucose episodes below 3.9 mmol/L in the last ${insightsDays} days.`
       }));
     } else {
       const totalMinutes = episodes.reduce((sum, e) => sum + e.durationMinutes, 0);
@@ -1922,7 +1922,7 @@ function renderInsightsTab() {
     } else {
       const table = el('table', { className: 'insights-table insights-table--weekly' });
       const head = el('tr');
-      for (const label of ['Week from', 'In', 'Avg', 'GMI', 'Days']) {
+      for (const label of ['Week from', 'In range', 'Average', 'Est. HbA1c', 'Days']) {
         head.append(el('th', { textContent: label }));
       }
       table.append(head);
@@ -1939,7 +1939,7 @@ function renderInsightsTab() {
       }
       const note = el('p', {
         className: 'share-note',
-        textContent: 'In is time in range (3.9–10.0 mmol/L), Avg is average glucose in mmol/L, and GMI is estimated HbA1c in mmol/mol.'
+        textContent: 'In is time in range (3.9–10.0 mmol/L), Average is average glucose in mmol/L, and Est. HbA1c is estimated long-term glucose in mmol/mol.'
       });
       weeklyNode.replaceChildren(table, note);
     }

@@ -126,7 +126,7 @@ test('insights tables cannot overflow their card on a narrow phone', () => {
   // Compact headers and unit-free numeric cells keep columns narrow;
   // units are explained in the note under each table instead.
   assert.match(ui, /\['Time', 'Avg', 'In', 'Below', 'Above'\]/);
-  assert.match(ui, /\['Week from', 'In', 'Avg', 'GMI', 'Days'\]/);
+  assert.match(ui, /\['Week from', 'In range', 'Average', 'Est. HbA1c', 'Days'\]/);
   assert.ok(!ui.includes("`${block.stats.meanMmol.toFixed(1)} mmol/L`"), 'no unit in block average cell');
   // Heatmap fits the card too: no minimum width forcing sideways scroll.
   assert.match(css, /\.insights-heatmap \{[^}]*table-layout: fixed;/s);

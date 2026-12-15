@@ -19,7 +19,7 @@ test('recommended dose is one summary card: window, dose, breakdown, ratios', ()
   }
   // Each fact once in the dose area: no duplicate badge or ratio notes.
   assert.doesNotMatch(html, /activeWindowBadge|icrUsed|isfUsed|dose-table/);
-  assert.equal((html.match(/Recommended dose/g) || []).length, 2); // comment + card
+  assert.match(html, /Dose from entered glucose and carbs/); assert.match(html, /Entered glucose and carbs/);
 });
 
 test('dose is the single dominant element, breakdown values aligned', () => {

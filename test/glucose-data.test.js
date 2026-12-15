@@ -371,7 +371,7 @@ test('data tab UI is wired: tab, chart, stats, import, clear-all', () => {
   }
   assert.match(html, /Import Glooko export/);
   assert.match(html, /What do these mean\?/);
-  assert.match(html, /Estimated HbA1c \(GMI\)/);
+  assert.match(html, /Estimated long-term glucose \(HbA1c\/GMI\)/);
   assert.match(ui, /const TABS = \['calc', 'data', 'insights', 'log', 'sync', 'settings'\];/);
   assert.match(ui, /maybeAutoRefreshData\(\)/);
   assert.match(ui, /clearGlucoseHistory\(\);/);

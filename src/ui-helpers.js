@@ -74,9 +74,9 @@ export function doseLogState({
   if (noInputs) {
     return {
       canLog: false,
-      heroText: 'Enter glucose and carbs',
-      stickyText: 'Enter glucose and carbs',
-      reason: 'Enter glucose and carbs to calculate a dose, then logging will be enabled.',
+      heroText: 'No dose yet',
+      stickyText: 'No dose yet',
+      reason: 'Use the glucose and carbs boxes above — then you can log the dose.',
       empty: true
     };
   }
@@ -105,8 +105,8 @@ export function doseCardState({ glucose = null, carbs = null } = {}) {
     hasGlucose,
     hasCarbs,
     showBreakdown: hasGlucose || hasCarbs,
-    glucoseChip: hasGlucose ? `Glucose ${g.toFixed(1)} mmol/L` : 'Glucose: not entered yet',
-    carbsChip: hasCarbs ? `Carbs ${Number.isInteger(c) ? c : c.toFixed(1)} g` : 'Carbs: not entered yet',
+    glucoseChip: hasGlucose ? `Glucose ${g.toFixed(1)} mmol/L` : 'Glucose: nothing entered yet',
+    carbsChip: hasCarbs ? `Carbs ${Number.isInteger(c) ? c : c.toFixed(1)} g` : 'Carbs: nothing entered yet',
     summary: hasGlucose || hasCarbs
       ? [hasGlucose ? `Glucose ${g.toFixed(1)}` : null,
          hasCarbs ? `Carbs ${Number.isInteger(c) ? c : c.toFixed(1)}g` : null]
@@ -520,6 +520,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.46.0',
+    summary:
+      'Clearer dose card: it now says Entered glucose and carbs and No dose yet, so the summary does not look like more boxes to fill in. Settings sections are grouped as Doses, Display, Sharing and data, and About. Insights headings use plainer words first.'
+  },
   {
     version: '4.45.2',
     summary:
