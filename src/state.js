@@ -169,13 +169,19 @@ function normalizeHistory(list) {
 }
 
 /**
- * The JSON backup. The app is local-only and holds no credentials, but
- * state loaded from an older version may still carry a legacy `sync`
- * block (with a passcode) until it is next saved — strip it, and the old
- * `deletedIds` list, so a backup file never hands either over.
+ * The JSON backup. State loaded from an older version may still carry
+ * a legacy `sync` block (with a passcode) until it is next saved —
+ * strip it, and the old `deletedIds` list, so a backup file never
+ * hands either over. The Dexcom login lives under its own storage
+ * key, never in state; strip any `dexcom` block too, so a backup can
+ * never carry credentials even if state is ever polluted with one.
  */
 export function buildExport(state, exportedAt = new Date().toISOString()) {
-  const { sync, deletedIds, ...rest } = state || {};
+  const { sync, deletedIds, dexcom, ...rest } = state || {};
+  if (rest.settings && typeof rest.settings === 'object' && 'dexcom' in rest.settings) {
+    const { dexcom: _settingsDexcom, ...settings } = rest.settings;
+    rest.settings = settings;
+  }
   return { ...rest, exportedAt };
 }
 

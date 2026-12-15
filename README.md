@@ -339,6 +339,7 @@ src/install.js      install guidance, reminder + update logic (no DOM)
 src/setup.js        first-use setup detection + validation (no DOM)
 src/disclaimer.js   disclaimer wording + acknowledgement logic (no DOM)
 src/launch.js       launch/resume tab + scroll decisions     (no DOM)
+src/dexcom.js       optional Dexcom Share glucose fetch      (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
@@ -362,6 +363,22 @@ merge-importing work with no internet connection at all; only
 sending a sync message (WhatsApp etc.) needs connectivity, and
 unsynced entries wait locally until then. There is no server to run
 or pay for.
+
+Optional Dexcom Share glucose (Settings → Dexcom glucose): the
+publisher account login is remembered on that phone only, under its
+own storage key — never in family shares, backups or exports, and
+Disconnect (or Clear all data) wipes it. "Get from Dexcom" on the
+Calculator pre-fills glucose with trend and reading age, warns when
+the reading is over 15 minutes old, and never logs a dose by itself.
+It needs an internet connection; manual entry always works offline.
+Dexcom Share is an unofficial interface and may change or stop
+working without notice. Optionally (off by default), family shares
+can include the login encrypted with a family passphrase
+(AES-GCM + PBKDF2-SHA256, 210,000 iterations, random salt/IV): the
+passphrase is asked for at share and import time and never stored,
+the encrypted block sits after the sync block so older versions
+still import the log and ignore it, and backups/exports never
+include the login in any form.
 
 ## First-use setup
 The first time the app is ever used on a device — nothing stored at
@@ -403,7 +420,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.33.0`). The app also checks for a newer version itself: on
+(e.g. `v4.34.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

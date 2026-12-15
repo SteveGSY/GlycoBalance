@@ -56,7 +56,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.33.0
+          <span class="local-pill" id="appVersion" title="App version">v4.34.0
           </span>
         </div>
       </div>
@@ -155,6 +155,13 @@
             <label for="slotSelect">Dose window</label>
             <select id="slotSelect"></select>
           </div>
+        </div>
+
+        <!-- Optional Dexcom Share pre-fill: online only, one tap, one
+             attempt. Manual entry above always works offline. -->
+        <div class="dexcom-row">
+          <button type="button" class="btn-secondary dexcom-fetch-btn" id="dexcomFetchBtn">Get from Dexcom</button>
+          <p class="share-note dexcom-status" id="dexcomStatus" role="status" hidden></p>
         </div>
 
         <div class="field">
@@ -275,6 +282,13 @@
             </div>
             <div id="syncSettingsList"></div>
           </div>
+          <div class="sync-dexcom-review" id="syncDexcomReview" hidden>
+            <label class="sync-setting-change">
+              <input type="checkbox" id="syncDexcomAccept" checked />
+              <span>Dexcom login included (encrypted) — unlock with the family passphrase and save it on this phone</span>
+            </label>
+            <p class="share-note">Ticked to start like other settings, but nothing is saved until you enter the passphrase at Merge. Untick to ignore the Dexcom login and merge only the log and settings.</p>
+          </div>
           <div class="grid-2">
             <button type="button" class="btn-primary" id="syncMergeBtn">OK — merge log and settings</button>
             <button type="button" class="btn-secondary" id="syncCancelBtn">Cancel</button>
@@ -374,6 +388,34 @@
       </div>
 
       <div class="card">
+        <div class="card-title"><span>Dexcom glucose</span></div>
+        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the publisher account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. The login is remembered on this phone only — it is never included in family shares, backups or exports, and Disconnect wipes it. Manual glucose entry keeps working offline.</p>
+        <div class="field">
+          <label for="dexcomRegion">Region</label>
+          <select id="dexcomRegion">
+            <option value="ous" selected>UK / outside US</option>
+            <option value="us">US</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="dexcomAccount">Dexcom username, email or phone</label>
+          <input type="text" id="dexcomAccount" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="field">
+          <label for="dexcomPassword">Dexcom password</label>
+          <input type="password" id="dexcomPassword" autocomplete="current-password" />
+        </div>
+        <button type="button" class="btn-primary" id="dexcomConnectBtn">Connect Dexcom</button>
+        <button type="button" class="btn-secondary" id="dexcomDisconnectBtn" hidden>Disconnect and forget login</button>
+        <label class="sync-setting-change dexcom-share-toggle">
+          <input type="checkbox" id="dexcomShareToggle" />
+          <span>Include Dexcom login in family shares (encrypted)</span>
+        </label>
+        <p class="share-note">Off unless you switch it on. When sharing, you will be asked for a family passphrase (at least 10 characters) and the login travels encrypted with it. The passphrase is never stored — family must know it, shared separately from the message. Anyone with the message and the passphrase gets the full Dexcom account login. Backups and exports never include the login.</p>
+        <p class="share-note" id="dexcomSettingsStatus" role="status"></p>
+      </div>
+
+      <div class="card">
         <div class="card-title"><span>Data</span></div>
         <p class="muted note-text">Everything is stored on this device. Export a backup before clearing your browser data.</p>
         <button type="button" class="btn-secondary" id="exportBtn">Export data (JSON)</button>
@@ -401,7 +443,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.33.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.34.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -442,6 +484,27 @@
     <div class="dialog-actions">
       <button type="button" class="btn-secondary" id="confirmCancel">Cancel</button>
       <button type="button" class="btn-danger" id="confirmOk">Confirm</button>
+    </div>
+  </dialog>
+
+  <!-- Family passphrase for the encrypted Dexcom login in shares.
+       The passphrase is used once, in memory, and never stored. -->
+  <dialog id="passphraseDialog" aria-labelledby="passphraseTitle">
+    <h2 id="passphraseTitle">Family passphrase</h2>
+    <p id="passphraseBody"></p>
+    <div class="field">
+      <label for="passphraseInput">Family passphrase</label>
+      <input type="password" id="passphraseInput" autocomplete="off" />
+    </div>
+    <div class="field" id="passphraseConfirmWrap" hidden>
+      <label for="passphraseConfirmInput">Type it again to confirm</label>
+      <input type="password" id="passphraseConfirmInput" autocomplete="off" />
+    </div>
+    <p class="field-error" id="passphraseError" role="alert"></p>
+    <div class="dialog-actions passphrase-actions">
+      <button type="button" class="btn-secondary" id="passphraseCancel">Cancel</button>
+      <button type="button" class="btn-secondary" id="passphraseSkip">Skip</button>
+      <button type="button" class="btn-primary" id="passphraseOk">OK</button>
     </div>
   </dialog>
 

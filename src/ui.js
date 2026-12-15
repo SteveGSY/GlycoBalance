@@ -73,6 +73,20 @@ import {
 } from './disclaimer.js';
 import { launchPlan, resumePlan } from './launch.js';
 import {
+  DEXCOM_PASSPHRASE_MIN,
+  buildDexcomShareBlock,
+  clearDexcomLogin,
+  decryptDexcomLogin,
+  dexcomStatusText,
+  encryptDexcomLogin,
+  extractDexcomShareBlock,
+  fetchLatestGlucose,
+  isStaleReading,
+  loadDexcomLogin,
+  normalizeDexcomRegion,
+  saveDexcomLogin
+} from './dexcom.js';
+import {
   buildSetupSettings,
   needsFirstSetup,
   setupDefaults,
@@ -148,6 +162,12 @@ let shareReminderTimer = null;
 // Install guidance / monthly reminder / update-banner snooze flags.
 // Local to this browser, never exported (see state.js).
 let installState = loadInstallState();
+// Dexcom Share login: remembered on this phone only, under its own
+// storage key — never part of state/settings, so it cannot travel in
+// family shares, backups or exports. See src/dexcom.js.
+let dexcomLogin = loadDexcomLogin();
+let dexcomReading = null;
+let dexcomBusy = false;
 // First-use setup: pending only on a genuinely new device; deferred
 // while the user imports a family share instead (settings arrive
 // with the share, which completes setup).
@@ -428,11 +448,251 @@ function renderSlotOptions() {
  * re-syncs the ketone requirement against the now-blank glucose).
  * Focus returns to the glucose field, ready for the next reading.
  */
+/* ------------------------------------------------------------ Dexcom */
+
+/** Show/hide the Dexcom line under the glucose field. */
+function renderDexcomStatus(message = null) {
+  const node = $('dexcomStatus');
+  if (!node) return;
+  if (message !== null) {
+    node.textContent = message;
+    node.classList.remove('dexcom-stale');
+    node.hidden = !message;
+    return;
+  }
+  if (!dexcomReading) {
+    node.textContent = '';
+    node.classList.remove('dexcom-stale');
+    node.hidden = true;
+    return;
+  }
+  node.textContent = dexcomStatusText(dexcomReading);
+  node.classList.toggle('dexcom-stale', isStaleReading(dexcomReading));
+  node.hidden = false;
+}
+
+/** Manual glucose edits override Dexcom: the badge no longer applies. */
+function clearDexcomBadge() {
+  if (!dexcomReading) return;
+  dexcomReading = null;
+  renderDexcomStatus();
+}
+
+function renderDexcomSettings(statusMessage = null) {
+  const region = $('dexcomRegion');
+  const account = $('dexcomAccount');
+  const password = $('dexcomPassword');
+  const disconnect = $('dexcomDisconnectBtn');
+  const connect = $('dexcomConnectBtn');
+  if (region) region.value = dexcomLogin ? dexcomLogin.region : 'ous';
+  if (account && document.activeElement !== account) {
+    account.value = dexcomLogin ? dexcomLogin.account : '';
+  }
+  if (password) {
+    password.value = '';
+    password.placeholder = dexcomLogin ? 'Saved on this phone' : '';
+  }
+  if (disconnect) disconnect.hidden = !dexcomLogin;
+  if (connect) connect.textContent = dexcomLogin ? 'Reconnect Dexcom' : 'Connect Dexcom';
+  const shareToggle = $('dexcomShareToggle');
+  if (shareToggle) {
+    shareToggle.checked = Boolean(dexcomLogin && dexcomLogin.shareLogin);
+    shareToggle.disabled = !dexcomLogin;
+  }
+  if (statusMessage !== null) setText('dexcomSettingsStatus', statusMessage);
+  else if (dexcomLogin) {
+    setText(
+      'dexcomSettingsStatus',
+      `Connected as ${dexcomLogin.account} — login remembered on this phone only.`
+    );
+  } else {
+    setText('dexcomSettingsStatus', 'Not connected. Manual glucose entry works as normal.');
+  }
+}
+
+async function connectDexcom() {
+  if (dexcomBusy) return;
+  const account = ($('dexcomAccount')?.value || '').trim();
+  const typedPassword = $('dexcomPassword')?.value || '';
+  const region = normalizeDexcomRegion($('dexcomRegion')?.value);
+  // Reconnecting the same account can reuse the saved password; a
+  // different account must type its own.
+  const password = typedPassword ||
+    (dexcomLogin && dexcomLogin.account === account ? dexcomLogin.password : '');
+  if (!account || !password) {
+    setText('dexcomSettingsStatus', 'Enter your Dexcom username and password first.');
+    return;
+  }
+  dexcomBusy = true;
+  const btn = $('dexcomConnectBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+  setText('dexcomSettingsStatus', 'Signing in to Dexcom Share…');
+  try {
+    const login = {
+      account,
+      password,
+      region,
+      shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
+    };
+    const reading = await fetchLatestGlucose(login);
+    // Only a login that actually worked is remembered.
+    if (!saveDexcomLogin(login)) {
+      throw new Error('Dexcom worked, but this phone would not save the login.');
+    }
+    dexcomLogin = login;
+    dexcomReading = reading;
+    renderDexcomSettings(
+      `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
+    );
+    renderDexcomStatus();
+    toast('Dexcom connected');
+  } catch (error) {
+    setText('dexcomSettingsStatus', error && error.message ? error.message : 'Dexcom connection failed.');
+  } finally {
+    dexcomBusy = false;
+    if (btn) btn.disabled = false;
+    renderDexcomSettingsKeepStatus();
+  }
+}
+
+/** Refresh button/field state without overwriting the status line. */
+function renderDexcomSettingsKeepStatus() {
+  const status = $('dexcomSettingsStatus')?.textContent || '';
+  renderDexcomSettings(status);
+}
+
+function disconnectDexcom() {
+  clearDexcomLogin();
+  dexcomLogin = null;
+  dexcomReading = null;
+  renderDexcomStatus();
+  renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone.');
+  toast('Dexcom disconnected');
+}
+
+function onDexcomShareToggle() {
+  const toggle = $('dexcomShareToggle');
+  if (!dexcomLogin) {
+    if (toggle) toggle.checked = false;
+    setText('dexcomSettingsStatus', 'Connect Dexcom first, then switch this on.');
+    return;
+  }
+  dexcomLogin = { ...dexcomLogin, shareLogin: Boolean(toggle && toggle.checked) };
+  saveDexcomLogin(dexcomLogin);
+  renderDexcomSettings(
+    dexcomLogin.shareLogin
+      ? 'Family shares will include the Dexcom login, encrypted. You will be asked for the family passphrase each time you share — it is never stored.'
+      : 'Family shares will not include the Dexcom login.'
+  );
+}
+
+/**
+ * Ask for the family passphrase. It lives only in this dialog and
+ * the caller's memory — never stored. `validate(passphrase)` may be
+ * async and returns an error string to stay open (retry), or null
+ * to accept. Resolves {action:'ok'|'skip'|'cancel', passphrase}.
+ */
+function promptPassphrase({ title, body, confirm = false, okLabel, skipLabel, validate }) {
+  const dialog = $('passphraseDialog');
+  if (!dialog || typeof dialog.showModal !== 'function') {
+    return Promise.resolve({ action: 'cancel', passphrase: '' });
+  }
+  setText('passphraseTitle', title);
+  setText('passphraseBody', body);
+  setText('passphraseError', '');
+  const input = $('passphraseInput');
+  const confirmInput = $('passphraseConfirmInput');
+  input.value = '';
+  confirmInput.value = '';
+  $('passphraseConfirmWrap').hidden = !confirm;
+  $('passphraseOk').textContent = okLabel;
+  const skip = $('passphraseSkip');
+  skip.textContent = skipLabel;
+  skip.hidden = !skipLabel;
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (action, passphrase = '') => {
+      if (settled) return;
+      settled = true;
+      input.value = '';
+      confirmInput.value = '';
+      $('passphraseOk').removeEventListener('click', onOk);
+      skip.removeEventListener('click', onSkip);
+      $('passphraseCancel').removeEventListener('click', onCancel);
+      dialog.removeEventListener('cancel', onCancel);
+      if (dialog.open) dialog.close();
+      resolve({ action, passphrase });
+    };
+    const onOk = async () => {
+      const passphrase = input.value;
+      if (confirm && passphrase !== confirmInput.value) {
+        setText('passphraseError', 'The two passphrases do not match — type the same one twice.');
+        return;
+      }
+      const okBtn = $('passphraseOk');
+      okBtn.disabled = true;
+      try {
+        const error = validate ? await validate(passphrase) : null;
+        if (error) {
+          setText('passphraseError', error);
+          input.select();
+          return;
+        }
+      } finally {
+        okBtn.disabled = false;
+      }
+      done('ok', passphrase);
+    };
+    const onSkip = () => done('skip');
+    const onCancel = (event) => {
+      if (event) event.preventDefault();
+      done('cancel');
+    };
+    $('passphraseOk').addEventListener('click', onOk);
+    skip.addEventListener('click', onSkip);
+    $('passphraseCancel').addEventListener('click', onCancel);
+    dialog.addEventListener('cancel', onCancel);
+    dialog.showModal();
+    input.focus({ preventScroll: true });
+  });
+}
+
+async function fetchDexcomGlucose() {
+  if (dexcomBusy) return;
+  if (!dexcomLogin) {
+    switchTab('settings');
+    setText(
+      'dexcomSettingsStatus',
+      'Connect Dexcom here first, then use Get from Dexcom on the Calculator.'
+    );
+    $('dexcomAccount')?.focus({ preventScroll: true });
+    return;
+  }
+  dexcomBusy = true;
+  const btn = $('dexcomFetchBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Getting glucose…'; }
+  try {
+    const reading = await fetchLatestGlucose(dexcomLogin);
+    dexcomReading = reading;
+    $('bgInput').value = reading.mmolText;
+    showFieldError('bgError', '');
+    renderDexcomStatus();
+    recalculate();
+    if (reading.stale) toast('Dexcom reading is over 15 minutes old — check before using', 'warn');
+  } catch (error) {
+    renderDexcomStatus(error && error.message ? error.message : 'Dexcom fetch failed.');
+  } finally {
+    dexcomBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Get from Dexcom'; }
+  }
+}
+
 function clearCalculatorInputs() {
   for (const id of ['bgInput', 'carbsInput', 'actualDoseInput']) {
     const input = $(id);
     if (input) input.value = '';
   }
+  clearDexcomBadge();
   lastSuggestion = '';
   showFieldError('bgError', '');
   showFieldError('carbsError', '');
@@ -1872,9 +2132,41 @@ async function shareFamilyUpdate({ full = false } = {}) {
     );
     return 'failed';
   }
+  let shareMessage = built.text;
+  // Optional encrypted Dexcom login (Settings toggle, off by
+  // default). The passphrase is asked for now, used once to encrypt,
+  // and never stored. It travels as a separate block after the sync
+  // block, so older app versions still import the log and ignore it.
+  if (dexcomLogin && dexcomLogin.shareLogin) {
+    const prompt = await promptPassphrase({
+      title: 'Encrypt Dexcom login for family?',
+      body:
+        'Type the family passphrase to include the Dexcom login, encrypted, ' +
+        'in this share. Family need the same passphrase to unlock it, so share ' +
+        'the passphrase separately from this message. Anyone with both gets ' +
+        'the full Dexcom account login. The passphrase is not stored.',
+      confirm: true,
+      okLabel: 'Include and share',
+      skipLabel: 'Share without it',
+      validate: (passphrase) =>
+        passphrase.length >= DEXCOM_PASSPHRASE_MIN
+          ? null
+          : `Use at least ${DEXCOM_PASSPHRASE_MIN} characters — a short phrase is better than one word.`
+    });
+    if (prompt.action === 'cancel') return 'cancelled';
+    if (prompt.action === 'ok') {
+      try {
+        const bundle = await encryptDexcomLogin(dexcomLogin, prompt.passphrase);
+        shareMessage = `${built.text}\n\n${buildDexcomShareBlock(bundle)}`;
+      } catch (error) {
+        toast(error && error.message ? error.message : 'Could not encrypt the Dexcom login', 'error');
+        return 'failed';
+      }
+    }
+  }
   const result = await shareText(
     full ? 'GlycoBalance full log sync' : 'GlycoBalance family update',
-    built.text,
+    shareMessage,
     'Family update copied — paste it into WhatsApp or any message'
   );
   if (result === 'shared') {
@@ -1956,7 +2248,16 @@ function checkSharedMessage() {
   setText('sharedImportError', '');
   const share = result.share;
   const plan = planSyncMerge(state.history, share, syncState.tombstones);
-  pendingSyncImport = { share, plan };
+  // Optional encrypted Dexcom login block (separate from the sync
+  // payload). A damaged block never blocks the log import — it is
+  // reported and simply not offered.
+  const dexcomBlock = extractDexcomShareBlock(input ? input.value : '');
+  pendingSyncImport = {
+    share,
+    plan,
+    dexcomBundle: dexcomBlock && dexcomBlock.bundle ? dexcomBlock.bundle : null,
+    dexcomBlockError: dexcomBlock && dexcomBlock.error ? dexcomBlock.error : null
+  };
 
   const rangeText = plan.range
     ? `Entries from ${formatSyncWhen(plan.range.from)} to ${formatSyncWhen(plan.range.to)}. `
@@ -2026,6 +2327,15 @@ function checkSharedMessage() {
         }
       }
     }
+  }
+  const dexcomReview = $('syncDexcomReview');
+  if (dexcomReview) {
+    dexcomReview.hidden = !pendingSyncImport.dexcomBundle;
+    const accept = $('syncDexcomAccept');
+    if (accept) accept.checked = true;
+  }
+  if (pendingSyncImport.dexcomBlockError) {
+    setText('sharedImportError', `${pendingSyncImport.dexcomBlockError} The log and settings can still merge.`);
   }
   const panel = $('syncPreview');
   if (panel) panel.hidden = false;
@@ -2100,9 +2410,40 @@ function handleShareTargetOnLoad() {
 }
 
 /** Apply the previewed merge into the one continuous logbook. */
-function mergePendingSync() {
+async function mergePendingSync() {
   if (!pendingSyncImport) return;
   const { share, plan } = pendingSyncImport;
+  // Encrypted Dexcom login: ticked by default like settings, but the
+  // passphrase prompt is the explicit consent — nothing is saved
+  // without it. Decrypt BEFORE merging, so cancelling leaves the
+  // log, settings and any existing Dexcom login untouched. A wrong
+  // passphrase can be retried, or the Dexcom part skipped without
+  // losing the rest of the import.
+  let decryptedDexcomLogin = null;
+  if (pendingSyncImport.dexcomBundle && $('syncDexcomAccept')?.checked) {
+    const prompt = await promptPassphrase({
+      title: 'Unlock Dexcom login?',
+      body:
+        'This share includes a Dexcom login, encrypted with the family ' +
+        'passphrase. Enter it to save the login on this phone only, or ' +
+        'merge without the Dexcom part.',
+      okLabel: 'Unlock and merge',
+      skipLabel: 'Merge without Dexcom',
+      validate: async (passphrase) => {
+        try {
+          decryptedDexcomLogin = await decryptDexcomLogin(
+            pendingSyncImport.dexcomBundle,
+            passphrase
+          );
+          return null;
+        } catch (error) {
+          return error && error.message ? error.message : 'That passphrase did not unlock it.';
+        }
+      }
+    });
+    if (prompt.action === 'cancel') return;
+    if (prompt.action === 'skip') decryptedDexcomLogin = null;
+  }
   // Re-plan against current history in case anything changed while
   // the preview was open.
   const fresh = planSyncMerge(state.history, share, syncState.tombstones);
@@ -2155,6 +2496,18 @@ function mergePendingSync() {
   if (input) input.value = '';
   persist();
   persistSync();
+  if (decryptedDexcomLogin) {
+    // Saved to this phone's separate Dexcom key only. Re-sharing it
+    // stays off unless this phone already had that switched on.
+    dexcomLogin = {
+      ...decryptedDexcomLogin,
+      shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
+    };
+    saveDexcomLogin(dexcomLogin);
+    renderDexcomSettings(
+      `Dexcom login saved on this phone only (${dexcomLogin.account}).`
+    );
+  }
   renderSettings();
   renderSlotOptions();
   renderQuickCarbs();
@@ -2165,7 +2518,8 @@ function mergePendingSync() {
       `${fresh.duplicates} already present` +
       (share.settings
         ? `, ${settingsApplied} setting${settingsApplied === 1 ? '' : 's'} applied`
-        : '')
+        : '') +
+      (decryptedDexcomLogin ? ', Dexcom login saved on this phone' : '')
   );
   if (setupPending && setupSatisfiedByShare) {
     markSetupCompleted();
@@ -2235,7 +2589,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping and install/reminder flags will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -2246,6 +2600,11 @@ async function clearAll() {
   clearSyncState();
   installState = defaultInstallState();
   clearInstallState();
+  clearDexcomLogin();
+  dexcomLogin = null;
+  dexcomReading = null;
+  renderDexcomStatus();
+  renderDexcomSettings();
   pendingUpdateVersion = null;
   pendingDisclaimer = false;
   lastUpdateCheck = null;
@@ -2309,9 +2668,12 @@ function stepField(inputId, direction, options) {
 }
 
 function bindCalculator() {
-  for (const id of ['bgInput', 'carbsInput']) {
-    $(id).addEventListener('input', recalculate);
-  }
+  $('bgInput').addEventListener('input', () => {
+    clearDexcomBadge();
+    recalculate();
+  });
+  $('carbsInput').addEventListener('input', recalculate);
+  $('dexcomFetchBtn').addEventListener('click', fetchDexcomGlucose);
   // Blank glucose steps from target; blank carbs step from 0.
   const bgStep = () => ({
     step: 0.1,
@@ -2321,8 +2683,8 @@ function bindCalculator() {
     decimals: 1
   });
   const carbsStep = { step: 5, min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 };
-  $('bgStepDown').addEventListener('click', () => stepField('bgInput', -1, bgStep()));
-  $('bgStepUp').addEventListener('click', () => stepField('bgInput', 1, bgStep()));
+  $('bgStepDown').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', -1, bgStep()); });
+  $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); });
   $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
   $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
   $('slotSelect').addEventListener('change', recalculate);
@@ -2414,6 +2776,9 @@ function bindSettings() {
     if (result === 'shared' || result === 'copied') hideShareReminder();
   });
   $('shareReminderDismissBtn').addEventListener('click', hideShareReminder);
+  $('dexcomConnectBtn').addEventListener('click', connectDexcom);
+  $('dexcomDisconnectBtn').addEventListener('click', disconnectDexcom);
+  $('dexcomShareToggle').addEventListener('change', onDexcomShareToggle);
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', (e) => {
@@ -3406,6 +3771,7 @@ function init() {
 
   renderSlotOptions();
   renderQuickCarbs();
+  renderDexcomSettings();
   renderSyncStatus();
   renderHistory();
   updateIOBDisplay();
