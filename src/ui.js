@@ -108,6 +108,7 @@ import {
   doseLogState,
   exampleChartSvg,
   familySyncStatusText,
+  updateFlowPlan,
   filterLogEntries,
   googleSignInMessage,
   installButtonState,
@@ -6486,7 +6487,10 @@ function renderUpdateSettings() {
     if (updateButton) {
       updateButton.hidden = lastUpdateCheck.state !== 'update-available';
       if (lastUpdateCheck.state === 'update-available') {
-        updateButton.textContent = `Update now to v${lastUpdateCheck.remoteVersion}`;
+        const plan = updateFlowPlan({ cloudEnabled: cloudState.enabled, online: navigator.onLine !== false });
+        updateButton.textContent = cloudState.enabled
+          ? `${plan.label} to v${lastUpdateCheck.remoteVersion}`
+          : `Update now to v${lastUpdateCheck.remoteVersion}`;
       }
     }
   } else if (updateButton) {
@@ -6570,6 +6574,14 @@ function showUpdateBanner(remoteVersion) {
     `A new version of GlycoBalance is available (v${remoteVersion}) — tap to update. Your log and settings stay on this phone.`
   );
   setText('updateWhatsNew', whatsNewText(remoteVersion));
+  const plan = updateFlowPlan({ cloudEnabled: cloudState.enabled, online: navigator.onLine !== false });
+  const btn = $('updateNowBtn');
+  if (btn) btn.textContent = plan.label;
+  if (cloudState.enabled) {
+    setText('updateBarText',
+      `A new version of GlycoBalance is available (v${remoteVersion}). ` +
+      `Update & sync signs in if needed, syncs family changes, then updates. ${plan.note || ''}`);
+  }
   bar.hidden = false;
 }
 
@@ -6590,8 +6602,30 @@ function flushPendingUpdateBanner() {
 }
 
 async function applyVersionUpdate() {
-  // Ask the service worker to check for a new worker, then reload so
-  // the newest code loads as one consistent set (network-first).
+  // Update & sync (Stephen): one tap does sign-in (popup allowed
+  // from this gesture) -> sync -> update/reload. Called straight
+  // from the click with no await before the token request, so iOS
+  // popup permission holds. Failure/offline never traps the user:
+  // update proceeds, changes stay queued, and a flag makes the
+  // Sign in & sync card show immediately after reload.
+  if (cloudState.enabled) {
+    const btn = $('updateNowBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Syncing, then updating…'; }
+    const settingsBtn = $('settingsUpdateNowBtn');
+    if (settingsBtn) { settingsBtn.disabled = true; settingsBtn.textContent = 'Syncing, then updating…'; }
+    let synced = false;
+    try {
+      synced = await runCloudSync({ interactive: true, announce: false });
+    } catch { synced = false; }
+    try {
+      sessionStorage.setItem('glycobalance_post_update_sync',
+        synced ? 'synced' : 'queued');
+    } catch { /* private mode: card still shows from sign-in state */ }
+    if (!synced) {
+      cloudState.pending = true;
+      saveCloudState(cloudState);
+    }
+  }
   try {
     if (swRegistration) await swRegistration.update();
     else if ('serviceWorker' in navigator) {
@@ -6793,6 +6827,24 @@ function init() {
     $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   const incomingAction = sharedImport || inviteImport;
+  // After Update & sync reload: token is gone (memory-only), so if
+  // family sync is on, show the Sign in & sync card immediately —
+  // never a red popup-blocked error from background sync.
+  try {
+    const postUpdate = sessionStorage.getItem('glycobalance_post_update_sync');
+    if (postUpdate) {
+      sessionStorage.removeItem('glycobalance_post_update_sync');
+      if (cloudState.enabled && !cloudToken.get()) {
+        cloudSignInNeeded = true;
+        renderCloudSync();
+        renderSyncStatus();
+        if (!incomingAction) switchTab('sync');
+        toast(postUpdate === 'queued'
+          ? 'Updated. Family changes are queued safely — tap Sign in & sync now.'
+          : 'Updated and synced. Tap Sign in & sync now to reconnect family sync.');
+      }
+    }
+  } catch { /* sessionStorage unavailable */ }
   if (plan.scrollTop) window.scrollTo(0, 0);
   renderInstallSettings();
   // First-ever use: ratio setup first, install welcome after it

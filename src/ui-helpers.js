@@ -467,11 +467,41 @@ export function exampleChartSvg(kind = 'data') {
   );
 }
 
+/* ------------------------------------------------------- update & sync */
+
+/**
+ * Stephen, 15 Dec 2026: "force user to sync after an update so the
+ * update button does it all". Best version: when family cloud sync
+ * is on, the update button signs in (popup allowed from that tap),
+ * syncs, then updates. Sync failure/offline never traps the user
+ * on the old version — update proceeds, changes stay queued, and
+ * after reload the Sign in & sync card shows immediately.
+ */
+export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
+  if (!cloudEnabled) return { label: 'Update now', syncFirst: false, warnQueued: false };
+  return {
+    label: 'Update & sync',
+    syncFirst: true,
+    warnQueued: !online,
+    note: online
+      ? 'Signs in if needed, syncs family changes, then updates.'
+      : 'Offline: updates now; family changes stay queued safely and sync after sign-in.'
+  };
+}
+
 /* ------------------------------------------------------------ changelog */
 
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.41.1',
+    summary:
+      'Update & sync: when family sync is on, the update button signs ' +
+      'you in if needed, syncs, then updates — one tap does it all. If ' +
+      'sync cannot finish, the update still happens and a clear Sign in ' +
+      '& sync button is waiting after it.'
+  },
   {
     version: '4.41.0',
     summary:

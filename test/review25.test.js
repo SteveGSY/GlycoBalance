@@ -76,3 +76,17 @@ test('sign-in needed shows prominent Sign in & sync card, dismiss reveals it', (
   assert.match(ui, /Dismissing must never dead-end/);
   assert.match(css, /signin-sync-btn \{ width: 100%; min-height: 54px/);
 });
+
+import { updateFlowPlan } from '../src/ui-helpers.js';
+test('update flow states', () => {
+  assert.deepEqual(updateFlowPlan({ cloudEnabled: false }),
+    { label: 'Update now', syncFirst: false, warnQueued: false });
+  const on = updateFlowPlan({ cloudEnabled: true, online: true });
+  assert.equal(on.label, 'Update & sync');
+  assert.equal(on.syncFirst, true);
+  const off = updateFlowPlan({ cloudEnabled: true, online: false });
+  assert.equal(off.warnQueued, true);
+  assert.match(off.note, /queued safely/);
+  assert.match(ui, /glycobalance_post_update_sync/);
+  assert.match(ui, /Syncing, then updating/);
+});
