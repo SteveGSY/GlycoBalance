@@ -13,7 +13,7 @@ test('age mode defaults adult, persists per phone', () => {
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   assert.equal(loadAgeMode(storage), 'adult');
   assert.equal(saveAgeMode('child', storage), 'child');
-  assert.equal(store.get(AGE_MODE_KEY), 'child');
+  assert.match(store.get(AGE_MODE_KEY), /"mode":"child"/);
   assert.equal(loadAgeMode(storage), 'child');
   assert.equal(normalizeAgeMode('nonsense'), 'adult');
 });

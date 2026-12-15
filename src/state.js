@@ -25,9 +25,8 @@ export const THEME_KEY = 'glycobalance_theme';
 export const SYNC_STORAGE_KEY = 'glycobalance_sync_v1';
 
 export const DEFAULT_QUICK_CARBS = Object.freeze([
-  { label: 'Hypo fix', carbs: 15 },
-  { label: 'Juice / tabs', carbs: 20 },
-  { label: 'Snack', carbs: 30 },
+  { label: 'Snack', carbs: 15 },
+  { label: 'Bigger snack', carbs: 30 },
   { label: 'Light meal', carbs: 45 },
   { label: 'Main meal', carbs: 60 }
 ]);
@@ -39,6 +38,7 @@ export function defaultState() {
       targetBg: 5.5,
       dia: 4.0,
       roundStep: 0.05,
+      roundingRule: 'nearest',
       scheduleMode: 'slots',
       flatIcr: 10,
       flatIsf: 2.5,
@@ -141,6 +141,15 @@ function normalizeHistory(list) {
         };
       }
 
+      if (h.type === 'hypo-treatment') {
+        const carbs = num(h.carbs);
+        return {
+          id, type: 'hypo-treatment', timestamp,
+          carbs: carbs === null ? 15 : Math.min(100, Math.max(0, carbs)),
+          bg: bg === null ? null : Number(bg.toFixed(1)),
+          ...syncFields, ...deletedFields
+        };
+      }
       const units = num(h.units);
       if (units === null || units <= 0) return null;
       const carbs = num(h.carbs);
@@ -258,6 +267,7 @@ export function migrate(raw) {
     targetBg: num(rs.targetBg) ?? base.settings.targetBg,
     dia: num(rs.dia) ?? base.settings.dia,
     roundStep: [0.05, 0.1, 0.5, 1].includes(num(rs.roundStep)) ? num(rs.roundStep) : 0.05,
+    roundingRule: ['nearest','down','up'].includes(rs.roundingRule) ? rs.roundingRule : 'nearest',
     scheduleMode: rs.scheduleMode === '24h' ? '24h' : 'slots',
     flatIcr: num(rs.flatIcr) ?? num(rs.icr) ?? base.settings.flatIcr,
     flatIsf: num(rs.flatIsf) ?? num(rs.isf) ?? base.settings.flatIsf,

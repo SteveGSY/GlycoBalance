@@ -10,21 +10,77 @@ export function normalizeAgeMode(value) {
   return value === 'child' ? 'child' : 'adult';
 }
 
-export function loadAgeMode(storage = globalThis.localStorage) {
+export function loadAgePrefs(storage = globalThis.localStorage) {
+  const base = { mode: 'adult', dob: null, keepSimple: false, prompted13: false, prompted18: false };
   try {
-    return normalizeAgeMode(storage && storage.getItem(AGE_MODE_KEY));
+    const raw = storage && storage.getItem(AGE_MODE_KEY);
+    if (!raw) return base;
+    if (raw === 'child' || raw === 'adult') return { ...base, mode: raw };
+    const parsed = JSON.parse(raw);
+    return {
+      mode: normalizeAgeMode(parsed.mode),
+      dob: validDob(parsed.dob) ? parsed.dob : null,
+      keepSimple: parsed.keepSimple === true,
+      prompted13: parsed.prompted13 === true,
+      prompted18: parsed.prompted18 === true
+    };
   } catch {
-    return 'adult';
+    return base;
   }
 }
 
+export function saveAgePrefs(prefs, storage = globalThis.localStorage) {
+  const clean = {
+    mode: normalizeAgeMode(prefs && prefs.mode),
+    dob: validDob(prefs && prefs.dob) ? prefs.dob : null,
+    keepSimple: Boolean(prefs && prefs.keepSimple),
+    prompted13: Boolean(prefs && prefs.prompted13),
+    prompted18: Boolean(prefs && prefs.prompted18)
+  };
+  try { storage.setItem(AGE_MODE_KEY, JSON.stringify(clean)); } catch { /* ignore */ }
+  return clean;
+}
+
+export function loadAgeMode(storage = globalThis.localStorage) {
+  return loadAgePrefs(storage).mode;
+}
+
 export function saveAgeMode(mode, storage = globalThis.localStorage) {
-  try {
-    storage.setItem(AGE_MODE_KEY, normalizeAgeMode(mode));
-  } catch {
-    /* ignore */
-  }
-  return normalizeAgeMode(mode);
+  const prefs = loadAgePrefs(storage);
+  prefs.mode = normalizeAgeMode(mode);
+  return saveAgePrefs(prefs, storage).mode;
+}
+
+export function validDob(dob) {
+  if (typeof dob !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return false;
+  const d = new Date(`${dob}T12:00:00`);
+  return !Number.isNaN(d.getTime()) && d <= new Date() && d.getFullYear() > 1900;
+}
+
+/** Whole years old on a date, or null without a valid DOB. */
+export function ageYears(dob, now = new Date()) {
+  if (!validDob(dob)) return null;
+  const birth = new Date(`${dob}T12:00:00`);
+  let age = now.getFullYear() - birth.getFullYear();
+  const beforeBirthday =
+    now.getMonth() < birth.getMonth() ||
+    (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate());
+  if (beforeBirthday) age -= 1;
+  return age;
+}
+
+/**
+ * One-time offers at 13 (adult wording available) and 18 (turn
+ * Child mode off). Never auto-switches; keepSimple override
+ * (simple wording for any age) silences both offers.
+ */
+export function agePrompt(prefs, now = new Date()) {
+  if (!prefs || prefs.keepSimple || prefs.mode !== 'child') return null;
+  const age = ageYears(prefs.dob, now);
+  if (age === null) return null;
+  if (age >= 18 && !prefs.prompted18) return 'adult-18';
+  if (age >= 13 && !prefs.prompted13) return 'adult-13';
+  return null;
 }
 
 /** Longest first so phrases win over single words inside them. */

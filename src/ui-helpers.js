@@ -521,6 +521,15 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.44.0',
+    summary:
+      'Safer for children: hypo treatment is separate and never ' +
+      'dosed for, parent PIN gates Settings/Sync in Child mode, ' +
+      'dose shows Give rounded to your pen/pump with worked-out ' +
+      'dose smaller, date of birth offers adult wording at 13/18, ' +
+      'and logging asks Have you given it?'
+  },
+  {
     version: '4.43.0',
     summary:
       'Who uses this phone? Choose Adult (18+) standard words or ' +

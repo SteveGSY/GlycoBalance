@@ -227,7 +227,8 @@ import {
   saveState,
   saveTheme
 } from './state.js';
-import { applyWording, exampleConfirmLabel, loadAgeMode, normalizeAgeMode, plainText, safetyLead, saveAgeMode } from './wording.js';
+import { agePrompt, ageYears, applyWording, exampleConfirmLabel, loadAgeMode, loadAgePrefs, normalizeAgeMode, plainText, safetyLead, saveAgeMode, saveAgePrefs } from './wording.js';
+import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -251,7 +252,21 @@ let deferredInstall = null;
 let lastSuggestion = '';
 let lastToast = { message: '', kind: 'info' };
 let currentTab = 'calc';
-let ageMode = loadAgeMode();
+let agePrefs = loadAgePrefs();
+let ageMode = agePrefs.mode;
+let parentUnlockedUntil = 0;
+function parentGateNeeded(tab){ return ageMode==='child' && hasPin() && (tab==='settings'||tab==='sync') && Date.now()>parentUnlockedUntil; }
+function askParentPin(){
+  return new Promise((resolve)=>{
+    const d=$('pinDialog'); if(!d||typeof d.showModal!=='function'){resolve(false);return;}
+    $('pinInput').value=''; setText('pinError',''); setText('pinForgot','');
+    const done=(v)=>{d.close();$('pinOk').onclick=null;$('pinCancel').onclick=null;resolve(v);};
+    $('pinCancel').onclick=()=>done(false);
+    $('pinForgotBtn').onclick=()=>setText('pinForgot',FORGOT_PIN_TEXT);
+    $('pinOk').onclick=async()=>{ if(await verifyPin($('pinInput').value)){parentUnlockedUntil=Date.now()+5*60*1000;done(true);} else setText('pinError','Wrong PIN — try again.'); };
+    d.showModal(); $('pinInput')?.focus();
+  });
+}
 let wordingObserver = null;
 function refreshWording() {
   document.documentElement.dataset.ageMode = ageMode;
@@ -259,7 +274,17 @@ function refreshWording() {
   const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
   applyWording(document.body, ageMode);
 }
-function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); refreshWording(); }
+function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); agePrefs=loadAgePrefs(); refreshWording(); }
+function renderAgeSettings(){ const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
+  const age=ageYears(agePrefs.dob); setText('ageDobNote', age===null?'':`Age ${age}.`);
+  setText('parentPinStatus', hasPin()?'Parent PIN is set. Settings and Sync ask for it in Child mode.':'No parent PIN set yet.'); }
+async function maybeAgePrompt(){ const kind=agePrompt(agePrefs); if(!kind) return;
+  const adult=await confirmAction({title:kind==='adult-18'?'Turn Child mode off?':'Try adult wording?',
+   body:kind==='adult-18'?'You are 18 or over. Switch this phone to Adult wording? You can change back anytime in Settings, or keep simple wording.':'You are 13 or over. Adult wording is available. Switch now, or keep simple Child wording? You can change anytime in Settings.',
+   okLabel:'Switch to Adult'});
+  if(kind==='adult-18') agePrefs.prompted18=true; else agePrefs.prompted13=true;
+  agePrefs=saveAgePrefs(agePrefs);
+  if(adult) setAgeMode('adult'); }
 let undoTimer = null;
 let lastLoggedId = null;
 let logGuardUntil = 0;
@@ -551,8 +576,11 @@ function jumpToSettingsSection(id) {
 
 const TABS = ['calc', 'data', 'insights', 'log', 'sync', 'settings'];
 
-function switchTab(tab) {
+async function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
+  if (parentGateNeeded(tab) && tab!==currentTab) {
+    if (!(await askParentPin())) { toast('Locked — a grown-up PIN is needed for Settings and Sync in Child mode'); return; }
+  }
   // First-use setup deferred for a family import: Sync/Settings stay
   // reachable (import routes), but the calculator waits for setup.
   if (tab === 'calc' && setupPending && setupDeferredForImport) {
@@ -1969,7 +1997,7 @@ function renderQuickCarbs() {
   if (!row) return;
   row.replaceChildren();
 
-  for (const preset of state.quickCarbs) {
+  for (const preset of state.quickCarbs.filter((q)=>!/hypo|juice|tabs|glucose tablets/i.test(q.label))) {
     const btn = el('button', { type: 'button', className: 'chip' });
     btn.textContent = `+ ${preset.label} (${preset.carbs} g)`;
     btn.setAttribute('aria-label', `Add ${preset.carbs} grams of carbs (${preset.label}) to carbs above`);
@@ -1989,6 +2017,8 @@ function renderQuickCarbs() {
   clear.setAttribute('aria-label', 'Clear blood glucose, carbohydrates and dose actually taken');
   clear.addEventListener('click', clearCalculatorInputs);
   row.append(clear);
+  const hypoBtn=$('hypoTreatBtn');
+  if(hypoBtn && !hypoBtn.dataset.bound){ hypoBtn.dataset.bound='1'; hypoBtn.addEventListener('click', logHypoTreatment); }
 }
 
 function showFieldError(id, message) {
@@ -2469,7 +2499,10 @@ function recalculate() {
     hasCarbs,
     maxUnits: LIMITS.units.max
   });
-  setText('totalCell', logState.heroText);
+  setText('totalCell', result.total>0 && !logState.empty ? `Give ${result.total.toFixed(2).replace(/0$/,'')} U` : logState.heroText);
+  const worked=$('doseWorkedOut');
+  if(worked){ const show=result.total>0 && result.workedOut!==undefined && Math.abs(result.workedOut-result.total)>0.001;
+    worked.hidden=!show; worked.textContent=show?`Worked out ${result.workedOut.toFixed(2)} U · rounded ${result.roundingRule} to your ${result.roundStep} U device step`:''; }
   $('totalCell')?.classList.toggle('is-empty', logState.empty);
   const guardActive = Date.now() < logGuardUntil;
   for (const id of ['logDoseBtn']) {
@@ -2735,10 +2768,20 @@ function confirmStackingAndLog() {
   const confirm = $('stackingConfirmBtn');
   if (confirm) confirm.disabled = true;
   hideStackingPrompt({ returnFocus: false });
-  logDose({ stackingAcknowledged: true });
+  logDose({ stackingAcknowledged: true, givenConfirmed: true });
 }
 
-function logDose({ stackingAcknowledged = false } = {}) {
+function logHypoTreatment(){
+  const now=Date.now(); const bg=num($('bgInput')?.value);
+  const entry={type:'hypo-treatment',timestamp:now,carbs:15,bg:bg===null?null:Number(bg.toFixed(1))};
+  Object.assign(entry,nextEntryIdentity(syncState,'hypo-treatment',now)); persistSync();
+  state.history.unshift(entry); persist(); renderHistory();
+  $('bgInput').value=''; $('carbsInput').value=''; $('actualDoseInput').value=''; lastSuggestion='';
+  recalculate(); showUndo(entry,'Hypo treatment logged — no insulin dose for this');
+  toast((ageMode==='child'?'Tell a grown-up now. ':'')+'Hypo treatment logged. Test again in 15 minutes. Do NOT dose for this.');
+  queueShareReminder(entry);
+}
+async function logDose({ stackingAcknowledged = false, givenConfirmed = false } = {}) {
   if (setupPending) {
     setupDeferredForImport = false;
     showSetupOverlay();
@@ -2801,6 +2844,12 @@ function logDose({ stackingAcknowledged = false } = {}) {
   // even if the warning was acknowledged. Warning: IOB at/above the
   // configured level needs explicit acknowledgement; cancelling
   // logs nothing. Below the level it logs with no prompt.
+  if (!givenConfirmed) {
+    const ok = await confirmAction({title:`Have you given ${units} units?`,
+      body: ageMode==='child' ? 'Only tap Yes given after the insulin has actually been given. If not yet, tap Not yet.' : 'Confirm this dose has actually been given before it is logged.',
+      okLabel:'Yes, given'});
+    if(!ok){ toast('Not logged yet — tap Log dose after giving it'); return; }
+  }
   const stacking = stackingDecision({
     history: state.history,
     settings: state.settings,
@@ -3140,6 +3189,8 @@ function renderSettings() {
   $('setTargetBg').value = String(state.settings.targetBg);
   $('setDia').value = String(state.settings.dia);
   $('setRoundStep').value = String(state.settings.roundStep);
+  if($('setRoundingRule')) $('setRoundingRule').value = state.settings.roundingRule || 'nearest';
+  renderAgeSettings();
   renderStackingSetting();
   $('flatIcr').value = String(state.settings.flatIcr);
   $('flatIsf').value = String(state.settings.flatIsf);
@@ -3377,6 +3428,7 @@ function saveSettings() {
     dia: candidate.dia,
     stackingWarnIobU: normalizeStackingThreshold(candidate.stackingWarnIobU),
     roundStep: num($('setRoundStep').value) ?? 0.05,
+    roundingRule: $('setRoundingRule')?.value || 'nearest',
     scheduleMode: mode,
     flatIcr: candidate.flatIcr ?? state.settings.flatIcr,
     flatIsf: candidate.flatIsf ?? state.settings.flatIsf,
@@ -3389,7 +3441,7 @@ function saveSettings() {
   renderSlotOptions();
   renderQuickCarbs();
   recalculate();
-  toast('Settings saved');
+  toast(ageMode==='child'?'Settings changed and saved — a grown-up should check them':'Settings saved');
   return true;
 }
 
@@ -4755,7 +4807,7 @@ async function joinCloudSync(invite = null) {
     `${plan.added} new ${plan.added === 1 ? 'entry' : 'entries'}, ` +
       `${plan.updated} updated/deleted, ${plan.duplicates} already present. ` +
       (glucoseFile
-        ? 'Glucose history file picked too — Data and Insights will match the family's. '
+        ? 'Glucose history file picked too — Data and Insights will match the family. '
         : 'No glucose history file picked — you can pick it later from this card. ') +
       (preview.meta.canEdit
         ? 'This phone will be able to upload its own logs.'
@@ -5721,6 +5773,7 @@ function settingsDirty() {
     dia: num($('setDia').value),
     stackingWarnIobU: readStackingSetting(),
     roundStep: num($('setRoundStep').value),
+    roundingRule: $('setRoundingRule')?.value,
     flatIcr: num($('flatIcr').value),
     flatIsf: num($('flatIsf').value),
     mode: $('panel24h').hidden ? 'slots' : '24h'
@@ -5730,7 +5783,7 @@ function settingsDirty() {
     snapshot.targetBg !== s.targetBg ||
     snapshot.dia !== s.dia ||
     snapshot.stackingWarnIobU !== normalizeStackingThreshold(s.stackingWarnIobU) ||
-    snapshot.roundStep !== s.roundStep ||
+    snapshot.roundStep !== s.roundStep || snapshot.roundingRule !== (s.roundingRule||'nearest') ||
     snapshot.flatIcr !== s.flatIcr ||
     snapshot.flatIsf !== s.flatIsf ||
     snapshot.mode !== s.scheduleMode ||
@@ -5883,7 +5936,22 @@ function bindSettings() {
     });
   });
   document.querySelectorAll('[data-age-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => setAgeMode(btn.dataset.ageMode));
+    btn.addEventListener('click', async () => {
+      if(ageMode==='child' && hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
+      setAgeMode(btn.dataset.ageMode); renderAgeSettings();
+    });
+  });
+  $('ageDob')?.addEventListener('change', async (e)=>{
+    if(ageMode==='child' && hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())){renderAgeSettings();return;}
+    agePrefs.dob=e.target.value||null; agePrefs.prompted13=false; agePrefs.prompted18=false;
+    agePrefs=saveAgePrefs(agePrefs); renderAgeSettings(); maybeAgePrompt();
+  });
+  $('keepSimpleToggle')?.addEventListener('change',(e)=>{agePrefs.keepSimple=e.target.checked;agePrefs=saveAgePrefs(agePrefs);toast(e.target.checked?'Simple wording will stay at any age':'Age offers turned back on');});
+  $('parentPinSetBtn')?.addEventListener('click', async ()=>{
+    const pin=$('parentPinInput').value;
+    if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
+    if(hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
+    if(await setPin(pin)){parentUnlockedUntil=Date.now()+5*60*1000;$('parentPinInput').value='';renderAgeSettings();toast('Parent PIN set');}
   });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
     btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
@@ -6155,10 +6223,6 @@ function showSetupOverlay() {
     setupQuickCarbs = defaults.quickCarbs;
     setupMealIndex = 0;
     setupMealsDone = false;
-    $('setupFlatIcr').value = String(defaults.flatIcr);
-    $('setupFlatIsf').value = String(defaults.flatIsf);
-    $('setupTargetBg').value = String(defaults.targetBg);
-    $('setupDia').value = String(defaults.dia);
     renderSetupQuickCarbs();
   }
   renderSetupMode();
@@ -6211,7 +6275,13 @@ function finishSetup() {
   }
   setText('setupError', '');
   // The single setup tick covers own values AND the disclaimer.
-  setAgeMode(document.querySelector('input[name="setupAgeMode"]:checked')?.value || 'adult');
+  const setupAge=document.querySelector('input[name="setupAgeMode"]:checked')?.value || 'adult';
+  setAgeMode(setupAge);
+  agePrefs.dob=$('setupDob')?.value||null; agePrefs=saveAgePrefs(agePrefs);
+  settings.roundStep=num($('setupDevice')?.value) ?? settings.roundStep;
+  settings.roundingRule=setupAge==='child'?'down':'nearest';
+  const setupPin=$('setupPin')?.value||'';
+  if(setupPin && validPin(setupPin)) setPin(setupPin);
   markDisclaimerAcknowledged();
   saveSettingsConfirmed();
   state.settings = settings;
@@ -7057,6 +7127,7 @@ function init() {
   } catch { /* sessionStorage unavailable */ }
   if (plan.scrollTop) window.scrollTo(0, 0);
   renderInstallSettings();
+  setTimeout(maybeAgePrompt, 1500);
   // First-ever use: ratio setup first, install welcome after it
   // (never stacked). Existing users are grandfathered silently.
   // A shared-message preview takes precedence — merging it brings

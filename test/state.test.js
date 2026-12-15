@@ -120,8 +120,8 @@ test('migrate rejects a hostile roundStep', () => {
 test('normalizeQuickCarbs accepts numbers, objects and junk', () => {
   assert.equal(normalizeQuickCarbs([15, 30]).length, 2);
   assert.equal(normalizeQuickCarbs([15, 30])[0].label, 'Preset 1');
-  assert.equal(normalizeQuickCarbs([{ carbs: 0 }]).length, 5, 'falls back to defaults');
-  assert.equal(normalizeQuickCarbs(null).length, 5);
+  assert.equal(normalizeQuickCarbs([{ carbs: 0 }]).length, 4, 'falls back to defaults');
+  assert.equal(normalizeQuickCarbs(null).length, 4);
   assert.equal(normalizeQuickCarbs([{ grams: 25 }])[0].carbs, 25);
 });
 

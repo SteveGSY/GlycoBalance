@@ -200,6 +200,8 @@
           <span class="field-error" id="carbsError" role="alert"></span>
           <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
+          <button type="button" class="btn-secondary hypo-treat-btn" id="hypoTreatBtn">I treated a hypo — do NOT dose for this</button>
+          <p class="share-note">Hypo treatment (fast sugar, e.g. glucose tablets or juice) is logged on its own. It never goes into the meal carbs or the dose.</p>
         </div>
 
         <!-- Recommended dose summary: one card, each fact once.
@@ -213,6 +215,7 @@
           <div class="dose-hero-centre">
             <span class="dose-hero-label">Recommended dose</span>
             <span class="dose-hero-value is-empty" id="totalCell">Enter glucose and carbs</span>
+            <span class="dose-worked-out" id="doseWorkedOut" hidden></span>
             <div class="dose-entered" id="doseEntered" aria-label="What you have entered">
               <span class="dose-entered-chip is-missing" id="doseEnteredGlucose">Glucose: not entered yet</span>
               <span class="dose-entered-chip is-missing" id="doseEnteredCarbs">Carbs: not entered yet</span>
@@ -715,16 +718,25 @@
             </div>
           </div>
           <div class="field">
-            <label for="setRoundStep">Dose step</label>
+            <label for="setRoundStep">Injection device — smallest dose</label>
             <select id="setRoundStep">
-              <option value="0.05">0.05 U</option>
-              <option value="0.1">0.10 U</option>
-              <option value="0.5">0.50 U</option>
-              <option value="1">1.00 U</option>
+              <option value="0.5">Pen — 0.5 U steps</option>
+              <option value="1">Pen — 1 U steps</option>
+              <option value="0.05">Pump — 0.05 U steps</option>
+              <option value="0.1">Other — 0.10 U steps</option>
             </select>
           </div>
         </div>
 
+        <div class="field">
+          <label for="setRoundingRule">Dose rounding</label>
+          <select id="setRoundingRule">
+            <option value="down">Round down to device step (children — NHS guidance)</option>
+            <option value="nearest">Round to nearest device step (adults)</option>
+            <option value="up">Round up to device step</option>
+          </select>
+          <p class="share-note">The app shows the exact worked-out dose smaller, and the GIVE dose rounded to what your pen or pump can actually give. Agree the rule with your diabetes team.</p>
+        </div>
         <div class="field stacking-setting">
           <label for="setStackingWarn">Stacking warning</label>
           <select id="setStackingWarn" aria-describedby="stackingWarnHelp">
@@ -798,6 +810,14 @@
             <button type="button" class="seg-btn" data-age-mode="child" aria-pressed="false">Child (under 18)</button>
           </div>
           <p class="share-note">Child uses plain, simple words on this phone only — it does not sync to family phones, so a parent phone can stay Adult.</p>
+          <div class="field"><label for="ageDob">Date of birth (optional, this phone only)</label>
+          <input type="date" id="ageDob" autocomplete="off" />
+          <p class="share-note">Used only to offer adult wording at 13 and turning Child mode off at 18. Never synced or shared. <span id="ageDobNote"></span></p></div>
+          <label class="sync-setting-change"><input type="checkbox" id="keepSimpleToggle" /> <span>Keep simple wording at any age</span></label>
+          <div class="field"><label for="parentPinInput">Parent PIN (gates Settings and Sync in Child mode)</label>
+          <input type="password" id="parentPinInput" inputmode="numeric" autocomplete="new-password" placeholder="4–8 digits" />
+          <button type="button" class="btn-secondary" id="parentPinSetBtn">Set / change parent PIN</button>
+          <p class="share-note" id="parentPinStatus" role="status"></p></div>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
             <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match system</button>
@@ -835,6 +855,7 @@
         </div>
         <div class="field">
           <label for="dexcomPassword">Dexcom password</label>
+          <p class="share-note"><strong>Warning:</strong> this password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted — anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
           <input type="password" id="dexcomPassword" autocomplete="current-password" />
         </div>
         <button type="button" class="btn-primary" id="dexcomConnectBtn">Connect Dexcom</button>
@@ -871,14 +892,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.43.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.44.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.43.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.44.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -912,6 +933,20 @@
     </div>
   </div>
 
+
+  <dialog id="pinDialog" aria-labelledby="pinTitle">
+    <h2 id="pinTitle">Parent PIN</h2>
+    <p id="pinBody">Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.</p>
+    <div class="field"><label for="pinInput">Parent PIN</label>
+    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" /></div>
+    <p class="field-error" id="pinError" role="alert"></p>
+    <p class="share-note" id="pinForgot"></p>
+    <div class="grid-2">
+      <button type="button" class="btn-secondary" id="pinCancel">Cancel</button>
+      <button type="button" class="btn-primary" id="pinOk">Unlock</button>
+    </div>
+    <button type="button" class="btn-mini" id="pinForgotBtn">Forgot PIN?</button>
+  </dialog>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle">Are you sure?</h2>
@@ -1039,7 +1074,7 @@
       <p class="install-eyebrow">Welcome to GlycoBalance</p>
       <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
       <p class="setup-progress" id="setupProgress" role="status"></p>
-      <p class="install-intro" id="setupIntro">Before your first calculation, enter the insulin ratios agreed with your diabetes team. The values shown are examples to replace with your own. You can change everything later in Settings.</p>
+      <p class="install-intro" id="setupIntro">A grown-up must do this setup. Before the first calculation, enter the insulin ratios agreed with the diabetes team. Grey values are examples only — type your own. You can change everything later in Settings.</p>
 
       <fieldset class="setup-choice">
         <legend>Who uses this phone?</legend>
@@ -1073,11 +1108,11 @@
         <div class="grid-2">
           <div class="field">
             <label for="setupFlatIcr">Carb ratio (ICR) — 1 unit per … g of carbs <span class="example-tag">example value</span></label>
-            <div class="input-unit"><input type="number" id="setupFlatIcr" inputmode="decimal" step="0.5" min="1" max="50" value="10" /><span class="unit" aria-hidden="true">g</span></div>
+            <div class="input-unit"><input type="number" id="setupFlatIcr" inputmode="decimal" step="0.5" min="1" max="50" placeholder="e.g. 10" /><span class="unit" aria-hidden="true">g</span></div>
           </div>
           <div class="field">
             <label for="setupFlatIsf">Correction ratio (ISF) — 1 unit lowers glucose by … mmol/L <span class="example-tag">example value</span></label>
-            <div class="input-unit"><input type="number" id="setupFlatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" value="2.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
+            <div class="input-unit"><input type="number" id="setupFlatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" placeholder="e.g. 2.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
           </div>
         </div>
       </div>
@@ -1102,11 +1137,11 @@
       <div class="grid-2">
         <div class="field">
           <label for="setupTargetBg">Target glucose (mmol/L) <span class="example-tag">example value</span></label>
-          <div class="input-unit"><input type="number" id="setupTargetBg" inputmode="decimal" step="0.1" min="4" max="10" value="5.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
+          <div class="input-unit"><input type="number" id="setupTargetBg" inputmode="decimal" step="0.1" min="4" max="10" placeholder="e.g. 5.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
         </div>
         <div class="field">
           <label for="setupDia">Insulin action time (hours) <span class="example-tag">example value</span></label>
-          <div class="input-unit"><input type="number" id="setupDia" inputmode="decimal" step="0.5" min="2" max="8" value="4" /><span class="unit" aria-hidden="true">h</span></div>
+          <div class="input-unit"><input type="number" id="setupDia" inputmode="decimal" step="0.5" min="2" max="8" placeholder="e.g. 4" /><span class="unit" aria-hidden="true">h</span></div>
         </div>
       </div>
       <p class="setup-help">Insulin action time is how long a dose keeps working — it is used to work out insulin still on board.</p>
@@ -1117,6 +1152,15 @@
       <div id="setupQuickCarbsList"></div>
       <button type="button" class="btn-secondary" id="setupAddCarbsBtn">+ Add preset</button>
 
+      <div class="grid-2">
+        <div class="field"><label for="setupDevice">Injection device — smallest dose</label>
+        <select id="setupDevice"><option value="0.5">Pen — 0.5 U steps</option><option value="1">Pen — 1 U steps</option><option value="0.05">Pump — 0.05 U steps</option><option value="0.1">Other — 0.10 U steps</option></select></div>
+        <div class="field"><label for="setupDob">Date of birth (optional)</label>
+        <input type="date" id="setupDob" autocomplete="off" />
+        <p class="setup-help">This phone only, never synced. Offers adult wording at 13 and Child mode off at 18.</p></div>
+      </div>
+      <div class="field"><label for="setupPin">Parent PIN for Child mode (4–8 digits, optional)</label>
+      <input type="password" id="setupPin" inputmode="numeric" autocomplete="new-password" placeholder="Gates Settings and Sync" /></div>
       <div class="disclaimer-box">
         <h3 class="setup-subtitle">Important — please read</h3>
         <div class="disclaimer-text js-disclaimer-text"></div>

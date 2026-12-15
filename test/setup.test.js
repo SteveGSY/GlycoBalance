@@ -184,7 +184,7 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   assert.match(html, /All day — same ratios all day/);
   assert.match(html, /Meal times — different ratios through the day/);
   assert.match(html, /agreed with your diabetes team/);
-  assert.match(html, /examples to replace/);
+  assert.match(html, /Grey values are examples only/);
   assert.match(html, /go through each meal one at a time/);
   assert.match(html, /I’m importing a family share instead/);
 });
@@ -193,7 +193,7 @@ test('setup wiring: detection before save, import completes, dose guard', () => 
   assert.match(ui, /const hadStoredStateAtLoad = hasStoredState\(\);\nlet state = loadState\(\);/);
   assert.match(ui, /setupPending = setupIsNeeded\(\)/);
   assert.match(ui, /setupSatisfiedByShare/);
-  assert.match(ui, /function logDose\(\{ stackingAcknowledged = false \} = \{\}\) \{\n  if \(setupPending\)/);
+  assert.match(ui, /async function logDose\(\{ stackingAcknowledged = false, givenConfirmed = false \} = \{\}\) \{\n  if \(setupPending\)/);
   // Setup first, install welcome after.
   assert.match(ui, /toast\('Setup saved[^']*'\);\n  \/\/ Setup first, install welcome after/);
 });

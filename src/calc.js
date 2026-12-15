@@ -68,10 +68,28 @@ export function isMinuteInSlot(mins, startMins, endMins) {
 
 /** Round to the nearest increment (0.05 / 0.5 / 1 U), avoiding float drift. */
 export function roundToStep(value, step) {
+  return roundDose(value, step, 'nearest');
+}
+
+/**
+ * Round a worked-out dose to what the injection device can give.
+ * NHS practice varies: West Herts children's guidance rounds DOWN
+ * to the nearest 0.5 U; adult workbooks round to nearest half/whole
+ * unit. Rule is a setting: Child mode defaults down, Adult nearest,
+ * changeable with the diabetes team.
+ */
+export function roundDose(value, step, rule = 'nearest') {
   const s = num(step) && num(step) > 0 ? num(step) : 0.05;
-  const rounded = Math.round(value / s) * s;
-  // toFixed then Number removes 0.30000000000000004 style artefacts.
+  const units = value / s;
+  const rounded =
+    (rule === 'down' ? Math.floor(units + 1e-9)
+      : rule === 'up' ? Math.ceil(units - 1e-9)
+      : Math.round(units)) * s;
   return Number(rounded.toFixed(2));
+}
+
+export function normalizeRoundingRule(rule, fallback = 'nearest') {
+  return ['nearest', 'down', 'up'].includes(rule) ? rule : fallback;
 }
 
 /** Validate and repair a list of time slots; always returns at least one. */
@@ -482,7 +500,8 @@ export function calculateBolus(input, settings, now = new Date()) {
   const correctionUnits = bg !== null && bg > targetBg ? (bg - targetBg) / isf : 0;
   const rawTotal = Math.max(0, mealUnits + correctionUnits - iob);
   const capped = rawTotal > LIMITS.maxRecommendedBolus;
-  const total = roundToStep(Math.min(rawTotal, LIMITS.maxRecommendedBolus), step);
+  const workedOut = Math.min(rawTotal, LIMITS.maxRecommendedBolus);
+  const total = roundDose(workedOut, step, normalizeRoundingRule(s.roundingRule));
 
   const warnings = [];
   if (capped) {
@@ -508,7 +527,7 @@ export function calculateBolus(input, settings, now = new Date()) {
   else if (bg > targetBg) status = 'high';
   else if (bg < targetBg) status = 'below-target';
 
-  return { ...base, status, mealUnits, correctionUnits, rawTotal, total, capped, warnings };
+  return { ...base, status, mealUnits, correctionUnits, rawTotal, workedOut, total, capped, warnings, roundStep: step, roundingRule: normalizeRoundingRule(s.roundingRule) };
 }
 
 /**

@@ -138,7 +138,7 @@ function wrapBlock(encoded) {
  * purpose: appearance is a per-device choice, not a clinical setting.
  */
 export const SHARED_SETTINGS_FIELDS = Object.freeze([
-  'targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf',
+  'targetBg', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf',
   'stackingWarnIobU', 'slots', 'quickCarbs'
 ]);
 const ROUND_STEPS = [0.05, 0.1, 0.5, 1];
@@ -165,6 +165,7 @@ export function canonicalSharedSettings(settings, quickCarbs, { incomingShare = 
     targetBg: round(cleanNum(s.targetBg, 5.5, LIMITS.targetBg.min, LIMITS.targetBg.max), 3),
     dia: round(cleanNum(s.dia, 4, LIMITS.dia.min, LIMITS.dia.max), 3),
     roundStep: ROUND_STEPS.includes(finite(s.roundStep)) ? finite(s.roundStep) : 0.05,
+    roundingRule: incomingShare && s.roundingRule===undefined ? undefined : (['nearest','down','up'].includes(s.roundingRule) ? s.roundingRule : 'nearest'),
     scheduleMode: s.scheduleMode === '24h' ? '24h' : 'slots',
     flatIcr: round(cleanNum(s.flatIcr, 10, LIMITS.icr.min, LIMITS.icr.max), 3),
     flatIsf: round(cleanNum(s.flatIsf, 2.5, LIMITS.isf.min, LIMITS.isf.max), 3),
@@ -206,7 +207,8 @@ function compactSharedSettings(canonical) {
     // -1 encodes Off (null); 0 = Always; >0 = threshold units.
     canonical.stackingWarnIobU === null ? -1 : canonical.stackingWarnIobU,
     canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf]),
-    canonical.quickCarbs.map((q) => [q.label, q.carbs])
+    canonical.quickCarbs.map((q) => [q.label, q.carbs]),
+    canonical.roundingRule
   ];
 }
 
@@ -224,7 +226,7 @@ function validateSharedSettings(raw, payloadVersion = 3) {
   // v3 settings carry the stacking-warning level (9 fields); v2
   // shares predate it (8 fields) and import with it absent.
   const expected = payloadVersion >= 3 ? 9 : 8;
-  if (!Array.isArray(raw) || raw.length !== expected) failSettings('shape');
+  if (!Array.isArray(raw) || (raw.length !== expected && raw.length !== expected + 1)) failSettings('shape');
   const [targetBg, dia, roundStep, mode, flatIcr, flatIsf] = raw;
   const stackingRaw = payloadVersion >= 3 ? raw[6] : undefined;
   const slots = raw[payloadVersion >= 3 ? 7 : 6];
@@ -272,6 +274,7 @@ function validateSharedSettings(raw, payloadVersion = 3) {
     targetBg: round(targetBg, 3),
     dia: round(dia, 3),
     roundStep,
+    roundingRule: ['nearest','down','up'].includes(raw[expected]) ? raw[expected] : undefined,
     scheduleMode: mode === 1 ? '24h' : 'slots',
     flatIcr: round(flatIcr, 3),
     flatIsf: round(flatIsf, 3),
@@ -303,7 +306,8 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
   };
   compare('targetBg', 'Target glucose (mmol/L)', current.targetBg, next.targetBg);
   compare('dia', 'Insulin action time (h)', current.dia, next.dia);
-  compare('roundStep', 'Dose rounding step (U)', current.roundStep, next.roundStep);
+  compare('roundStep', 'Injection device step (U)', current.roundStep, next.roundStep);
+  if (next.roundingRule !== undefined) compare('roundingRule', 'Dose rounding rule', current.roundingRule, next.roundingRule, (v)=>v);
   compare(
     'scheduleMode',
     'Ratio schedule',
@@ -392,7 +396,7 @@ export function applySharedSettings(currentSettings, currentQuickCarbs, incoming
   );
   const applied = changes.filter((c) => accepted.has(c.id)).map((c) => c.id);
   const result = JSON.parse(JSON.stringify(current));
-  for (const field of ['targetBg', 'dia', 'roundStep', 'scheduleMode', 'flatIcr', 'flatIsf', 'stackingWarnIobU']) {
+  for (const field of ['targetBg', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf', 'stackingWarnIobU']) {
     if (accepted.has(field)) result[field] = next[field];
   }
   if (accepted.has('quickCarbs')) result.quickCarbs = JSON.parse(JSON.stringify(next.quickCarbs));
@@ -462,6 +466,7 @@ function validSenderEntry(entry) {
     const k = finite(entry.ketones);
     return k !== null && k >= 0 && k <= KETONE_MAX;
   }
+  if (entry.type === 'hypo-treatment') { const c=finite(entry.carbs); return c!==null && c>=0 && c<=100; }
   if (entry.type === 'ketone-declined') {
     const bg = finite(entry.bg);
     return bg !== null && bg > KETONE_THRESHOLD && bg <= LIMITS.bg.max;
@@ -490,7 +495,7 @@ function compactPayload(entries, tombstones, meta) {
   };
   const compact = entries.map((entry) => {
     const head = [
-      entry.type === 'ketone' ? 1 : entry.type === 'ketone-declined' ? 2 : 0,
+      entry.type === 'ketone' ? 1 : entry.type === 'ketone-declined' ? 2 : entry.type === 'hypo-treatment' ? 3 : 0,
       entry.id.slice(0, 64),
       age(entry.timestamp),
       age(entryUpdatedAt(entry)),
@@ -503,6 +508,9 @@ function compactPayload(entries, tombstones, meta) {
     }
     if (entry.type === 'ketone-declined') {
       return [...head, round(entry.bg, 1), deleted];
+    }
+    if (entry.type === 'hypo-treatment') {
+      return [...head, Math.round(finite(entry.carbs) ?? 15), bgOrNull(entry.bg), deleted];
     }
     const carbs = finite(entry.carbs);
     return [
@@ -870,6 +878,11 @@ export function validateSyncPayload(payload, options = {}) {
         ...(checkDeleted(row[7]) ? { deleted: true, deletedAt: updatedAt } : {})
       };
     }
+    if (type === 3) {
+      if (row.length !== 9) fail('Shared data has an invalid hypo-treatment entry.');
+      return { ...head, type: 'hypo-treatment', carbs: checkNumber(row[6], 0, 100, 'hypo carbs'),
+        bg: checkBg(row[7]), ...(checkDeleted(row[8]) ? { deleted: true, deletedAt: updatedAt } : {}) };
+    }
     fail('Shared data has an unknown entry type.');
     return null;
   });
@@ -1204,7 +1217,7 @@ export function planSyncMerge(existingHistory, share, existingTombstones = []) {
  * @returns {'show'|'queue'|'none'}
  */
 export function shareReminderAction({ entryType, guidanceOpen = false, promptOpen = false } = {}) {
-  if (entryType !== 'dose' && entryType !== 'ketone' && entryType !== 'ketone-declined') {
+  if (entryType !== 'dose' && entryType !== 'ketone' && entryType !== 'ketone-declined' && entryType !== 'hypo-treatment') {
     return 'none';
   }
   return guidanceOpen || promptOpen ? 'queue' : 'show';
