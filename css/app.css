@@ -2978,3 +2978,15 @@ html[data-text-size="extra-large"] .nav-label {
 .hypo-box.is-visible{animation:hypoBoxIn .25s ease-out}
 @keyframes hypoBoxIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.hypo-box.is-visible{animation:none}}
+
+/* v4.49.0 clickable update-status pill beside family sync. */
+.update-status-pill{appearance:none;font:inherit;color:inherit;cursor:pointer;padding-top:6px;padding-bottom:6px;max-width:100%}
+.update-status-pill:focus-visible{outline:none;box-shadow:var(--focus)}
+.update-status-pill .local-dot{background:var(--muted)}
+.update-status-pill[data-tone="synced"] .local-dot{background:var(--green)}
+.update-status-pill[data-tone="pending"] .local-dot{background:var(--amber)}
+.update-status-pill[data-tone="update"]{border-color:var(--accent);font-weight:700}
+.update-status-pill[data-tone="update"] .local-dot{background:var(--accent)}
+#updateStatusText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:430px){.status-line{flex-wrap:wrap;overflow:visible}.family-sync-pill{max-width:100%}}
+html[data-text-size="extra-large"] #updateStatusText{white-space:normal}

@@ -50,6 +50,7 @@ const result = {
   scenario,
   homeVersion: doc.getElementById('homeVersion')?.textContent,
   familyPill: doc.getElementById('familySyncText')?.textContent,
+  updatePill: doc.getElementById('updateStatusText')?.textContent,
   setupVisible: !doc.getElementById('setupOverlay')?.hidden,
   quickCarbs: doc.querySelectorAll('#quickCarbsRow button').length,
   tabs: {}
@@ -64,6 +65,19 @@ result.storedCloud = JSON.parse(window.localStorage.getItem('glycobalance_clouds
 
 const hypoBox = doc.getElementById('hypoBox');
 const bgInput = doc.getElementById('bgInput');
+const carbsInput = doc.getElementById('carbsInput');
+bgInput.value = '6.5';
+carbsInput.value = '45';
+bgInput.focus();
+[...doc.querySelectorAll('#quickCarbsRow button')]
+  .find((button) => button.textContent === 'Clear glucose + carbs')
+  .click();
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.clearInputs = {
+  glucose: bgInput.value,
+  carbs: carbsInput.value,
+  activeElementId: doc.activeElement?.id || ''
+};
 const setBg = async (value) => {
   bgInput.value = value;
   bgInput.dispatchEvent(new window.Event('input', { bubbles: true }));

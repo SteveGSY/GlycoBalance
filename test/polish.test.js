@@ -24,9 +24,11 @@ test('Clear clears blood glucose as well as carbs and the actual-dose override',
   }
   // Recalculation returns the banner/hero to neutral, hides the ketone
   // card and re-syncs the forced-ketone requirement against blank
-  // glucose; focus returns to the glucose field.
+  // glucose. Clearing must not focus glucose/carbs or pop the keyboard
+  // up; a still-focused cleared field is blurred instead.
   assert.match(body, /recalculate\(\)/);
-  assert.match(body, /\$\('bgInput'\)\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.doesNotMatch(body, /\.focus\(/);
+  assert.match(body, /document\.activeElement\.blur\(\)/);
   // Nothing is logged, deleted or persisted by clearing.
   assert.doesNotMatch(body, /persist|history\.|logDose|deleteEntry/);
 });

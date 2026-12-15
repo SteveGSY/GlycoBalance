@@ -103,7 +103,8 @@ import {
   manualUpdateCheckResult,
   shouldShowFirstRunInstall,
   shouldShowInstallReminder,
-  updateBannerDecision
+  updateBannerDecision,
+  updatePillState
 } from './install.js';
 import { APP_VERSION } from './version.js';
 import {
@@ -343,7 +344,10 @@ let cloudToken = new CloudToken(undefined, { persist: cloudState.enabled });
 let cloudBusy = false;
 let cloudError = null;
 let cloudErrorDetail = null;
-let cloudSignInNeeded = false; // calm amber state, never a red error
+// Set from the first paint: enabled with no valid token means the
+// pill calmly says sign-in needed straight away, instead of first
+// claiming synced, then syncing, then sign-in (opening flicker).
+let cloudSignInNeeded = cloudState.enabled && !cloudToken.get();
 let cloudJoinPreview = null;
 let cloudFoundFiles = null; // existing files visible to signed-in account
 let pendingInvite = null; // family invite from link/code, awaiting Join tap
@@ -354,6 +358,7 @@ let cloudTokenRenewalTimer = null;
 let cloudTokenExpiryTimer = null;
 let lastForcedCloudSyncAt = 0;
 let cloudSyncQueuedAfterBusy = false;
+let cloudSilentRenewalBlockedUntil = 0;
 let cloudSettingsRenderedHash = null;
 let googleTokenClient = null;
 let googleTokenResolver = null;
@@ -386,6 +391,7 @@ let installReturnFocus = null;
 // state; the outcome itself is session-only.
 let lastUpdateCheck = null;
 let updateCheckInFlight = false;
+let updateCheckRetryTimer = null;
 
 /* ------------------------------------------------------------------ toast */
 
@@ -2000,7 +2006,12 @@ function clearCalculatorInputs() {
   showFieldError('carbsError', '');
   showFieldError('doseError', '');
   recalculate();
-  $('bgInput')?.focus({ preventScroll: true });
+  // Just clear: do not move focus back into glucose/carbs (that pops
+  // the keyboard up). If one of the cleared fields still has focus,
+  // blur it so the keyboard closes instead.
+  if (['bgInput', 'carbsInput', 'actualDoseInput'].includes(document.activeElement?.id)) {
+    document.activeElement.blur();
+  }
 }
 
 function renderQuickCarbs() {
@@ -3595,7 +3606,9 @@ function renderFamilySyncPill() {
   const view = familySyncStatusText({
     cloudEnabled: cloudState.enabled,
     cloudPending: cloudState.pending,
-    cloudBusy,
+    // Silent renewal without a token keeps the calm sign-in pill;
+    // syncing only once a token exists and Drive work is running.
+    cloudBusy: cloudBusy && Boolean(cloudToken.get()),
     cloudError: Boolean(cloudError),
     cloudSignInNeeded: cloudSignInNeeded && !cloudToken.get(),
     online: navigator.onLine !== false,
@@ -4410,7 +4423,10 @@ function requestGoogleToken({ interactive = false, forceConsent = false, silentR
     googleTokenResolver = { resolve, reject, interactive };
     try {
       client.requestAccessToken({
-        prompt: forceConsent ? 'consent' : ''
+        // Background renewal uses prompt 'none': it must never open
+        // a sign-in window on app open. Only a direct tap may use
+        // '' (account/consent if needed) or forced consent.
+        prompt: forceConsent ? 'consent' : silentRenewal ? 'none' : ''
       });
     } catch (err) {
       googleTokenResolver = null;
@@ -4473,6 +4489,20 @@ function scheduleCloudTokenRenewal() {
 function forceCloudSync(reason = 'open') {
   if (!cloudState.enabled) return Promise.resolve(false);
   const now = Date.now();
+  if (navigator.onLine === false) {
+    cloudState.pending = true;
+    cloudSignInNeeded = !cloudToken.get();
+    renderCloudSync();
+    renderSyncStatus();
+    return Promise.resolve(false); // online event retries; no debounce spent
+  }
+  if (!cloudToken.get() && now < cloudSilentRenewalBlockedUntil &&
+      !['online', 'update', 'queued'].includes(reason)) {
+    cloudSignInNeeded = true;
+    renderCloudSync();
+    renderSyncStatus();
+    return Promise.resolve(false);
+  }
   if (cloudBusy) {
     cloudSyncQueuedAfterBusy = true;
     return Promise.resolve(false);
@@ -4496,13 +4526,18 @@ async function runCloudSync({ interactive = false, announce = false, allowSilent
   }
   if (navigator.onLine === false) {
     cloudState.pending = true;
-    clearCloudError();
+    cloudError = null;
+    cloudErrorDetail = null;
+    cloudSignInNeeded = !cloudToken.get();
     persistCloud();
     if (announce) toast('Offline — changes are queued on this phone');
     return false;
   }
   cloudBusy = true;
-  clearCloudError();
+  cloudError = null;
+  cloudErrorDetail = null;
+  // Do not clear cloudSignInNeeded here: until a token exists the
+  // pill must stay calmly on sign-in, not flicker to synced/syncing.
   renderCloudSync();
   const attempt = async (firstTry) => {
     if (!cloudToken.get()) {
@@ -4543,6 +4578,7 @@ async function runCloudSync({ interactive = false, announce = false, allowSilent
       }
     }
     cloudSignInNeeded = false;
+    cloudSilentRenewalBlockedUntil = 0;
     persistCloud();
     if (summary.glucoseError) {
       cloudError = summary.glucoseError;
@@ -4566,6 +4602,7 @@ async function runCloudSync({ interactive = false, announce = false, allowSilent
     if (error && (error.code === 'signin-needed' || error.code === 'auth-expired')) {
       // Calm amber + one-tap card, never a red banner for expiry.
       cloudSignInNeeded = true;
+      cloudSilentRenewalBlockedUntil = Date.now() + 5 * 60 * 1000;
       cloudError = null;
       cloudErrorDetail = null;
       renderCloudSync();
@@ -5436,6 +5473,7 @@ function bindCloudSync() {
   });
   window.addEventListener('online', () => {
     renderCloudSync();
+    checkForVersionUpdate();
     // Back online: sync straight away, not after a delay.
     if (cloudState.enabled) forceCloudSync('online');
   });
@@ -6904,7 +6942,28 @@ function formatCheckedAt(timestamp) {
 }
 
 /** Paint the Settings → App updates card from the latest check. */
+function renderUpdatePill() {
+  const pill = $('updateStatusPill');
+  if (!pill) return;
+  const view = updatePillState({
+    currentVersion: APP_VERSION,
+    checking: updateCheckInFlight,
+    lastCheck: lastUpdateCheck
+  });
+  pill.dataset.tone = view.tone;
+  pill.dataset.action = view.action;
+  setText('updateStatusText', view.text);
+  pill.setAttribute('aria-label',
+    view.action === 'update'
+      ? `${view.text}. Tap to update GlycoBalance.`
+      : view.action === 'check'
+        ? `${view.text}. Tap to check for updates.`
+        : view.text);
+  pill.title = view.text;
+}
+
 function renderUpdateSettings() {
+  renderUpdatePill();
   setText('settingsCurrentVersion', `v${APP_VERSION}`);
   setText('settingsWhatsNew', whatsNewText(APP_VERSION));
   setText('updateLastChecked', `Last checked: ${formatCheckedAt(installState.lastUpdateCheckedAt)}.`);
@@ -6941,13 +7000,16 @@ function renderUpdateSettings() {
  * behind ketone guidance/prompt. A manual check from Settings always
  * reports its result and bypasses the snooze.
  */
-async function checkForVersionUpdate({ manual = false } = {}) {
+async function checkForVersionUpdate({ manual = false, retry = 0 } = {}) {
   if (updateCheckInFlight) return lastUpdateCheck;
   updateCheckInFlight = true;
-  if (manual) {
-    lastUpdateCheck = { state: 'checking', remoteVersion: null, message: 'Checking for updates…' };
-  }
+  // Automatic startup/foreground checks show Checking… on the pill
+  // too, never a stale Up to date from an earlier session.
+  lastUpdateCheck = { state: 'checking', remoteVersion: null, message: 'Checking for updates…' };
   renderUpdateSettings();
+  // Ask the service worker to look for a new worker in parallel;
+  // version.json remains the source of truth for the banner/pill.
+  try { swRegistration?.update()?.catch(() => {}); } catch { /* ignore */ }
 
   let result;
   if (navigator.onLine === false) {
@@ -6956,7 +7018,10 @@ async function checkForVersionUpdate({ manual = false } = {}) {
     let remoteVersion = null;
     let fetchFailed = false;
     try {
-      const response = await fetch(buildVersionCheckUrl(import.meta.url), { cache: 'no-store' });
+      const response = await fetch(buildVersionCheckUrl(import.meta.url), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+      });
       if (!response.ok) throw new Error(`version check HTTP ${response.status}`);
       const data = await response.json();
       remoteVersion = data && typeof data.version === 'string' ? data.version : null;
@@ -6994,6 +7059,14 @@ async function checkForVersionUpdate({ manual = false } = {}) {
     pendingUpdateVersion = null;
     const bar = $('updateBar');
     if (bar) bar.hidden = true;
+  }
+  // Opening the app can race the network waking up. One quiet retry
+  // a few seconds later makes the startup check reliable without
+  // any error popup; the pill shows the calm retry state meanwhile.
+  if (!manual && retry < 1 && (result.state === 'error' || result.state === 'offline')) {
+    clearTimeout(updateCheckRetryTimer);
+    updateCheckRetryTimer = setTimeout(
+      () => checkForVersionUpdate({ retry: retry + 1 }), 4000);
   }
   return result;
 }
@@ -7098,6 +7171,11 @@ function bindInstallAndUpdates() {
     maybeShowInstallReminder();
   });
   $('checkUpdatesBtn')?.addEventListener('click', () => checkForVersionUpdate({ manual: true }));
+  $('updateStatusPill')?.addEventListener('click', () => {
+    if (updateCheckInFlight) return;
+    if (lastUpdateCheck?.state === 'update-available') applyVersionUpdate();
+    else checkForVersionUpdate({ manual: true });
+  });
   $('settingsUpdateNowBtn')?.addEventListener('click', applyVersionUpdate);
   $('updateNowBtn')?.addEventListener('click', applyVersionUpdate);
   $('updateDismissBtn')?.addEventListener('click', () => {
@@ -7106,6 +7184,7 @@ function bindInstallAndUpdates() {
     pendingUpdateVersion = null;
     const bar = $('updateBar');
     if (bar) bar.hidden = true;
+    renderUpdatePill(); // snooze hides banner only, pill still shows update
   });
   document.addEventListener('keydown', (event) => {
     const overlay = $('installOverlay');
@@ -7183,7 +7262,7 @@ function bindPwa() {
         window.location.reload();
       }
     });
-    window.addEventListener('load', () => {
+    const registerServiceWorker = () => {
       // updateViaCache: 'none' — always check the network for a new
       // sw.js instead of trusting the HTTP cache (which can delay
       // updates by up to a day).
@@ -7191,10 +7270,20 @@ function bindPwa() {
         .register('sw.js', { updateViaCache: 'none' })
         .then((registration) => {
           swRegistration = registration;
+          registration.addEventListener('updatefound', () => {
+            const worker = registration.installing;
+            worker?.addEventListener('statechange', () => {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                checkForVersionUpdate();
+              }
+            });
+          });
           return registration.update();
         })
         .catch(() => {});
-    });
+    };
+    if (document.readyState === 'complete') registerServiceWorker();
+    else window.addEventListener('load', registerServiceWorker);
   }
   bindInstallAndUpdates();
 }
@@ -7337,7 +7426,11 @@ function init() {
   // popup needing a tap is ever forced, no red errors.
   if (cloudState.enabled) {
     scheduleCloudTokenRenewal();
-    cloudSyncTimer = setTimeout(async () => {
+    renderCloudSync();
+    renderSyncStatus();
+    // Start straight away (not an 800ms timer another scheduled
+    // sync could cancel): pill goes syncing -> synced/sign-in once.
+    setTimeout(async () => {
       const ok = await forceCloudSync(postUpdateSync ? 'update' : 'open');
       if (postUpdateSync && !ok && !cloudToken.get() && !incomingAction) {
         cloudSignInNeeded = true;
@@ -7346,7 +7439,7 @@ function init() {
         switchTab('sync');
         toast('Updated. Family changes are queued safely — tap Sign in & sync now.');
       }
-    }, 800);
+    }, 0);
   }
   window.addEventListener('hashchange', () => {
     const parsed = inviteFromHash(location.hash);
@@ -7357,6 +7450,11 @@ function init() {
       return;
     }
     switchTab(location.hash.slice(1));
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    checkForVersionUpdate();
+    if (cloudState.enabled) forceCloudSync('foreground');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

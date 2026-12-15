@@ -528,6 +528,15 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.49.0',
+    summary:
+      'Clear glucose + carbs now just clears the boxes, without jumping ' +
+      'focus back in or popping the keyboard up. Opening sync is calmer: ' +
+      'no sign-in window or status flicker on open. A new clickable update ' +
+      'pill beside family sync shows Checking, Up to date, or Update ' +
+      'available — tap it to check, or to update when one is ready.'
+  },
+  {
     version: '4.48.1',
     summary:
       'The hypo treatment box now stays hidden until glucose is below 3.9 mmol/L ' +

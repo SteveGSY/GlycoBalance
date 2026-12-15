@@ -14,7 +14,8 @@ import {
   parseVersion,
   shouldShowFirstRunInstall,
   shouldShowInstallReminder,
-  updateBannerDecision
+  updateBannerDecision,
+  updatePillState
 } from '../src/install.js';
 import {
   buildExport,
@@ -261,7 +262,7 @@ test('version.json is in sync and the update check is wired safely', () => {
   const ui = read('src/ui.js');
   // Robust module-relative, cache-busted URL — never plain relative
   // 'version.json', which 404s when opened without a trailing slash.
-  assert.match(ui, /fetch\(buildVersionCheckUrl\(import\.meta\.url\), \{ cache: 'no-store' \}\)/);
+  assert.match(ui, /fetch\(buildVersionCheckUrl\(import\.meta\.url\), \{\s*cache: 'no-store',/);
   assert.doesNotMatch(ui, /fetch\('version\.json'/);
   assert.match(ui, /UPDATE_CHECK_INTERVAL_MS/);
   assert.match(ui, /checkForVersionUpdate\(\{ manual: true \}\)/);
@@ -288,4 +289,28 @@ test('version.json is in sync and the update check is wired safely', () => {
   assert.match(read('css/app.css'), /\.home-version\{[^}]*font-size:\.8em/);
   assert.match(html, /Check for updates/);
   assert.match(html, /every 15 minutes/);
+});
+
+
+test('update status pill: checking, up to date, update, calm retry', () => {
+  assert.deepEqual(updatePillState({ currentVersion: '4.49.0', checking: true }),
+    { tone: 'pending', action: 'none', text: 'Checking for updates…' });
+  assert.deepEqual(updatePillState({ currentVersion: '4.49.0', lastCheck: { state: 'up-to-date' } }),
+    { tone: 'synced', action: 'check', text: 'Up to date v4.49.0' });
+  assert.deepEqual(updatePillState({
+    currentVersion: '4.49.0',
+    lastCheck: { state: 'update-available', remoteVersion: '4.50.0' }
+  }), { tone: 'update', action: 'update', text: 'Update available v4.50.0 — tap' });
+  assert.equal(updatePillState({ currentVersion: '4.49.0', lastCheck: { state: 'error' } }).action, 'check');
+  const html = read('index.html');
+  const ui = read('src/ui.js');
+  assert.match(html, /id="updateStatusPill"/);
+  assert.match(html, /id="updateStatusText">Checking for updates…/);
+  assert.match(ui, /updateStatusPill.*applyVersionUpdate\(\)/s);
+  assert.match(ui, /updateStatusPill.*checkForVersionUpdate\(\{ manual: true \}\)/s);
+  // Startup check is immediate, retries once quietly, SW updatefound rechecks.
+  assert.match(ui, /renderUpdateSettings\(\);\s*checkForVersionUpdate\(\);/);
+  assert.match(ui, /retry < 1/);
+  assert.match(ui, /addEventListener\('updatefound'/);
+  assert.match(ui, /addEventListener\('pageshow'/);
 });

@@ -227,3 +227,30 @@ export function updateBannerDecision({
   if (guidanceOpen) return 'queue';
   return 'show';
 }
+
+
+/**
+ * Small clickable header update-status pill. It is always visible, so
+ * an available update is never hidden by the banner snooze: checking,
+ * up to date, update available (tap runs Update / Update & sync), or
+ * a calm tap-to-retry state after an offline/failed check.
+ */
+export function updatePillState({ currentVersion, checking = false, lastCheck = null } = {}) {
+  if (checking || lastCheck?.state === 'checking') {
+    return { tone: 'pending', action: 'none', text: 'Checking for updates…' };
+  }
+  if (lastCheck?.state === 'update-available' && parseVersion(lastCheck.remoteVersion)) {
+    return {
+      tone: 'update',
+      action: 'update',
+      text: `Update available v${lastCheck.remoteVersion} — tap`
+    };
+  }
+  if (lastCheck?.state === 'up-to-date') {
+    return { tone: 'synced', action: 'check', text: `Up to date v${currentVersion}` };
+  }
+  if (lastCheck?.state === 'offline' || lastCheck?.state === 'error') {
+    return { tone: 'pending', action: 'check', text: 'Update check failed — tap to retry' };
+  }
+  return { tone: 'pending', action: 'check', text: `v${currentVersion} · tap to check updates` };
+}

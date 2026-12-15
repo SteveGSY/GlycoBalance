@@ -15,8 +15,10 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
   const result = runSmoke('fresh');
   assert.equal(result.homeVersion, `v${APP_VERSION}`);
   assert.equal(result.setupVisible, true);
+  assert.equal(result.updatePill, `Up to date v${APP_VERSION}`);
   assert.ok(result.quickCarbs > 0);
   assert.deepEqual(result.tabs, { data: true, log: true, settings: true, calc: true });
+  assert.deepEqual(result.clearInputs, { glucose: '', carbs: '', activeElementId: '' });
   assert.deepEqual(result.hypo, {
     initialHidden: true, at39Hidden: true, at38Hidden: false,
     inRangeHidden: true, timerVisibleAfterClear: true, countdownVisible: true
@@ -26,7 +28,8 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
 test('DOM smoke: existing cloud/settings/log state survives init', () => {
   const result = runSmoke('existing');
   assert.equal(result.homeVersion, `v${APP_VERSION}`);
-  assert.match(result.familyPill, /Family sync on/);
+  assert.match(result.familyPill, /Family sync on · tap Sync now to sign in again/);
+  assert.equal(result.updatePill, `Up to date v${APP_VERSION}`);
   assert.equal(result.storedState.settings.flatIcr, 12);
   assert.equal(result.storedState.history.length, 1);
   assert.equal(result.storedCloud.enabled, true);

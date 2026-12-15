@@ -483,7 +483,7 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   assert.match(privacy, /no analytics/i);
   assert.match(privacy, /not a medical device/);
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /prompt: forceConsent \? 'consent' : ''/);
+  assert.match(ui, /prompt: forceConsent \? 'consent' : silentRenewal \? 'none' : ''/);
   assert.match(ui, /preloadGoogleSignIn\(\)/);
   assert.match(privacy, /Test Google connection/);
   assert.match(ui, /window\.addEventListener\('online'/);
@@ -987,4 +987,18 @@ test('forced sync triggers: open, foreground, online, update (v4.42.0)', () => {
   // Persisted token only while enabled; disconnect/clear wipe it.
   assert.match(ui, /persist: cloudState\.enabled/);
   assert.equal((ui.match(/cloudToken\.setPersistEnabled\(false\)/g) || []).length, 2);
+});
+
+
+test('opening sync is calm: no popup prompt, no flicker, immediate start', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  // Silent/background renewal truly silent; only taps may prompt.
+  assert.match(ui, /silentRenewal \? 'none' : ''/);
+  // Sign-in-needed known from first paint when enabled without token.
+  assert.match(ui, /let cloudSignInNeeded = cloudState\.enabled && !cloudToken\.get\(\);/);
+  // Opening sync starts at once, not on a cancellable 800ms timer.
+  assert.doesNotMatch(ui, /cloudSyncTimer = setTimeout\(async \(\) => \{\s*const ok = await forceCloudSync/);
+  assert.match(ui, /forceCloudSync\(postUpdateSync \? 'update' : 'open'\);[\s\S]{0,500}\}, 0\);/);
+  // Repeated foreground opens do not hammer silent renewal.
+  assert.match(ui, /cloudSilentRenewalBlockedUntil = Date\.now\(\) \+ 5 \* 60 \* 1000/);
 });

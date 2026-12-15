@@ -53,9 +53,9 @@ to be excluded.
   instead of leaving orphan words, and paired button rows stack rather
   than cramp on narrow screens. The quick-carbs **Clear glucose +
   carbs** button clears blood glucose, carbohydrates and the
-  dose-actually-taken override together, returning the calculator to
+  adjusted-dose override together, returning the calculator to
   neutral (ketone card hidden, that reading's ketone/stacking state
-  reset) with focus back in the glucose field.
+  reset) without moving focus back into an input or popping the keyboard up.
 
 - Recommended dose is one clean summary card: meal window and its time
   range on top, the dose as the single dominant number in the centre,
