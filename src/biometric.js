@@ -2,10 +2,10 @@
  * Optional biometric unlock for the parent PIN gate (WebAuthn platform
  * authenticator: Face ID / Touch ID / fingerprint where the phone
  * supports it). This is a local presence check only — there is no
- * GlycoBalance server to verify signatures, so the parent PIN always
+ * Pipsteady server to verify signatures, so the parent PIN always
  * remains set and available as fallback. Only the credential ID is
  * stored on this phone; no biometric data ever leaves the device or
- * is seen by GlycoBalance.
+ * is seen by Pipsteady.
  */
 export const BIOMETRIC_KEY = 'glycobalance_parent_biometric_v1';
 
@@ -60,10 +60,10 @@ export async function enrolBiometric({
     const credential = await credentials.create({
       publicKey: {
         challenge: challenge(),
-        rp: { name: 'GlycoBalance', ...(hostname ? { id: hostname } : {}) },
+        rp: { name: 'Pipsteady', ...(hostname ? { id: hostname } : {}) },
         user: {
           id: crypto.getRandomValues(new Uint8Array(16)),
-          name: 'parent', displayName: 'GlycoBalance parent'
+          name: 'parent', displayName: 'Pipsteady parent'
         },
         pubKeyCredParams: [
           { type: 'public-key', alg: -7 },

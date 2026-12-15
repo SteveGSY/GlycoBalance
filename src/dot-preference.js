@@ -1,7 +1,7 @@
 /**
- * Dot visibility preference, per phone only.
- * Child mode: Dot is always on. Adult mode: off by default, with a
- * Settings switch to turn a subtler adult Dot on. Never synced,
+ * Pip visibility preference, per phone only.
+ * Child mode: Pip is always on. Adult mode: off by default, with a
+ * Settings switch to turn a subtler adult Pip on. Never synced,
  * shared or backed up.
  */
 
@@ -33,7 +33,7 @@ export function clearAdultDotEnabled(storage) {
   try { store.removeItem(ADULT_DOT_KEY); } catch { /* ignore */ }
 }
 
-/** Dot shows for every child phone; adults opt in per phone. */
+/** Pip shows for every child phone; adults opt in per phone. */
 export function dotVisible(ageMode, adultDotEnabled) {
   return ageMode === 'child' || adultDotEnabled === true;
 }

@@ -28,7 +28,7 @@ test('app context guidance: iOS Safari and Home Screen app are separate copies',
   assert.match(browser.title, /in Safari/);
   assert.match(browser.setupText, /not the Home Screen app/);
   assert.match(browser.setupText, /separate settings, log and sign-ins/);
-  assert.match(browser.setupText, /add GlycoBalance to the Home Screen first/);
+  assert.match(browser.setupText, /add Pipsteady to the Home Screen first/);
   assert.match(browser.setupText, /will not carry into the app/);
   assert.match(browser.syncText, /Google sign-in and Dexcom login/);
 
@@ -215,15 +215,14 @@ test('passphrase and PIN fields avoid iOS save-password semantics', () => {
     const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] || '';
     assert.match(tag, /type="text"/, id);
     assert.match(tag, /class="masked-secret"/, id);
-    assert.match(tag, /autocomplete="off"/, id);
+    assert.match(tag, /autocomplete="(off|one-time-code)"/, id);
     assert.match(tag, /autocapitalize="none"/, id);
     assert.match(tag, /autocorrect="off"/, id);
     assert.match(tag, /spellcheck="false"/, id);
     assert.match(tag, /data-lpignore="true"/, id);
     assert.doesNotMatch(tag, /new-password|current-password/, id);
   }
-  assert.match(html, /name="glyco-family-code"/);
-  assert.match(html, /name="glyco-family-code-confirm"/);
+  assert.doesNotMatch(html, /name="glyco-family-code/);
   assert.match(html, /not a website password, so your phone should not ask to save it/);
   assert.match(html, /id="passphraseVisibilityBtn" aria-pressed="false">Show passphrase/);
   assert.match(css, /\.masked-secret \{\n  -webkit-text-security: disc;/);

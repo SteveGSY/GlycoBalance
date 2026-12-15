@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>GlycoBalance — UK insulin bolus calculator</title>
+  <title>Pipsteady — UK insulin bolus calculator</title>
   <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose log. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#071a18" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#fff6e9" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GlycoBalance" />
+  <meta name="apple-mobile-web-app-title" content="Pipsteady" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -60,12 +60,13 @@
   <main class="container" id="main">
     <header class="app-header">
       <div class="brand">
-        <h1 id="appTitle" tabindex="-1" aria-label="GlycoBalance">
+        <h1 id="appTitle" tabindex="-1" aria-label="Pipsteady">
           <span class="brand-mark" aria-hidden="true"><span class="brand-mark-dot"></span></span>
-          <span class="wordmark" aria-hidden="true">glyco<strong>balance</strong></span>
+          <span class="wordmark" aria-hidden="true">pip<strong>steady</strong></span>
           <span class="badge-uk">mmol/L</span>
         </h1>
         <div class="balance-line" aria-hidden="true"><span class="balance-line-dot"></span></div>
+        <p class="brand-tagline">Steady days together</p>
         <div class="status-line">
           <span id="liveClock">--:--</span>
           <button type="button" class="local-pill family-sync-pill" id="familySyncPill" aria-label="Family sync status. Open the Sync tab.">
@@ -86,9 +87,9 @@
     <!-- Monthly install reminder: only when not running as an installed
          app, at most once every 30 days. Non-blocking. -->
     <div class="install-bar" id="installBar" hidden>
-      <span id="installBarText">GlycoBalance works best installed as an app — full-screen and offline, with its own Home Screen icon.</span>
+      <span id="installBarText">Pipsteady works best installed as an app — full-screen and offline, with its own Home Screen icon.</span>
       <span class="install-bar-actions">
-        <button type="button" class="btn-mini install-bar-show" id="installNowBtn" hidden>Install GlycoBalance</button>
+        <button type="button" class="btn-mini install-bar-show" id="installNowBtn" hidden>Install Pipsteady</button>
         <button type="button" class="btn-mini install-bar-show" id="installShowBtn">Show install instructions</button>
         <button type="button" class="btn-mini" id="installDismissBtn">Not now</button>
       </span>
@@ -97,7 +98,7 @@
     <!-- Version update banner: shown when version.json on the same
          origin reports a newer version. Dismissing snoozes it a day. -->
     <div class="install-bar update-bar" id="updateBar" role="status" hidden>
-      <span class="update-bar-main"><span id="updateBarText">A new version of GlycoBalance is available.</span>
+      <span class="update-bar-main"><span id="updateBarText">A new version of Pipsteady is available.</span>
       <span class="update-whats-new" id="updateWhatsNew"></span></span>
       <span class="install-bar-actions">
         <button type="button" class="btn-mini install-bar-show" id="updateNowBtn">Update now</button>
@@ -147,7 +148,7 @@
         <div class="balance-band-track">
           <span class="balance-band-range"></span>
           <span class="balance-band-target" id="balanceBandTarget"></span>
-          <button type="button" class="balance-band-dot" id="balanceBandDot" aria-label="Dot" tabindex="-1"><svg class="balance-dot-character" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <button type="button" class="balance-band-dot" id="balanceBandDot" aria-label="Pip" tabindex="-1"><svg class="balance-dot-character" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
               <ellipse class="dot-foot" cx="23" cy="56" rx="8" ry="4"/>
               <ellipse class="dot-foot" cx="42" cy="56" rx="8" ry="4"/>
               <path class="dot-arm dot-arm-left" d="M14 39 Q5 43 7 50"/>
@@ -166,16 +167,16 @@
         <div class="balance-band-labels" aria-hidden="true"><span>Low</span><span>In range 3.9–10.0</span><span>High</span></div>
       </div>
 
-      <!-- Serious Dot (Child mode, low/high/ketone): softer red Dot
+      <!-- Serious Pip (Child mode, low/high/ketone): softer red Pip
            waves both arms above; this panel carries the words and the
            optional grown-up tap-to-call contact. It never replaces
            hypo treatment, ketone guidance or 999/111 advice. -->
       <div class="dot-serious-panel" id="dotSeriousPanel" role="alert" hidden>
         <p class="dot-serious-title">Hey — you need to tell a grown-up</p>
-        <p class="dot-serious-sub" id="dotSeriousSub">Dot is waving to get attention. Get help from a grown-up nearby.</p>
+        <p class="dot-serious-sub" id="dotSeriousSub">Pip is waving to get attention. Get help from a grown-up nearby.</p>
         <a class="dot-serious-call" id="grownupCallBtn" href="tel:" hidden></a>
         <div class="dot-high-routine" id="dotHighRoutine" hidden>
-          <p class="dot-high-routine-intro">Being high happens. Dot is up high — let's bring it back down together, step by step.</p>
+          <p class="dot-high-routine-intro">Being high happens. Pip is up high — let's bring it back down together, step by step.</p>
           <div class="dot-steps" aria-hidden="true">
             <span class="dot-steps-dot" id="dotStepsDot">
               <svg viewBox="0 0 64 64" focusable="false">
@@ -198,12 +199,12 @@
             <li id="dotRoutineKetoneRow" hidden><label><input type="checkbox" data-dot-step="ketone" /> <span>Do the ketone check the app is asking for</span></label></li>
             <li><label><input type="checkbox" data-dot-step="wait" /> <span>Wait, then check glucose again</span></label></li>
           </ol>
-          <p class="dot-routine-done" id="dotRoutineDone" role="status" hidden>Dot is back down to the balance line. Well done for following the steps — keep checking with your grown-up.</p>
+          <p class="dot-routine-done" id="dotRoutineDone" role="status" hidden>Pip is back down to the balance line. Well done for following the steps — keep checking with your grown-up.</p>
           <div class="dot-routine-reminder-actions">
             <button type="button" class="btn-primary" id="dotReminderStartBtn">⏰ Remind me to check again in 15 minutes</button>
-            <button type="button" class="btn-secondary" id="dotVoiceBtn">🔊 Hear Dot</button>
+            <button type="button" class="btn-secondary" id="dotVoiceBtn">🔊 Hear Pip</button>
           </div>
-          <p class="share-note">15 minutes is a reminder only — your grown-up plan may say a different time. Dot only speaks when you tap Hear Dot.</p>
+          <p class="share-note">15 minutes is a reminder only — your grown-up plan may say a different time. Pip only speaks when you tap Hear Pip.</p>
         </div>
       </div>
 
@@ -216,7 +217,7 @@
         <p class="recheck-reminder-text" id="recheckReminderText"></p>
         <div class="recheck-reminder-actions">
           <button type="button" class="btn-primary" id="recheckCheckNowBtn" hidden>Check glucose now</button>
-          <button type="button" class="btn-secondary" id="recheckVoiceBtn">🔊 Hear Dot</button>
+          <button type="button" class="btn-secondary" id="recheckVoiceBtn">🔊 Hear Pip</button>
           <button type="button" class="btn-secondary" id="recheckCalendarBtn">📅 Add reminder to Calendar</button>
           <button type="button" class="btn-secondary" id="recheckNotifyBtn">Allow notifications</button>
           <a class="btn-secondary recheck-shortcut-link" id="recheckShortcutLink" href="shortcuts://run-shortcut?name=GlycoBalance%20Timer&amp;input=text&amp;text=Check%20glucose%20again%20in%2015%20minutes">▶ Run my GlycoBalance Timer shortcut</a>
@@ -224,9 +225,9 @@
         </div>
         <details class="recheck-shortcut-help" id="recheckShortcutHelp">
           <summary>iPhone Timer/Alarm via Shortcuts (optional, set up once)</summary>
-          <p class="share-note">A web app cannot directly create a Clock alarm or timer. If you make a shortcut yourself, GlycoBalance can ask iPhone to run it: open Shortcuts → + → add <strong>Start Timer</strong> for 15 minutes (or <strong>Create Alarm</strong>) → name it exactly <strong>GlycoBalance Timer</strong>. Then the button above runs your shortcut. If the shortcut does not exist, iPhone will say so — Calendar above is the reliable route that needs no setup.</p>
+          <p class="share-note">A web app cannot directly create a Clock alarm or timer. If you make a shortcut yourself, Pipsteady can ask iPhone to run it: open Shortcuts → + → add <strong>Start Timer</strong> for 15 minutes (or <strong>Create Alarm</strong>) → name it exactly <strong>GlycoBalance Timer</strong>. Then the button above runs your shortcut. If the shortcut does not exist, iPhone will say so — Calendar above is the reliable route that needs no setup.</p>
         </details>
-        <p class="share-note" id="recheckOutsideNote">Reminder outside the app: GlycoBalance has no server, so it cannot guarantee a notification when the app is closed — especially on iPhone. If notifications are allowed, it will try while the installed app/service worker is still alive. For a reliable outside reminder, tap <strong>Add reminder to Calendar</strong> and save it (on Android, open the downloaded/shared file with Calendar), or set your phone's Clock/Reminders. Your grown-up plan may say a different check time.</p>
+        <p class="share-note" id="recheckOutsideNote">Reminder outside the app: Pipsteady has no server, so it cannot guarantee a notification when the app is closed — especially on iPhone. If notifications are allowed, it will try while the installed app/service worker is still alive. For a reliable outside reminder, tap <strong>Add reminder to Calendar</strong> and save it (on Android, open the downloaded/shared file with Calendar), or set your phone's Clock/Reminders. Your grown-up plan may say a different check time.</p>
       </div>
 
       <!-- Ketone log: only shown when the app asks for a ketone check
@@ -323,7 +324,7 @@
               <span class="hypo-box-badge">Do NOT dose for this</span>
             </div>
             <div class="hypo-dot" id="hypoDot">
-              <svg class="hypo-dot-svg" viewBox="0 0 104 76" role="img" aria-label="Dot sipping a glucose drink to bring glucose up">
+              <svg class="hypo-dot-svg" viewBox="0 0 104 76" role="img" aria-label="Pip sipping a glucose drink to bring glucose up">
                 <ellipse class="dot-foot" cx="25" cy="68" rx="8" ry="4"/>
                 <ellipse class="dot-foot" cx="45" cy="68" rx="8" ry="4"/>
                 <path class="dot-arm" d="M14 46 Q5 51 8 58"/>
@@ -345,7 +346,7 @@
                 <path class="dot-arm hypo-dot-arm-cup" d="M56 48 Q62 54 66 52"/>
               </svg>
               <div>
-                <p class="hypo-dot-title">Dot is having fast carbs too</p>
+                <p class="hypo-dot-title">Pip is having fast carbs too</p>
                 <p class="hypo-dot-text">Sip a glucose drink or eat your 15g fast carbs to bring glucose up. No insulin pen for a hypo.</p>
                 <a class="hypo-dot-call" id="hypoGrownupCallBtn" href="tel:" hidden></a>
               </div>
@@ -425,7 +426,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.57.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.57.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.58.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.58.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -482,7 +483,7 @@
 
       <div class="card" id="dataAccuracyCard">
         <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
-        <p class="share-note">When you type a finger-prick glucose and log it, GlycoBalance compares it with Dexcom and keeps the note in your log. Your finger-prick always overrides Dexcom for the dose. Dexcom-only readings are taken as they are — no comparison is forced. Stale Dexcom readings over 15 minutes old are listed but left out of the averages.</p>
+        <p class="share-note">When you type a finger-prick glucose and log it, Pipsteady compares it with Dexcom and keeps the note in your log. Your finger-prick always overrides Dexcom for the dose. Dexcom-only readings are taken as they are — no comparison is forced. Stale Dexcom readings over 15 minutes old are listed but left out of the averages.</p>
         <div id="dataAccuracy"></div>
       </div>
 
@@ -566,7 +567,7 @@
           <p><strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts average glucose into the HbA1c it roughly corresponds to. It is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time, and it is not a lab HbA1c.</p>
           <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average — lower is steadier, under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period has readings; low cover makes every pattern less reliable.</p>
           <p><strong>Post-meal rise</strong> compares glucose just before logged carbs with the highest reading in the next 3 hours. It describes what was observed; meals, insulin timing and activity all affect it.</p>
-          <p>Imported Glooko insulin and carbs are summarised separately from your GlycoBalance log and are never added to your dose log, so active insulin cannot count insulin twice.</p>
+          <p>Imported Glooko insulin and carbs are summarised separately from your Pipsteady log and are never added to your dose log, so active insulin cannot count insulin twice.</p>
         </details>
       </div>
     </section>
@@ -669,7 +670,7 @@
         <p class="share-note" id="cloudDiag" hidden></p>
           <div class="sync-preview" id="cloudInviteBanner" hidden>
             <div class="card-title card-title--spaced"><span>You've been invited to join family sync</span></div>
-            <p class="share-note" id="cloudInviteBannerBody">Tap Join, sign in with your own Google account, allow GlycoBalance to use the family files when Google shows them, then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
+            <p class="share-note" id="cloudInviteBannerBody">Tap Join, sign in with your own Google account, allow Pipsteady to use the family files when Google shows them, then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
             <button type="button" class="btn-primary" id="cloudInviteJoinBtn">Join family sync from this invite</button>
             <button type="button" class="btn-secondary" id="cloudInviteDismissBtn">Not now</button>
           </div>
@@ -680,7 +681,7 @@
           </details>
           <div class="sync-preview" id="cloudFoundPanel" hidden>
           <div class="card-title card-title--spaced"><span>Family sync files found</span></div>
-          <p class="share-note" id="cloudFoundBody">This Google account already has GlycoBalance family sync files, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
+          <p class="share-note" id="cloudFoundBody">This Google account already has Pipsteady family sync files, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
           <button type="button" class="btn-primary" id="cloudFoundJoinBtn">Join this family sync</button>
           <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
           <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
@@ -689,13 +690,13 @@
           <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up cloud sync</button>
           <details class="sync-explainer">
             <summary>First phone details</summary>
-            <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
+            <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). Pipsteady creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
           </details>
           <p class="sync-phone-label" id="cloudJoinLabel">Choose this if family sync already exists and this phone is joining it.</p>
           <button type="button" class="btn-primary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
           <details class="sync-explainer">
             <summary>Another phone details</summary>
-            <p class="share-note">Sign in with your own Google account. GlycoBalance first checks whether sync files are already visible to that account and joins those; if not, you pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges.</p>
+            <p class="share-note">Sign in with your own Google account. Pipsteady first checks whether sync files are already visible to that account and joins those; if not, you pick the shared Pipsteady files, then enter the family passphrase. You will see a preview before anything merges.</p>
           </details>
           <details class="sync-explainer" id="cloudInviteCodeDetails">
             <summary>Have an invite code?</summary>
@@ -758,7 +759,7 @@
                 </div>
                 <details class="sync-explainer">
                   <summary>Already have the app installed? Use the invite code</summary>
-                  <p class="share-note">On iPhone a tapped link opens the browser copy, which keeps separate data from the installed app. If they already use the installed GlycoBalance, send this code instead — they paste it in Sync → “Have an invite code?” inside the app.</p>
+                  <p class="share-note">On iPhone a tapped link opens the browser copy, which keeps separate data from the installed app. If they already use the installed Pipsteady, send this code instead — they paste it in Sync → “Have an invite code?” inside the app.</p>
                   <label class="invite-field">
                     <span>Invite code</span>
                     <input type="text" id="cloudInviteCode" readonly />
@@ -812,7 +813,7 @@
         <div class="share-log">
           <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
           <details class="sync-explainer"><summary>How sharing an update works</summary>
-          <p class="share-note">Sends only entries not yet shared (plus deletions/updates and any settings changes), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. All settings travel too — family members review each change in the preview, all ticked to start, and OK imports entries and settings together. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
+          <p class="share-note">Sends only entries not yet shared (plus deletions/updates and any settings changes), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open Pipsteady → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed Pipsteady app and the preview opens. All settings travel too — family members review each change in the preview, all ticked to start, and OK imports entries and settings together. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
           </details>
           <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
           <details class="sync-explainer"><summary>When to share the full log</summary>
@@ -824,7 +825,7 @@
           </details>
           <button type="button" class="btn-secondary" id="shareBackupBtn">Share backup file</button>
           <details class="sync-explainer"><summary>About the backup file</summary>
-          <p class="share-note">A backup file only imports if someone manually imports it in GlycoBalance — sending it on WhatsApp does not import it automatically.</p>
+          <p class="share-note">A backup file only imports if someone manually imports it in Pipsteady — sending it on WhatsApp does not import it automatically.</p>
           </details>
           <p class="share-note">Sharing sends your health data to whoever you pick — check the recipient before sending.</p>
         </div>
@@ -838,7 +839,7 @@
           <button type="button" class="btn-secondary" id="importSharedBtn">Check shared message</button>
         </div>
         <details class="sync-explainer"><summary>How importing a message works</summary>
-          <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open GlycoBalance, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed GlycoBalance app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
+          <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open Pipsteady, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed Pipsteady app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
           </details>
 
         <div class="sync-preview" id="syncPreview" hidden>
@@ -879,7 +880,7 @@
           <h2 class="settings-menu-heading">Settings</h2>
           <p class="share-note">Tap a row to open it. Changes save when you go back or leave Settings.</p>
           <label class="settings-search-label" for="settingsSearch">Search settings</label>
-          <input type="search" id="settingsSearch" placeholder="Search, e.g. ratios, Dexcom, PIN, Dot" autocomplete="off" />
+          <input type="search" id="settingsSearch" placeholder="Search, e.g. ratios, Dexcom, PIN, Pip" autocomplete="off" />
           <p class="share-note" id="settingsSearchEmpty" role="status" hidden>No settings match that search.</p>
         </div>
         <div class="settings-menu-group" data-settings-group>
@@ -901,7 +902,7 @@
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice">
             <span class="settings-menu-icon" aria-hidden="true">🎨</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Dot & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Dot, PIN, call contact</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Pip & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Pip, PIN, call contact</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
@@ -927,7 +928,7 @@
           <h3>Display &amp; family</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice notifications">
             <span class="settings-menu-icon" aria-hidden="true">🎨</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Dot & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Dot, PIN, call contact</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Pip & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Pip, PIN, call contact</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-dexcom" data-search="dexcom sensor glucose login connect">
@@ -945,7 +946,7 @@
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-install" data-search="install home screen app android iphone">
             <span class="settings-menu-icon" aria-hidden="true">📱</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Install app</span><span class="settings-menu-summary" data-summary-for="settings-install">Add GlycoBalance to the Home Screen</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Install app</span><span class="settings-menu-summary" data-summary-for="settings-install">Add Pipsteady to the Home Screen</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
@@ -1029,7 +1030,7 @@
             <option value="7.5">At least 7.5 U on board</option>
             <option value="10">At least 10 U on board</option>
           </select>
-          <p class="share-note" id="stackingWarnHelp">Before a dose is logged, GlycoBalance checks insulin still active from earlier doses. At or above this level it asks you to confirm, so doses do not stack up unnoticed and cause low glucose. Choose the level agreed with your diabetes team. Whatever you choose here, a dose that would take total active insulin over 30 U is always blocked.</p>
+          <p class="share-note" id="stackingWarnHelp">Before a dose is logged, Pipsteady checks insulin still active from earlier doses. At or above this level it asks you to confirm, so doses do not stack up unnoticed and cause low glucose. Choose the level agreed with your diabetes team. Whatever you choose here, a dose that would take total active insulin over 30 U is always blocked.</p>
         </div>
       </div>
 
@@ -1092,14 +1093,14 @@
           <p class="share-note">Used only to offer adult wording at 13 and turning Child mode off at 18. Never synced or shared. <span id="ageDobNote"></span></p></div>
           <label class="sync-setting-change"><input type="checkbox" id="keepSimpleToggle" /> <span>Keep simple wording at any age</span></label>
           <div class="field"><label for="parentPinInput">Parent PIN (gates Settings and Sync in Child mode)</label>
-          <input type="text" class="masked-secret" id="parentPinInput" name="glyco-parent-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="4–8 digits" />
+          <input type="text" class="masked-secret" id="parentPinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="4–8 digits" />
           <button type="button" class="btn-secondary" id="parentPinSetBtn">Set / change parent PIN</button>
           <button type="button" class="btn-secondary" id="parentBiometricBtn" hidden>Use Face ID / fingerprint to unlock</button>
-          <p class="share-note" id="parentBiometricNote" hidden>Optional. Your phone checks it is you — GlycoBalance never sees fingerprint or face data. The parent PIN always works as a fallback.</p>
+          <p class="share-note" id="parentBiometricNote" hidden>Optional. Your phone checks it is you — Pipsteady never sees fingerprint or face data. The parent PIN always works as a fallback.</p>
           <p class="share-note" id="parentPinStatus" role="status"></p></div>
           <div class="field grownup-contact-settings">
             <label for="grownupContactLabel">Grown-up to call (Child mode, optional)</label>
-            <p class="share-note">If glucose is low, high, or ketones need checking, Dot turns red and waves, and this contact shows under Dot as a tap-to-call button the child can see and tap. Only add a number you are happy for the child to see on that screen. The number stays on this phone only — it is never synced, shared or put in backups — and editing it in Child mode needs the parent PIN. It does not replace hypo treatment, ketone guidance, or calling 999/111 when the app or your plan says to.</p>
+            <p class="share-note">If glucose is low, high, or ketones need checking, Pip turns red and waves, and this contact shows under Pip as a tap-to-call button the child can see and tap. Only add a number you are happy for the child to see on that screen. The number stays on this phone only — it is never synced, shared or put in backups — and editing it in Child mode needs the parent PIN. It does not replace hypo treatment, ketone guidance, or calling 999/111 when the app or your plan says to.</p>
             <input type="text" id="grownupContactLabel" autocomplete="off" maxlength="40" placeholder="Label, e.g. Mum, Dad or Carer" aria-label="Grown-up contact label" />
             <input type="tel" id="grownupContactPhone" autocomplete="off" inputmode="tel" placeholder="Telephone number, e.g. 07123 456789 or +44 7123 456789" aria-label="Grown-up telephone number" />
             <div class="grownup-contact-actions">
@@ -1109,13 +1110,13 @@
             <p class="share-note" id="grownupContactStatus" role="status"></p>
           </div>
           <div class="field">
-            <label class="sync-setting-change"><input type="checkbox" id="adultDotToggle" /> <span>Show Dot in Adult mode</span></label>
-            <p class="share-note">Dot is always on in Child mode. In Adult mode Dot is off unless you switch this on — a smaller, subtler Dot on the balance line, still clearly worried and waving for low, high or ketone readings. This choice stays on this phone only.</p>
-            <label class="sync-setting-change"><input type="checkbox" id="dotVoiceToggle" checked /> <span>Dot voice — tap 🔊 Hear Dot to hear “Hey, time to check again”</span></label>
-            <p class="share-note">Dot never speaks by itself. Sound only starts when the speaker button is tapped, and only in Child mode. Turn this off to hide the speaker buttons.</p>
+            <label class="sync-setting-change"><input type="checkbox" id="adultDotToggle" /> <span>Show Pip in Adult mode</span></label>
+            <p class="share-note">Pip is always on in Child mode. In Adult mode Pip is off unless you switch this on — a smaller, subtler Pip on the balance line, still clearly worried and waving for low, high or ketone readings. This choice stays on this phone only.</p>
+            <label class="sync-setting-change"><input type="checkbox" id="dotVoiceToggle" checked /> <span>Pip voice — tap 🔊 Hear Pip to hear “Hey, time to check again”</span></label>
+            <p class="share-note">Pip never speaks by itself. Sound only starts when the speaker button is tapped, and only in Child mode. Turn this off to hide the speaker buttons.</p>
             <button type="button" class="btn-secondary" id="notificationOptInBtn">Allow notifications for check-again reminders</button>
             <p class="share-note" id="notificationStatus" role="status"></p>
-            <p class="share-note">Honest limit: GlycoBalance has no server, so a closed web app cannot guarantee scheduled notifications — especially on iPhone. Allowing notifications lets the installed app try while it or its service worker is still alive. For a reliable reminder outside the app, use <strong>Add reminder to Calendar</strong> on the reminder, or your phone's Clock/Reminders.</p>
+            <p class="share-note">Honest limit: Pipsteady has no server, so a closed web app cannot guarantee scheduled notifications — especially on iPhone. Allowing notifications lets the installed app try while it or its service worker is still alive. For a reliable reminder outside the app, use <strong>Add reminder to Calendar</strong> on the reminder, or your phone's Clock/Reminders.</p>
           </div>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
@@ -1198,9 +1199,9 @@
       <div class="card" id="settings-install">
         <div class="card-title"><span>Install as an app</span></div>
         <div class="pwa-box" id="settingsInstallBox">
-          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this phone unless you switch on optional encrypted family cloud sync — there is no GlycoBalance account and no GlycoBalance server.</p>
+          <p id="settingsInstallText" class="note-text">Installing gives Pipsteady its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this phone unless you switch on optional encrypted family cloud sync — there is no Pipsteady account and no Pipsteady server.</p>
           <ol class="install-steps" id="settingsInstallSteps"></ol>
-          <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install GlycoBalance</button>
+          <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install Pipsteady</button>
           <p class="share-note" id="settingsInstallNote"></p>
         </div>
       </div>
@@ -1210,14 +1211,16 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.57.0</strong> — also in App updates below.</p>
-        <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.58.0</strong> — also in App updates below.</p>
+        <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
+        <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
+        <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.57.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.58.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1228,7 +1231,7 @@
 
       <div class="card danger-zone" id="settings-danger">
         <div class="card-title"><span>Delete data</span></div>
-        <p class="muted note-text">Clearing deletes everything GlycoBalance holds on this phone. Export a backup first if you might want it back.</p>
+        <p class="muted note-text">Clearing deletes everything Pipsteady holds on this phone. Export a backup first if you might want it back.</p>
         <button type="button" class="btn-danger-outline" id="clearBtn">Clear all data…</button>
       </div>
     </section>
@@ -1256,7 +1259,7 @@
     <h2 id="pinTitle">Parent PIN</h2>
     <p id="pinBody">Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.</p>
     <div class="field"><label for="pinInput">Parent PIN</label>
-    <input type="text" class="masked-secret" id="pinInput" name="glyco-parent-code-entry" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+    <input type="text" class="masked-secret" id="pinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
     <p class="field-error" id="pinError" role="alert"></p>
     <p class="share-note" id="pinForgot"></p>
     <div class="grid-2">
@@ -1283,11 +1286,11 @@
     <p id="passphraseBody"></p>
     <div class="field">
       <label for="passphraseInput">Family passphrase</label>
-      <input type="text" class="masked-secret" id="passphraseInput" name="glyco-family-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
+      <input type="text" class="masked-secret" id="passphraseInput" data-form-type="other" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
     </div>
     <div class="field" id="passphraseConfirmWrap" hidden>
       <label for="passphraseConfirmInput">Type it again to confirm</label>
-      <input type="text" class="masked-secret" id="passphraseConfirmInput" name="glyco-family-code-confirm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
+      <input type="text" class="masked-secret" id="passphraseConfirmInput" data-form-type="other" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
     </div>
     <div class="passphrase-visibility">
       <button type="button" class="btn-mini" id="passphraseVisibilityBtn" aria-pressed="false">Show passphrase</button>
@@ -1394,7 +1397,7 @@
   <div class="install-overlay setup-overlay" id="setupOverlay" role="dialog" aria-modal="true"
        aria-labelledby="setupTitle" aria-describedby="setupIntro" hidden>
     <div class="install-card setup-card">
-      <p class="install-eyebrow">Welcome to GlycoBalance</p>
+      <p class="install-eyebrow">Welcome to Pipsteady</p>
       <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
       <p class="setup-progress" id="setupProgress" role="status"></p>
       <p class="install-intro" id="setupIntro">A grown-up must do this setup. Before the first calculation, enter the insulin ratios agreed with the diabetes team. Grey values are examples only — type your own. You can change everything later in Settings.</p>
@@ -1487,7 +1490,7 @@
         <p class="setup-help">This phone only, never synced. Offers adult wording at 13 and Child mode off at 18.</p></div>
       </div>
       <div class="field"><label for="setupPin">Parent PIN for Child mode (4–8 digits, optional)</label>
-      <input type="text" class="masked-secret" id="setupPin" name="glyco-parent-code-setup" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Gates Settings and Sync" /></div>
+      <input type="text" class="masked-secret" id="setupPin" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Gates Settings and Sync" /></div>
       <div class="disclaimer-box">
         <h3 class="setup-subtitle">Important — please read</h3>
         <div class="disclaimer-text js-disclaimer-text"></div>
@@ -1516,7 +1519,7 @@
     <div class="install-card disclaimer-card">
       <p class="install-eyebrow">Important — please read</p>
       <h2 class="install-title" id="disclaimerTitle" tabindex="-1">Guidance only — not a medical device</h2>
-      <p class="install-intro" id="disclaimerIntro">Please read and acknowledge this disclaimer to continue using GlycoBalance. Your log and settings stay exactly as they are.</p>
+      <p class="install-intro" id="disclaimerIntro">Please read and acknowledge this disclaimer to continue using Pipsteady. Your log and settings stay exactly as they are.</p>
       <div class="disclaimer-text js-disclaimer-text"></div>
       <label class="setup-confirm">
         <input type="checkbox" id="disclaimerConfirm" />
@@ -1536,9 +1539,9 @@
   <div class="install-overlay" id="installOverlay" role="dialog" aria-modal="true"
        aria-labelledby="installTitle" aria-describedby="installIntro" hidden>
     <div class="install-card">
-      <p class="install-eyebrow">Welcome to GlycoBalance</p>
-      <h2 class="install-title" id="installTitle" tabindex="-1">Install GlycoBalance as an app</h2>
-      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this phone unless you switch on optional encrypted family cloud sync. There is no GlycoBalance account, no GlycoBalance server and nothing to pay for.</p>
+      <p class="install-eyebrow">Welcome to Pipsteady</p>
+      <h2 class="install-title" id="installTitle" tabindex="-1">Install Pipsteady as an app</h2>
+      <p class="install-intro" id="installIntro">Installing puts Pipsteady on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this phone unless you switch on optional encrypted family cloud sync. There is no Pipsteady account, no Pipsteady server and nothing to pay for.</p>
       <ol class="install-steps" id="installSteps"></ol>
       <p class="install-note" id="installNote"></p>
       <div class="install-actions">

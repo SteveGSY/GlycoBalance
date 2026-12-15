@@ -3,9 +3,9 @@
  *
  * This is the reliable no-server way to be reminded outside the
  * app: the phone's own Calendar fires the alarm even when
- * GlycoBalance is closed. A web app cannot guarantee scheduled
+ * Pipsteady is closed. A web app cannot guarantee scheduled
  * local notifications when closed (especially on iOS) without a
- * push server, and GlycoBalance deliberately has no server — the
+ * push server, and Pipsteady deliberately has no server — the
  * UI says exactly that and never promises otherwise.
  */
 
@@ -40,13 +40,13 @@ export function buildRecheckIcs({ dueAt, kind = 'high', now = Date.now() } = {})
     ? 'Check glucose again — hypo recheck'
     : 'Check glucose again — high recheck';
   const description = hypo
-    ? 'GlycoBalance reminder: 15 minutes since hypo treatment. Tell a grown-up and check glucose again. Follow your grown-up plan — it may differ.'
-    : 'GlycoBalance reminder: check glucose again and tell a grown-up. Follow your grown-up plan — it may differ. No extra insulin unless your plan says so.';
+    ? 'Pipsteady reminder: 15 minutes since hypo treatment. Tell a grown-up and check glucose again. Follow your grown-up plan — it may differ.'
+    : 'Pipsteady reminder: check glucose again and tell a grown-up. Follow your grown-up plan — it may differ. No extra insulin unless your plan says so.';
   const uid = `glycobalance-recheck-${hypo ? 'hypo' : 'high'}-${due}@glycobalance`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GlycoBalance//Recheck reminder//EN',
+    'PRODID:-//Pipsteady//Recheck reminder//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

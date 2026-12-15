@@ -3,7 +3,7 @@
  *
  * Off unless a family turns it on. Two small encrypted files in
  * Google Drive (log/settings, and glucose history) are the transport;
- * there is no GlycoBalance server and no client secret. Google sign-in
+ * there is no Pipsteady server and no client secret. Google sign-in
  * uses Google Identity Services with the drive.file scope only, so the
  * app can touch only files it created or the user picked.
  *
@@ -37,8 +37,8 @@ export const GOOGLE_CLIENT_ID =
 export const GOOGLE_API_KEY = 'AIzaSyA7MIh6ryxfvP9iavE1WxxemXTnZB4fz-s';
 export const GOOGLE_APP_ID = '572472712197';
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const CLOUD_MAIN_FILE_NAME = 'GlycoBalance family sync';
-export const CLOUD_GLUCOSE_FILE_NAME = 'GlycoBalance glucose history';
+export const CLOUD_MAIN_FILE_NAME = 'GlycoBalance family sync'; // legacy Drive filename: renaming would orphan existing family files
+export const CLOUD_GLUCOSE_FILE_NAME = 'GlycoBalance glucose history'; // legacy Drive filename, see above
 export const CLOUD_PASSPHRASE_MIN = 10;
 export const CLOUD_KDF_ITERATIONS = 210000;
 const MAX_CLOUD_ENTRIES = 20000;
@@ -145,7 +145,7 @@ export async function encryptCloudEnvelope(
   );
   return {
     v: 1,
-    app: 'GlycoBalance',
+    app: 'GlycoBalance', // legacy envelope id for compatibility
     appVersion: APP_VERSION,
     kind,
     at: now,
@@ -163,7 +163,7 @@ export async function encryptCloudEnvelope(
 /** Shape-check an untrusted envelope before decryption. */
 export function validateCloudEnvelope(envelope, expectedKind = null) {
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) return null;
-  if (envelope.v !== 1 || envelope.app !== 'GlycoBalance') return null;
+  if (envelope.v !== 1 || (envelope.app !== 'GlycoBalance' && envelope.app !== 'Pipsteady')) return null;
   if (envelope.kind !== 'main' && envelope.kind !== 'glucose') return null;
   if (expectedKind && envelope.kind !== expectedKind) return null;
   if (envelope.kdf !== 'PBKDF2-SHA256') return null;
@@ -195,7 +195,7 @@ export function parseCloudEnvelopeText(text, expectedKind = null) {
   const valid = validateCloudEnvelope(parsed, expectedKind);
   if (!valid) {
     throw new Error(
-      'That file is not a GlycoBalance family sync file. Pick the file named ' +
+      'That file is not a Pipsteady family sync file. Pick the file named ' +
       `“${expectedKind === 'glucose' ? CLOUD_GLUCOSE_FILE_NAME : CLOUD_MAIN_FILE_NAME}”.`
     );
   }
@@ -664,21 +664,21 @@ export function googleSignInErrorInfo(kind, { interactive = true } = {}) {
   if (type === 'popup_failed_to_open') {
     return {
       code: 'signin-popup-blocked',
-      message: 'The Google sign-in window could not open on this phone. Tap the button again — GlycoBalance keeps Google sign-in ready on this tab so the window can open straight from your tap.',
+      message: 'The Google sign-in window could not open on this phone. Tap the button again — Pipsteady keeps Google sign-in ready on this tab so the window can open straight from your tap.',
       detail
     };
   }
   if (type === 'access_denied') {
     return {
       code: 'signin-denied',
-      message: 'Google permission was not granted, so cloud sync cannot use Drive. Tap the button again and allow GlycoBalance to use its own Drive files.',
+      message: 'Google permission was not granted, so cloud sync cannot use Drive. Tap the button again and allow Pipsteady to use its own Drive files.',
       detail
     };
   }
   if (type === 'scope_missing') {
     return {
       code: 'signin-scope',
-      message: 'Google sign-in finished but Drive permission was not granted. Tap the button again and allow GlycoBalance to use its own Drive files.',
+      message: 'Google sign-in finished but Drive permission was not granted. Tap the button again and allow Pipsteady to use its own Drive files.',
       detail
     };
   }
@@ -692,7 +692,7 @@ export function googleSignInErrorInfo(kind, { interactive = true } = {}) {
   if (type === 'no_token') {
     return {
       code: 'signin-no-token',
-      message: 'Google sign-in finished without giving GlycoBalance permission to use Drive. Tap the button and sign in again.',
+      message: 'Google sign-in finished without giving Pipsteady permission to use Drive. Tap the button and sign in again.',
       detail
     };
   }
@@ -799,7 +799,7 @@ export class DriveClient {
     const token = this.getToken ? this.getToken() : null;
     if (!token) {
       throw new CloudDriveError(
-        'GlycoBalance is not signed in to Google yet, so Drive was not contacted and nothing was lost. Tap Sync now and sign in.',
+        'Pipsteady is not signed in to Google yet, so Drive was not contacted and nothing was lost. Tap Sync now and sign in.',
         'auth-missing', `${step}: no token`);
     }
     const transports = this.xhrImpl ? ['fetch', 'xhr'] : ['fetch', 'fetch'];
@@ -844,12 +844,12 @@ export class DriveClient {
       if (response.status === 403 || response.status === 429) {
         if (/insufficient|scope/i.test(googleReason)) {
           throw new CloudDriveError(
-            'Google sign-in finished but Drive permission was not granted. Tap Sync now, sign in again, and allow GlycoBalance to use its own Drive files.',
+            'Google sign-in finished but Drive permission was not granted. Tap Sync now, sign in again, and allow Pipsteady to use its own Drive files.',
             'scope', detail);
         }
         if (/accessNotConfigured|SERVICE_DISABLED/i.test(googleReason)) {
           throw new CloudDriveError(
-            'Google Drive is not switched on for GlycoBalance yet, so Drive refused the request. Nothing was lost and changes stay queued on this phone. Tap Test Google connection to confirm — this needs fixing by the app owner, not on this phone.',
+            'Google Drive is not switched on for Pipsteady yet, so Drive refused the request. Nothing was lost and changes stay queued on this phone. Tap Test Google connection to confirm — this needs fixing by the app owner, not on this phone.',
             'api-disabled', detail);
         }
         if (/storageQuota/i.test(googleReason)) {
@@ -859,7 +859,7 @@ export class DriveClient {
         }
         if (/rateLimit|quota/i.test(googleReason) || response.status === 429) {
           throw new CloudDriveError(
-            'Google Drive asked GlycoBalance to slow down. Changes stay queued on this phone — tap Sync now again in a few minutes.',
+            'Google Drive asked Pipsteady to slow down. Changes stay queued on this phone — tap Sync now again in a few minutes.',
             'rate-limit', detail);
         }
         throw new CloudDriveError(
@@ -1082,7 +1082,7 @@ export async function runGoogleConnectionTest({ loadGis, requestToken, drive, on
         error.detail = info.detail;
         throw error;
       }
-      return 'Signed in — Drive permission granted for GlycoBalance files';
+      return 'Signed in — Drive permission granted for Pipsteady files';
     });
     tokenOk = token.status === 'ok';
   } else {
@@ -1099,7 +1099,7 @@ export async function runGoogleConnectionTest({ loadGis, requestToken, drive, on
 
   await run('list', 'Ask Drive for a tiny file list', async () => {
     const count = await drive.listTiny();
-    return `Drive answered${via()} — ${count} GlycoBalance file${count === 1 ? '' : 's'} visible`;
+    return `Drive answered${via()} — ${count} Pipsteady file${count === 1 ? '' : 's'} visible`;
   });
   await run('about', 'Ask Drive about this account', async () => {
     const about = await drive.getAbout();
@@ -1129,7 +1129,7 @@ export async function runGoogleConnectionTest({ loadGis, requestToken, drive, on
         const text = await drive.downloadText(testFileId);
         let parsed = null;
         try { parsed = JSON.parse(text); } catch { /* checked below */ }
-        if (!parsed || parsed.app !== 'GlycoBalance' || parsed.test !== true) {
+        if (!parsed || (parsed.app !== 'GlycoBalance' && parsed.app !== 'Pipsteady') || parsed.test !== true) {
           throw new Error('The test file came back unreadable, so Drive download is not working properly.');
         }
         return `Test file downloaded and read back correctly${via()}`;
@@ -1184,7 +1184,7 @@ export function cloudDexcomControl(cloudState) {
   return {
     managed: true, isOwner: false, canUnlink: false,
     reason: 'Only the main account can unlink Dexcom. Tap Sync now so ' +
-      'GlycoBalance can check whether this is the main account, then try again.'
+      'Pipsteady can check whether this is the main account, then try again.'
   };
 }
 
@@ -1606,7 +1606,7 @@ const newestFirst = (files) => (files || [])
   .sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
 
 /**
- * Look for existing GlycoBalance sync files this Google account can
+ * Look for existing Pipsteady sync files this Google account can
  * already let the app see (created by the app for this account, or
  * previously picked). drive.file cannot see files merely shared to
  * the account until they are picked once in the Picker — callers

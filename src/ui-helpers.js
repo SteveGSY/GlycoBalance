@@ -22,7 +22,7 @@ const finite = (value) => {
 
 /**
  * Time-of-day greeting plus the meal currently being balanced.
- * No name is invented: GlycoBalance has no name setting. Child mode
+ * No name is invented: Pipsteady has no name setting. Child mode
  * gets the same facts in warmer, simpler words. Safety states are
  * never softened by this helper — it only greets.
  */
@@ -34,7 +34,7 @@ export function warmGreeting({ date = new Date(), mealName = '', ageMode = 'adul
     ? `Let's balance ${meal.toLowerCase()}.`
     : "Let's find your balance.";
   return ageMode === 'child'
-    ? { title: `${part}!`, sub: `${balance} Dot is with you, one step at a time.` }
+    ? { title: `${part}!`, sub: `${balance} Pip is with you, one step at a time.` }
     : { title: part, sub: balance };
 }
 
@@ -51,11 +51,11 @@ export function childProgress({ hasGlucose = false, hasCarbs = false, status = '
   ];
   const serious = ['hypo', 'high', 'ketone'].includes(status);
   const message = serious
-    ? 'Hey — you need to tell a grown-up. Dot is waving to get attention.'
+    ? 'Hey — you need to tell a grown-up. Pip is waving to get attention.'
     : status === 'in-range' && hasGlucose
-    ? 'Dot is steady and smiling — in target. Great checking!'
+    ? 'Pip is steady and smiling — in target. Great checking!'
     : hasGlucose && hasCarbs
-      ? 'Nearly there — Dot says check the dose with a grown-up.'
+      ? 'Nearly there — Pip says check the dose with a grown-up.'
       : hasGlucose || hasCarbs
         ? 'Good start — one more box to fill.'
         : 'Start with glucose or food carbs.';
@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.58.0',
+    summary:
+      'Pipsteady — steady days together. The app and its little balance-line character Pip have new names; your settings, log, sign-ins, family sync files, invite links and old family shares all keep working exactly as before, with nothing to set up again. The Log is tidier: stat tiles no longer clip, Date and Dose filters sit side by side without overlapping, log entries use normal readable text, and Delete buttons are a sensible size. Deleting hypo treatments, doses and ketone entries with the PIN works again in Adult and Child mode, the Show Pip in Adult mode switch works, Settings sections open at the top, and PIN boxes are marked as non-credential fields so iPhone should not ask to save them as website passwords. Dose maths unchanged.'
+  },
+  {
     version: '4.57.0',
     summary:
       'Easier Settings: a home menu with grouped rows (icon, plain summary with current values, chevron), Frequent at the top and Delete data at the bottom, search settings, and one section screen at a time with a back button — no sideways scrolling. Child parent-PIN gating is unchanged. Dot can now be switched on in Adult mode too (off by default for adults, always on for children, per phone, subtler expressions, serious low/high/ketone still clear). Every delete, clear, reset, disconnect, forget and backup-import action now needs a fresh PIN or biometric check first, adult and child — if no PIN is set, one must be set before anything can be deleted — followed by a plain confirm of the consequences. Dose maths unchanged.'
@@ -783,7 +788,7 @@ export const CHANGELOG = [
   {
     version: '4.39.0',
     summary:
-      'Joining family sync is foolproof: GlycoBalance checks for existing ' +
+      'Joining family sync is foolproof: Pipsteady checks for existing ' +
       'sync files after sign-in and joins those instead of starting new, ' +
       'and the Google file picker can no longer leave the app ghosted over. ' +
       'The floating dose bar is removed for a neater one-screen calculator; Log dose is big in the dose card and always answers a tap.'

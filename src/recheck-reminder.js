@@ -1,7 +1,7 @@
 /**
  * High-glucose "check again" reminder (15 minutes, as Stephen asked;
  * the grown-up plan may differ and the UI says so). Persistent on
- * this phone only — never synced, shared or backed up. Dot voice is
+ * this phone only — never synced, shared or backed up. Pip voice is
  * opt-in by tap: speech only ever starts from the speaker button,
  * never automatically, and a Settings toggle can turn it off.
  */
@@ -73,7 +73,7 @@ export function recheckReminderState(reminder, now = Date.now()) {
   };
 }
 
-/** Dot voice defaults on, but only ever speaks from a speaker tap. */
+/** Pip voice defaults on, but only ever speaks from a speaker tap. */
 export function loadDotVoiceEnabled(storage) {
   const store = storageOrDefault(storage);
   if (!store) return true;

@@ -63,7 +63,7 @@ test('sync message round-trips entries, IDs, DIA and manifest', () => {
   logOn(a, history, { type: 'ketone-declined', timestamp: at(13, 21, 5), bg: 16.4 });
 
   const built = buildSyncShareMessage(history, SETTINGS, a, { now: NOW });
-  assert.match(built.text, /GlycoBalance sync update/);
+  assert.match(built.text, /Pipsteady sync update/);
   assert.match(built.text, /Family sync: copy this whole message/);
   assert.ok(built.text.includes(SHARE_BLOCK_START));
   assert.ok(built.text.includes(SHARE_BLOCK_END));
@@ -252,7 +252,7 @@ test('checksum/manifest mismatch and hostile payloads are rejected whole', () =>
   assert.equal(alteredResult.ok, false);
   assert.match(alteredResult.error, /integrity|damaged/);
   // Summary-only share cannot import.
-  assert.equal(parseSyncShareMessage('GlycoBalance log — 5.00 U', { now: NOW }).ok, false);
+  assert.equal(parseSyncShareMessage('Pipsteady log — 5.00 U', { now: NOW }).ok, false);
   assert.equal(parseSyncShareMessage('', { now: NOW }).ok, false);
 
   // Hostile payload values (valid checksum, invalid clinical data).

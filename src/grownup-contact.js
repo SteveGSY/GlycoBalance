@@ -117,7 +117,7 @@ export function clearGrownupContact(storage = defaultStorage()) {
   }
 }
 
-/** Serious Dot states: low, high, or ketone-check high. */
+/** Serious Pip states: low, high, or ketone-check high. */
 export function isSeriousDotState(cls) {
   return cls === 'hypo' || cls === 'high' || cls === 'ketone';
 }

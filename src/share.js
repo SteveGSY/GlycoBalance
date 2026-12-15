@@ -5,7 +5,7 @@
  *
  * The summary is readable text for a person. It is NOT a backup and
  * does not import automatically anywhere — importing only ever happens
- * when someone manually imports a backup file in GlycoBalance.
+ * when someone manually imports a backup file in Pipsteady.
  *
  * Only whitelisted history fields are read (timestamp, type, units,
  * glucose, carbs, window, ketones, deleted flag and the finger-prick
@@ -96,13 +96,13 @@ export function buildLogSummary(history, options = {}) {
   const header =
     (typeof options.headerLabel === 'string' && options.headerLabel
       ? options.headerLabel
-      : `GlycoBalance log — last ${days} days (${formatDay(new Date(from))} to ${formatDay(new Date(now))})`) +
+      : `Pipsteady log — last ${days} days (${formatDay(new Date(from))} to ${formatDay(new Date(now))})`) +
     `\n${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}, newest first. ` +
     'Entries marked [Deleted] do not count as active insulin.';
   const footer =
     typeof options.footer === 'string'
       ? options.footer
-      : 'Shared from GlycoBalance. This is a readable summary for a person — ' +
+      : 'Shared from Pipsteady. This is a readable summary for a person — ' +
         'it does not import automatically anywhere. Guidance only — not a ' +
         'medical device. Always check all settings and every dosage yourself.';
 

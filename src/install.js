@@ -35,7 +35,7 @@ export function isStandaloneDisplay({ displayModeStandalone = false, navigatorSt
  * Dexcom login do not carry from one copy to the other. Removing the
  * Home Screen app can also delete that copy's local data; re-adding
  * it and being asked to sign in again is normal iOS behaviour, not a
- * GlycoBalance account being lost. Cloud/message restore can bring
+ * Pipsteady account being lost. Cloud/message restore can bring
  * settings and log back, but it cannot move a browser login into the
  * installed app (or the other way round).
  */
@@ -64,7 +64,7 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
         'ask again. Joining family sync here restores settings and log from the ' +
         'encrypted cloud files; Dexcom comes back only if its login is in that sync.',
       settingsText:
-        `GlycoBalance is running as the ${appName} on ${deviceName} — full-screen and ` +
+        `Pipsteady is running as the ${appName} on ${deviceName} — full-screen and ` +
         `offline. This copy’s settings, log and sign-ins are separate from ${browserName}. ` +
         'Removing the app can delete this local copy; after re-adding it, Google may ' +
         'ask you to sign in again and family sync can restore settings and log. ' +
@@ -73,10 +73,10 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
   }
   return {
     mode: 'browser',
-    title: `You are using GlycoBalance in ${browserName}`,
+    title: `You are using Pipsteady in ${browserName}`,
     setupText:
       `You are in ${browserName}, not the ${appName}. On ${deviceName} they keep ` +
-      'separate settings, log and sign-ins. Best order: add GlycoBalance ' +
+      'separate settings, log and sign-ins. Best order: add Pipsteady ' +
       `${installPlace} first, open it from that icon, then set up and sign in there. ` +
       'Setup or sign-in done in the browser will not carry into the app. If you ' +
       'already have family sync, use Restore below and join it in the copy you ' +
@@ -84,10 +84,10 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
     syncText:
       `This is the ${browserName} copy, not the ${appName}. They keep separate ` +
       'settings, log, Google sign-in and Dexcom login. Signing in here will not ' +
-      `sign in the app. Add GlycoBalance ${installPlace} first, open that icon, ` +
+      `sign in the app. Add Pipsteady ${installPlace} first, open that icon, ` +
       'then join/sign in there if that is the copy you will use.',
     settingsText:
-      `You are using GlycoBalance in ${browserName}, not the ${appName}. The two ` +
+      `You are using Pipsteady in ${browserName}, not the ${appName}. The two ` +
       'copies keep separate settings, log and sign-ins, so browser setup will not ' +
       `carry into the app. Add it ${installPlace} first, open the icon, then ` +
       'set up and sign in there.'
@@ -115,36 +115,36 @@ export function detectInstallPlatform({ userAgent = '', maxTouchPoints = 0 } = {
 export function installInstructions(platform, { canPrompt = false } = {}) {
   if (platform === 'ios') {
     return {
-      title: 'Install GlycoBalance on your Home Screen',
+      title: 'Install Pipsteady on your Home Screen',
       steps: [
         'Open this page in Safari (installing only works from Safari on iPhone and iPad).',
         'Tap the Share button at the bottom of Safari.',
         'Scroll down and tap “Add to Home Screen”.',
-        'Tap “Add” — GlycoBalance appears as an app on your Home Screen.'
+        'Tap “Add” — Pipsteady appears as an app on your Home Screen.'
       ],
-      note: 'Then open GlycoBalance from its Home Screen icon and set up/sign in there. Safari and the Home Screen app keep separate settings, log and sign-ins, so browser setup does not carry over.'
+      note: 'Then open Pipsteady from its Home Screen icon and set up/sign in there. Safari and the Home Screen app keep separate settings, log and sign-ins, so browser setup does not carry over.'
     };
   }
   if (platform === 'android') {
     return {
-      title: 'Install GlycoBalance as an app',
+      title: 'Install Pipsteady as an app',
       steps: canPrompt
         ? ['Tap the Install button below.', 'Confirm “Install” when Android asks.']
         : [
             'Tap the ⋮ menu in Chrome.',
             'Tap “Install app” (or “Add to Home screen”).',
-            'Confirm “Install” — GlycoBalance appears as an app on your Home Screen.'
+            'Confirm “Install” — Pipsteady appears as an app on your Home Screen.'
           ],
-      note: 'Then open GlycoBalance from its Home Screen icon and set up/sign in there. The browser and installed app keep separate settings, log and sign-ins.'
+      note: 'Then open Pipsteady from its Home Screen icon and set up/sign in there. The browser and installed app keep separate settings, log and sign-ins.'
     };
   }
   return {
-    title: 'Install GlycoBalance as an app',
+    title: 'Install Pipsteady as an app',
     steps: canPrompt
       ? ['Click the Install button below.', 'Confirm “Install” when the browser asks.']
       : [
           'Look for the install icon in the browser address bar, or open the browser menu.',
-          'Choose “Install GlycoBalance” / “Install app” if offered.',
+          'Choose “Install Pipsteady” / “Install app” if offered.',
           'On a phone, open this page in Safari (iPhone) or Chrome (Android) and use “Add to Home Screen” / “Install app”.'
         ],
     note: 'It also works fine in the browser, but the browser and installed app keep separate settings, log and sign-ins. Install first, then set up/sign in in the copy you will use.'
@@ -212,8 +212,8 @@ export function isNewerVersion(remoteVersion, currentVersion) {
  * Build the update-check URL from the UI module's own URL.
  *
  * Resolving `../version.json` against `.../src/ui.js` lands beside
- * index.html whether the page was opened as `/GlycoBalance`,
- * `/GlycoBalance/`, `/GlycoBalance/index.html`, or with a hash/query.
+ * index.html whether the page was opened as `/Pipsteady`,
+ * `/Pipsteady/`, `/Pipsteady/index.html`, or with a hash/query.
  * Resolving plain `version.json` against the page URL does not: with
  * no trailing slash it points one directory too high and 404s.
  * The timestamp query also stops GitHub Pages/CDN or browser HTTP

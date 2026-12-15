@@ -176,11 +176,11 @@ test('update banner decision: show, queue behind guidance, snooze, none', () => 
 
 test('version check URL is robust to entry path and cache-busted', () => {
   // The module always lives at <app>/src/ui.js, however the page was
-  // opened (/GlycoBalance, /GlycoBalance/, index.html, hash, query).
+  // opened (/Pipsteady, /Pipsteady/, index.html, hash, query).
   for (const moduleUrl of [
     'https://stevegsy.github.io/GlycoBalance/src/ui.js',
     'https://example.test/src/ui.js',
-    'http://localhost:8080/GlycoBalance/src/ui.js?v=1#sync'
+    'http://localhost:8080/Pipsteady/src/ui.js?v=1#sync'
   ]) {
     const url = new URL(buildVersionCheckUrl(moduleUrl, NOW));
     assert.equal(url.pathname.endsWith('/version.json'), true, moduleUrl);
@@ -284,7 +284,7 @@ test('version.json is in sync and the update check is wired safely', () => {
   ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
-  assert.match(html, /id="homeVersionBtn"[^>]*>GlycoBalance <span id="homeVersion">v/);
+  assert.match(html, /id="homeVersionBtn"[^>]*>Pipsteady <span id="homeVersion">v/);
   assert.match(ui, /homeVersionEl\.textContent = `v\$\{APP_VERSION\}`/);
   assert.match(read('css/app.css'), /\.home-version\{[^}]*font-size:\.8em/);
   assert.match(html, /Check for updates/);

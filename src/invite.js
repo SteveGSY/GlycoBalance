@@ -6,7 +6,7 @@
  * health data, or any Google token: the link on its own opens
  * nothing. The receiver still needs (1) the files shared to their
  * own Google account in Drive, (2) one tap in Google's file picker
- * to grant GlycoBalance access to exactly those files, and (3) the
+ * to grant Pipsteady access to exactly those files, and (3) the
  * family passphrase, shared separately.
  *
  * The IDs ride in the URL fragment (#invite=...), which browsers
@@ -227,8 +227,8 @@ export function inviteQrSvg(text) {
       cellSize: 4,
       margin: 16,
       scalable: true,
-      alt: 'QR code for the GlycoBalance family invite link',
-      title: 'GlycoBalance family invite'
+      alt: 'QR code for the Pipsteady family invite link',
+      title: 'Pipsteady family invite'
     });
   } catch {
     return null;

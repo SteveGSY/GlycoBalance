@@ -257,7 +257,7 @@ async function fetchGlucosePayload(login, { minutes, maxCount }, fetchImpl) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('Dexcom sent a reply GlycoBalance could not read, so no glucose was used.');
+    throw new Error('Dexcom sent a reply Pipsteady could not read, so no glucose was used.');
   }
 }
 
@@ -470,7 +470,7 @@ export function buildDexcomShareBlock(bundle) {
   for (let i = 0; i < encoded.length; i += 72) lines.push(encoded.slice(i, i + 72));
   return [
     'Dexcom login included (encrypted) — family need the passphrase, ' +
-      'shared separately, to unlock it in GlycoBalance.',
+      'shared separately, to unlock it in Pipsteady.',
     DEXCOM_SHARE_START,
     ...lines,
     DEXCOM_SHARE_END

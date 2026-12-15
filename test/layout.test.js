@@ -114,7 +114,7 @@ test('balance-line identity: monochrome tabs, mint/ink selected (v4.51.0)', () =
   assert.doesNotMatch(identity, /#2563eb|#38bdf8|#0369a1/);
   assert.match(identity, /--status-high-bg: #c2410c;/);
   // Wordmark + balance line in the header markup.
-  assert.match(html, /class="wordmark" aria-hidden="true">glyco<strong>balance<\/strong>/);
+  assert.match(html, /class="wordmark" aria-hidden="true">pip<strong>steady<\/strong>/);
   assert.match(html, /class="balance-line" aria-hidden="true"><span class="balance-line-dot">/);
   assert.doesNotMatch(html, />GB</);
 });
@@ -156,7 +156,7 @@ test('bottom tab pill stays inside screen edge (v4.47.1)', () => {
 
 test('balance band + dose poster (v4.52.0)', () => {
   const stage2 = css.slice(css.indexOf('19. Balance-line identity stage 2'));
-  assert.match(html, /id="balanceBandDot" aria-label="Dot"/);
+  assert.match(html, /id="balanceBandDot" aria-label="Pip"/);
   assert.match(html, /In range 3\.9–10\.0/);
   assert.match(stage2, /\.balance-band-dot \{[^}]*transition: left 0\.45s/s);
   assert.match(stage2, /prefers-reduced-motion: reduce\) \{\s*\.balance-band-dot \{ transition: none; \}/);
@@ -180,4 +180,18 @@ test('identity stage 3: coherent tabs, empty motif, desktop rail, icon (v4.53.0)
   assert.match(icon, /fill="#0b2e2a"/);
   assert.match(icon, /fill="#19e3a2"/);
   assert.doesNotMatch(icon, /38bdf8|0284c7/);
+});
+
+test('no sideways shift: overflow-x clip, safe areas, Log tidy (v4.58.0)', () => {
+  assert.match(css, /html, body \{ overflow-x: clip;/);
+  assert.match(css, /padding-left: max\(var\(--space-4\), env\(safe-area-inset-left\)\)/);
+  assert.match(css, /#view-settings \.card\[hidden\] \{ display: none !important; \}/);
+  assert.match(css, /\.settings-back-btn \{ width: auto;/);
+  assert.match(css, /#logStats \.stat \{[^}]*border-radius: 18px;/s);
+  assert.match(css, /#view-log \.log-search \.grid-2 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /#view-log \.log-main \{[^}]*font-family: inherit;/s);
+  assert.match(css, /#view-log \.log-actions \.btn-danger \{[^}]*min-height: 44px;/s);
+  assert.match(html, /pip<strong>steady<\/strong>/);
+  assert.match(html, /Steady days together/);
+  assert.match(html, /Show Pip in Adult mode/);
 });

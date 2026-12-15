@@ -56,7 +56,7 @@ export function clearPin(storage = globalThis.localStorage) {
 
 export const FORGOT_PIN_TEXT =
   'There is no back door — that is what keeps settings safe. ' +
-  'If the PIN is forgotten, a grown-up can clear GlycoBalance data ' +
+  'If the PIN is forgotten, a grown-up can clear Pipsteady data ' +
   'in the phone browser/app settings, set the app up again, and ' +
   'rejoin family sync or import a backup to get the log back. ' +
   'Cloud family files are not deleted by clearing this phone.';

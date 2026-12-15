@@ -138,7 +138,7 @@ test('cloud: envelope round-trip, wrong passphrase, fresh salt and IV', async ()
   assert.equal(JSON.stringify(one).includes('dose-data-here'), false);
   assert.deepEqual(await decryptCloudEnvelope(one, master), plaintext);
   await assert.rejects(() => decryptCloudEnvelope(one, wrong), /did not unlock/);
-  assert.throws(() => parseCloudEnvelopeText(JSON.stringify(one), 'glucose'), /not a GlycoBalance/);
+  assert.throws(() => parseCloudEnvelopeText(JSON.stringify(one), 'glucose'), /not a Pipsteady/);
   assert.throws(() => parseCloudEnvelopeText('not json', 'main'), /could not be read/);
 });
 

@@ -649,7 +649,7 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
   });
 
   const footer =
-    'Family sync: copy this whole message, open GlycoBalance, go to ' +
+    'Family sync: copy this whole message, open Pipsteady, go to ' +
     'Sync tab → Import shared message, paste it, check the preview and ' +
     'tap Merge. WhatsApp does not import it automatically — pasting ' +
     'and merging is the sync step. Guidance only — not a medical device. ' +
@@ -669,9 +669,9 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
       headerLabel: full
         ? null
         : included.length || includedTombstones.length
-          ? `GlycoBalance sync update — ${included.length} new/updated ${included.length === 1 ? 'entry' : 'entries'}` +
+          ? `Pipsteady sync update — ${included.length} new/updated ${included.length === 1 ? 'entry' : 'entries'}` +
             (includedTombstones.length ? ` and ${includedTombstones.length} deletion${includedTombstones.length === 1 ? '' : 's'}` : '')
-          : 'GlycoBalance settings update'
+          : 'Pipsteady settings update'
     });
     const note =
       `${full ? 'Full sync share' : 'Sync update'}: ${included.length} ` +
@@ -684,8 +684,8 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     const summaryText =
       summary.text ||
       (full
-        ? 'GlycoBalance full sync share\n\n' + footer
-        : 'GlycoBalance settings update — settings changed since the last share.\n\n' + footer);
+        ? 'Pipsteady full sync share\n\n' + footer
+        : 'Pipsteady settings update — settings changed since the last share.\n\n' + footer);
     return [
       summaryText,
       '',
@@ -790,7 +790,7 @@ export function validateSyncPayload(payload, options = {}) {
     if (!allowed.has(key)) fail('Shared data contains unexpected fields.');
   }
   if (payload.v !== 1 && payload.v !== 2 && payload.v !== 3) {
-    fail('That share was made by a newer version of GlycoBalance — update the app and try again.');
+    fail('That share was made by a newer version of Pipsteady — update the app and try again.');
   }
   if (typeof payload.app !== 'string' || !/^\d+\.\d+\.\d+$/.test(payload.app)) {
     fail('Shared data has an invalid app version.');
@@ -1032,7 +1032,7 @@ export function parseSyncShareMessage(text, options = {}) {
       return { ok: false, error: 'Paste the whole shared message first.' };
     }
     if (text.length > MAX_MESSAGE_LENGTH) {
-      return { ok: false, error: 'That message is too long to be a GlycoBalance share.' };
+      return { ok: false, error: 'That message is too long to be a Pipsteady share.' };
     }
     const startMarker = SHARE_BLOCK_STARTS.find((marker) => text.includes(marker));
     const starts = SHARE_BLOCK_STARTS.reduce(
@@ -1044,7 +1044,7 @@ export function parseSyncShareMessage(text, options = {}) {
       return {
         ok: false,
         error:
-          'No importable GlycoBalance block found. Paste the whole family-sync ' +
+          'No importable Pipsteady block found. Paste the whole family-sync ' +
           'message, including the lines between the GLYCOBALANCE SHARE markers. ' +
           'A readable summary on its own cannot be imported.'
       };
@@ -1087,7 +1087,7 @@ export function parseSyncShareMessage(text, options = {}) {
 
 /* ------------------------------------------- fastest import shortcuts */
 
-/** True when text contains both GlycoBalance share markers. */
+/** True when text contains both Pipsteady share markers. */
 export function hasSyncShareBlock(text) {
   return (
     typeof text === 'string' &&
@@ -1114,7 +1114,7 @@ export function clipboardImportAction(text) {
     return {
       action: 'error',
       error:
-        'No GlycoBalance sync block found on your clipboard. Copy the whole ' +
+        'No Pipsteady sync block found on your clipboard. Copy the whole ' +
         'family-sync message (including the GLYCOBALANCE SHARE lines), then ' +
         'try again. Nothing was merged.'
     };

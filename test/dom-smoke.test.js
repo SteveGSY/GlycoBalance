@@ -23,7 +23,7 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
   assert.equal(result.dexcomPanel.loginFormHidden, false);
   assert.equal(result.dexcomPanel.loginPersistentChecked, true);
   assert.equal(result.dexcomPanel.loginPersistentDisabled, true);
-  assert.equal(result.passphraseField.name, 'glyco-family-code');
+  assert.equal(result.passphraseField.name, '');
   assert.equal(result.passphraseField.autocomplete, 'off');
   assert.equal(result.passphraseField.autocapitalize, 'none');
   assert.equal(result.passphraseField.autocorrect, 'off');
@@ -86,14 +86,14 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.equal(result.dexcomManualEdit.warningHidden, false);
 });
 
-test('DOM smoke: child Dot, meal icons, serious contact and hypo drink button', () => {
+test('DOM smoke: child Pip, meal icons, serious contact and hypo drink button', () => {
   const result = runSmoke('child');
   assert.equal(result.child.ageMode, 'child');
   assert.ok(result.child.mealTileIcons.includes('🍕'));
   assert.equal(result.child.pickerCount, 72); // 4 meals x 18 icons, Settings only
   assert.deepEqual(result.child.pickerSelected, ['🍳', '🍕', '🍝', '🥣']);
   assert.match(result.child.logText, /🍕 4\.50 U \(Lunch\)/);
-  assert.match(result.child.dotLabel, /Dot — tap for a wiggle/);
+  assert.match(result.child.dotLabel, /Pip — tap for a wiggle/);
   assert.equal(result.child.contactLabel, 'Mum');
   assert.equal(result.child.seriousHidden, false);
   assert.match(result.child.seriousText, /Hey — you need to tell a grown-up/);
@@ -134,7 +134,7 @@ test('DOM smoke: Android Chrome child mode, install, icons, tel, voice, reminder
   assert.equal(result.child.shortcutHelpHidden, true);
 });
 
-test('DOM smoke: Settings home menu, search, section back, adult Dot, PIN before delete', () => {
+test('DOM smoke: Settings home menu, search, section back, adult Pip, PIN before delete', () => {
   const adult = runSmoke('existing');
   assert.equal(adult.settingsMenu.menuHidden, false);
   assert.equal(adult.settingsMenu.clinicalHidden, true);
@@ -155,5 +155,30 @@ test('DOM smoke: Settings home menu, search, section back, adult Dot, PIN before
   assert.match(child.settingsMenu.ratiosSummary, /🍕 Lunch/);
   assert.equal(child.settingsMenu.pinDialogOpen, true);
   assert.match(child.settingsMenu.pinTitle, /Set a PIN first/);
-  assert.match(child.settingsMenu.pinBody, /Clearing all GlycoBalance data/);
+  assert.match(child.settingsMenu.pinBody, /Clearing all Pipsteady data/);
+});
+
+test('DOM smoke: PIN delete works for hypo, dose, ketone entries (adult + child)', () => {
+  for (const scenario of ['logdelete', 'logdelete-child']) {
+    const r = runSmoke(scenario).logDelete;
+    assert.equal(r.ageMode, scenario.endsWith('child') ? 'child' : 'adult');
+    assert.equal(r.setPinTitle, 'Set a PIN first');
+    assert.equal(r.biometricHiddenWhileSetting, true);
+    assert.equal(r.confirmPinTitle, 'Confirm with PIN');
+    assert.equal(r.biometricHiddenWithoutEnrolment, true);
+    assert.equal(r.hypoConfirmTitle, 'Delete this hypo treatment?');
+    assert.match(r.hypoConfirmBody, /15g fast carbs/);
+    assert.equal(r.hypoDeleted, true);
+    assert.match(r.hypoToast, /Hypo treatment deleted/);
+    assert.equal(r.permanentConfirmTitle, 'Delete this entry permanently?');
+    assert.match(r.permanentConfirmBody, /Hypo treatment 15g fast carbs/);
+    assert.equal(r.hypoGone, true);
+    assert.match(r.wrongPinError, /Wrong PIN/);
+    assert.equal(r.wrongPinStillOpen, true);
+    assert.equal(r.doseConfirmTitle, 'Delete this dose?');
+    assert.equal(r.doseKeptAfterCancel, true);
+    assert.equal(r.doseDeleted, true);
+    assert.equal(r.ketoneDeleted, true);
+    assert.equal(r.declinedDeleted, true);
+  }
 });

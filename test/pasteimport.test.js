@@ -10,18 +10,18 @@ import {
   stripShareTargetParams
 } from '../src/familyshare.js';
 
-const message = `GlycoBalance sync update\n${SHARE_BLOCK_START}\nabc.def\n${SHARE_BLOCK_END}`;
+const message = `Pipsteady sync update\n${SHARE_BLOCK_START}\nabc.def\n${SHARE_BLOCK_END}`;
 
 test('clipboard action checks only when a share block is present', () => {
   assert.deepEqual(clipboardImportAction(message), { action: 'check', text: message });
   assert.equal(hasSyncShareBlock(message), true);
 });
 
-test('clipboard action rejects empty and non-GlycoBalance text, merging nothing', () => {
+test('clipboard action rejects empty and non-Pipsteady text, merging nothing', () => {
   for (const text of ['', '   ', null, undefined, 'hello from WhatsApp']) {
     const result = clipboardImportAction(text);
     assert.equal(result.action, 'error');
-    assert.match(result.error, /clipboard|No GlycoBalance/);
+    assert.match(result.error, /clipboard|No Pipsteady/);
   }
   assert.match(clipboardImportAction('hello').error, /Nothing was merged/);
 });
@@ -36,15 +36,15 @@ test('share target text extraction combines title, text and url params', () => {
 
 test('share target params are stripped, other params and hash preserved', () => {
   assert.equal(
-    stripShareTargetParams(`/GlycoBalance/?text=${encodeURIComponent(message)}&title=x#log`),
-    '/GlycoBalance/#log'
+    stripShareTargetParams(`/Pipsteady/?text=${encodeURIComponent(message)}&title=x#log`),
+    '/Pipsteady/#log'
   );
   assert.equal(
-    stripShareTargetParams('/GlycoBalance/?keep=1&text=secret&url=https%3A%2F%2Fx#calc'),
-    '/GlycoBalance/?keep=1#calc'
+    stripShareTargetParams('/Pipsteady/?keep=1&text=secret&url=https%3A%2F%2Fx#calc'),
+    '/Pipsteady/?keep=1#calc'
   );
-  assert.equal(stripShareTargetParams('/GlycoBalance/#log'), '/GlycoBalance/#log');
-  assert.equal(stripShareTargetParams('/GlycoBalance/'), '/GlycoBalance/');
+  assert.equal(stripShareTargetParams('/Pipsteady/#log'), '/Pipsteady/#log');
+  assert.equal(stripShareTargetParams('/Pipsteady/'), '/Pipsteady/');
 });
 
 test('manifest declares a GET text share target within scope', () => {

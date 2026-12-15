@@ -19,7 +19,7 @@ if (scenario === 'android') {
     configurable: true
   });
 }
-window.scrollTo = () => {};
+window.__scrollCalls=[]; window.scrollTo = (...a) => { window.__scrollCalls.push(a); };
 // jsdom has no <dialog> modal implementation; polyfill open/close so
 // PIN/confirm dialogs can be exercised. The app itself fails closed
 // when showModal is unavailable.
@@ -102,6 +102,26 @@ if (scenario === 'child' || scenario === 'android') {
   }));
 }
 
+if (scenario === 'logdelete' || scenario === 'logdelete-child') {
+  const now = Date.now();
+  window.localStorage.setItem('glycobalance_state_v4', JSON.stringify({
+    version: 4,
+    settings: { targetBg: 6, dia: 3.5, roundStep: 0.5, roundingRule: 'nearest', scheduleMode: 'flat', flatIcr: 12, flatIsf: 3, slots: [] },
+    quickCarbs: [{ label: 'Snack', carbs: 15 }],
+    history: [
+      { id: 'delete-dose', type: 'dose', timestamp: now - 3600000, bg: 7, carbs: 45, units: 4.5, updatedAt: now - 3600000 },
+      { id: 'delete-hypo', type: 'hypo-treatment', timestamp: now - 3500000, bg: 3.5, carbs: 15, updatedAt: now - 3500000 },
+      { id: 'delete-ketone', type: 'ketone', timestamp: now - 3400000, bg: 15, ketones: 0.4, band: 'normal', updatedAt: now - 3400000 },
+      { id: 'delete-declined', type: 'ketone-declined', timestamp: now - 3300000, bg: 15, updatedAt: now - 3300000 }
+    ]
+  }));
+  window.localStorage.setItem('glycobalance_install_v1', JSON.stringify({
+    firstRunSeenAt: now, setupCompletedAt: now, disclaimerAcknowledgedAt: now,
+    lastRemindedAt: now, updateSnoozedUntil: null, lastUpdateCheckedAt: now
+  }));
+  window.localStorage.setItem('glycobalance_age_mode', scenario.endsWith('child') ? 'child' : 'adult');
+}
+
 for (const key of ['window','document','localStorage','sessionStorage','navigator','location','history','MutationObserver','requestAnimationFrame','getComputedStyle','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','MouseEvent','NodeFilter','CSS','Blob','File','FileReader','FormData','URLSearchParams']) {
   Object.defineProperty(globalThis, key, { value: key === 'window' ? window : window[key], configurable: true, writable: true });
 }
@@ -125,6 +145,66 @@ for (const tab of ['data','log','settings','calc']) {
   doc.getElementById(`tab-${tab}`).click();
   await new Promise((resolve) => setTimeout(resolve, 20));
   result.tabs[tab] = !doc.getElementById(`view-${tab}`).hidden;
+}
+
+if (scenario === 'logdelete' || scenario === 'logdelete-child') {
+  const wait = (ms=30) => new Promise((resolve) => setTimeout(resolve, ms));
+  const stored = () => JSON.parse(window.localStorage.getItem('glycobalance_state_v4'));
+  const button = (label) => [...doc.querySelectorAll('#historyList button')]
+    .find((b) => (b.getAttribute('aria-label') || '').includes(label));
+  const enterPin = async (pin) => {
+    doc.getElementById('pinInput').value = pin;
+    doc.getElementById('pinOk').click();
+    await wait(120);
+  };
+  doc.getElementById('tab-log').click(); await wait();
+  result.logDelete = { ageMode: doc.documentElement.dataset.ageMode, initial: doc.getElementById('historyList').textContent };
+  // No PIN yet: hypo entry (no insulin units) must set PIN, re-enter it,
+  // then show its own confirm — this is Stephen's v4.57.0 bug.
+  button('Delete hypo treatment').click(); await wait();
+  result.logDelete.setPinTitle = doc.getElementById('pinTitle').textContent;
+  result.logDelete.biometricHiddenWhileSetting = doc.getElementById('pinBiometricBtn').hidden;
+  await enterPin('1234');
+  result.logDelete.confirmPinTitle = doc.getElementById('pinTitle').textContent;
+  result.logDelete.biometricHiddenWithoutEnrolment = doc.getElementById('pinBiometricBtn').hidden;
+  await enterPin('1234');
+  result.logDelete.hypoConfirmTitle = doc.getElementById('confirmTitle').textContent;
+  result.logDelete.hypoConfirmBody = doc.getElementById('confirmBody').textContent;
+  doc.getElementById('confirmOk').click(); await wait();
+  result.logDelete.hypoDeleted = stored().history.find((h) => h.id === 'delete-hypo')?.deleted === true;
+  result.logDelete.hypoToast = doc.getElementById('toast').textContent;
+  // Permanent delete of the same hypo entry, fresh PIN again.
+  button('Delete permanently').click(); await wait(); 
+  await enterPin('1234');
+  result.logDelete.permanentConfirmTitle = doc.getElementById('confirmTitle').textContent;
+  result.logDelete.permanentConfirmBody = doc.getElementById('confirmBody').textContent;
+  doc.getElementById('confirmOk').click(); await wait();
+  result.logDelete.hypoGone = !stored().history.some((h) => h.id === 'delete-hypo');
+  // Dose: wrong PIN stays in dialog, right PIN then cancel confirm keeps it,
+  // then a fresh PIN + confirm soft-deletes it.
+  button('Delete 4.50 unit dose').click(); await wait();
+  await enterPin('9999');
+  result.logDelete.wrongPinError = doc.getElementById('pinError').textContent;
+  result.logDelete.wrongPinStillOpen = doc.getElementById('pinDialog').open;
+  await enterPin('1234');
+  result.logDelete.doseConfirmTitle = doc.getElementById('confirmTitle').textContent;
+  doc.getElementById('confirmCancel').click(); await wait();
+  result.logDelete.doseKeptAfterCancel = stored().history.find((h) => h.id === 'delete-dose')?.deleted !== true;
+  button('Delete 4.50 unit dose').click(); await wait();
+  await enterPin('1234');
+  doc.getElementById('confirmOk').click(); await wait();
+  result.logDelete.doseDeleted = stored().history.find((h) => h.id === 'delete-dose')?.deleted === true;
+  // Ketone + declined entries have no units either.
+  for (const [key, label] of [['ketone','Delete ketone reading'],['declined','Delete ketone check decline']]) {
+    button(label).click(); await wait();
+    await enterPin('1234');
+    result.logDelete[key+'ConfirmTitle'] = doc.getElementById('confirmTitle').textContent;
+    doc.getElementById('confirmOk').click(); await wait();
+    result.logDelete[key+'Deleted'] = stored().history.find((h) => h.id === 'delete-'+key)?.deleted === true;
+  }
+  result.logDelete.finalText = doc.getElementById('historyList').textContent;
+  console.log(JSON.stringify(result));
+  process.exit(0);
 }
 
 if (scenario === 'child' || scenario === 'android') {
@@ -331,14 +411,14 @@ result.settingsMenu.backHidden = doc.getElementById('settingsSectionBar')?.hidde
 const adultDotToggle = doc.getElementById('adultDotToggle');
 result.settingsMenu.adultDotCheckedBefore = adultDotToggle?.checked;
 if (scenario === 'existing') {
-  adultDotToggle.checked = true;
-  adultDotToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  adultDotToggle.click(); // real click: regression for html[data-age-mode] hijack resetting it
   await new Promise((resolve) => setTimeout(resolve, 20));
   result.settingsMenu.dotDatasetAfterToggle = doc.documentElement.dataset.dot;
   result.settingsMenu.adultDotStored = window.localStorage.getItem('glycobalance_adult_dot_v1');
 }
 doc.getElementById('settingsBackBtn').click();
 await new Promise((resolve) => setTimeout(resolve, 30));
+result.settingsMenu.scrollCalls = window.__scrollCalls.length;
 result.settingsMenu.menuHiddenAfterBack = doc.getElementById('settingsMenu')?.hidden;
 if (scenario === 'child' || scenario === 'android') {
   doc.querySelector('.settings-menu-danger [data-settings-open="settings-danger"]').click();

@@ -1,7 +1,7 @@
-# GlycoBalance v4
+# Pipsteady — steady days together
 
 UK insulin bolus calculator (mmol/L). Offline-first PWA: local by
-default, with no GlycoBalance account and no GlycoBalance server, so
+default, with no Pipsteady account and no Pipsteady server, so
 there is no server cost and the app is independent of an internet
 connection when used as an installed PWA. Optional family cloud sync
 (off unless switched on) stores two passphrase-encrypted files in the
@@ -15,13 +15,17 @@ message itself (e.g. WhatsApp); until then, unsynced entries simply
 wait safely on the device. To move data to another phone wholesale,
 export a JSON backup (Settings → Data) and import it there.
 
-GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
+Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
+
+Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.
+
+© 2026 Stephen Vaudin. All rights reserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The balance-line identity (v4.51–v4.53): paper and ink-teal with one mint accent, a glucose dot that settles on the balance band, and the dose as a big ink poster. Amber/red are reserved for warnings and out-of-range states; safety wording and dose maths are unchanged by the look.
 
 ## Disclaimer
 
-GlycoBalance is for guidance and information only. It is not a
+Pipsteady is for guidance and information only. It is not a
 medical device and does not provide medical advice, diagnosis or
 treatment. Every calculation is only an estimate based on the
 settings and values entered. Always check all settings and every
@@ -31,7 +35,7 @@ or unsure. In an emergency, call 999.
 
 You are responsible for decisions you make using this app, and you
 use it entirely at your own risk. To the fullest extent permitted
-by law, the author of GlycoBalance and the app itself accept no
+by law, the author of Pipsteady and the app itself accept no
 responsibility or liability for any decision, action, loss, injury
 or other outcome arising from its use. Nothing in this disclaimer
 removes any liability that cannot lawfully be excluded.
@@ -52,7 +56,7 @@ to be excluded.
 
 - Easier Settings + safety PIN + voice shortcuts (v4.57.0): Settings
   home menu with grouped rows, current-value summaries, search and
-  section screens (Frequent top, Delete data bottom); Dot can be
+  section screens (Frequent top, Delete data bottom); Pip can be
   switched on in Adult mode (default off, child always on, per phone);
   every delete/clear/reset/disconnect/forget/backup-import needs a
   fresh PIN or biometric check first (set a PIN first if none), then a
@@ -65,23 +69,23 @@ to be excluded.
   family cloud/message settings behind the tick-box review (update
   family phones first — older versions may reject new settings;
   older shares still import with default icons). Child mode is
-  brighter with bigger icons, checking steps and Dot, the animated
+  brighter with bigger icons, checking steps and Pip, the animated
   balance-line character (bob/blink/wave/settle, tap wiggle,
-  reduced-motion aware). For low/high/ketone Dot turns softer red,
+  reduced-motion aware). For low/high/ketone Pip turns softer red,
   waves both arms and says “Hey — you need to tell a grown-up”, with
   an optional grown-up tap-to-call contact that stays on that phone
   only (never synced/shared/backed up) and is visible on serious
-  screens by design. High routine steps Dot down a checklist
+  screens by design. High routine steps Pip down a checklist
   (tell a grown-up, check dose together/no extra insulin, water,
   ketone check if prompted over 14, wait/check again) and can start
   a persistent 15-minute check-again reminder (also from a high dose
-  log), with tap-only Dot voice (Settings toggle, never autoplay).
+  log), with tap-only Pip voice (Settings toggle, never autoplay).
   Outside-the-app reminders cannot be guaranteed by a no-server web
   app when closed, especially iOS: opt-in notifications/service
   worker are best-effort, Add to Calendar (.ics alarm) is primary
   for high/hypo rechecks, and an optional user-made
   “GlycoBalance Timer” Shortcut can be run — the app cannot directly
-  create a Clock alarm/timer. In the hypo card Dot sips a glucose drink
+  create a Clock alarm/timer. In the hypo card Pip sips a glucose drink
   beside the big “I took my 15g fast carbs” button. Safety screens,
   dose maths and parent PIN are unchanged.
 - Tidy, professional layout at phone widths: values stay with their
@@ -272,9 +276,9 @@ to be excluded.
   (plus deletions/updates, so they propagate), as a WhatsApp-ready
   message: a readable summary on top and a compact importable block
   underneath. Fastest import: on iPhone, copy the whole message in
-  WhatsApp, open GlycoBalance → Sync tab and tap "Paste from
+  WhatsApp, open Pipsteady → Sync tab and tap "Paste from
   clipboard" — the merge preview opens straight away. On Android,
-  share the message to the installed GlycoBalance app (Web Share
+  share the message to the installed Pipsteady app (Web Share
   Target) and the preview opens; the shared text is stripped from
   the URL immediately so it does not linger in history. iOS Safari
   does not support PWA share targets, so iPhone uses the clipboard
@@ -340,7 +344,7 @@ to be excluded.
     without the stacking-warning level) imports its settings without
     changing the recipient's stacking level. The reverse is not true:
     a share from v4.26+ (settings including the stacking-warning
-    level) needs GlycoBalance v4.26 or newer on the receiving phone —
+    level) needs Pipsteady v4.26 or newer on the receiving phone —
     an older app cannot read the new block, so family should update
     first (the app checks for updates itself).
   - Known limits of message-based sync: it is only as current as
@@ -359,7 +363,7 @@ to be excluded.
   with no sync data; it does not import automatically anywhere.
   "Share backup file" shares the JSON backup as a file through the
   share sheet when supported (otherwise it downloads). A backup
-  file only imports if someone manually imports it in GlycoBalance.
+  file only imports if someone manually imports it in Pipsteady.
 - Data management: export a JSON backup, import with merge-not-replace
   (logbook entries merge by id; settings are replaced), clear-all behind a
   confirmation. Imported data is validated the same way as stored data:

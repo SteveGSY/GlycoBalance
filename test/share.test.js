@@ -20,7 +20,7 @@ test('summary formats dose, ketone, decline and deleted entries, newest first', 
   const { text, count, truncated } = buildLogSummary([declined, deletedDose, dose, ketone], { now: NOW });
   assert.equal(count, 4);
   assert.equal(truncated, 0);
-  assert.match(text, /^GlycoBalance log — last 7 days \(7 Dec 2026 to 14 Dec 2026\)/);
+  assert.match(text, /^Pipsteady log — last 7 days \(7 Dec 2026 to 14 Dec 2026\)/);
   assert.match(text, /4 entries, newest first/);
   assert.match(text, /14 Dec 09:30 — 6\.00 U · glucose 9\.0 mmol\/L · 60 g carbs · \(Breakfast\)/);
   assert.match(text, /14 Dec 08:15 — Ketones 1\.8 mmol\/L · glucose 15\.2 mmol\/L/);
@@ -87,7 +87,7 @@ test('share UI is wired in the logbook with not-auto-imported wording', () => {
   assert.match(html, /id="shareBackupBtn"[^>]*>Share backup file</);
   assert.match(
     html,
-    /A backup file only imports if someone manually imports it in GlycoBalance — sending it on WhatsApp does not import it automatically\./
+    /A backup file only imports if someone manually imports it in Pipsteady — sending it on WhatsApp does not import it automatically\./
   );
   assert.match(html, /Sharing sends your health data to whoever you pick/);
   assert.match(ui, /navigator\.share/);

@@ -13,7 +13,7 @@ test('warm greeting uses time and meal, invents no name', () => {
   );
   assert.equal(warmGreeting({ date: new Date(2026, 11, 15, 13), mealName: 'Lunch' }).title, 'Afternoon');
   assert.equal(warmGreeting({ date: new Date(2026, 11, 15, 19), mealName: 'Evening meal', ageMode: 'child' }).sub,
-    "Let's balance evening meal. Dot is with you, one step at a time.");
+    "Let's balance evening meal. Pip is with you, one step at a time.");
 });
 
 test('child progress celebrates steady checking only, never hypo/high/ketone', () => {
@@ -186,7 +186,7 @@ test('grown-up contact validates UK/international and stays local only', () => {
   assert.match(ui, /grownupContactGate/);
 });
 
-test('Dot animation, serious red wave, hypo drink and Settings-only picker wiring', () => {
+test('Pip animation, serious red wave, hypo drink and Settings-only picker wiring', () => {
   const html = read('../index.html');
   const ui = read('../src/ui.js');
   const css = read('../css/app.css');
@@ -201,7 +201,7 @@ test('Dot animation, serious red wave, hypo drink and Settings-only picker wirin
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*dot-arm-left[\s\S]*rotate\(138deg\)/);
   assert.match(html, /Hey — you need to tell a grown-up/);
   assert.match(html, /id="grownupCallBtn"/);
-  assert.match(html, /Dot sipping a glucose drink to bring glucose up/);
+  assert.match(html, /Pip sipping a glucose drink to bring glucose up/);
   assert.match(html, /No insulin pen for a hypo/);
   assert.match(html, /id="hypoGrownupCallBtn"/);
   assert.match(ui, /I took my \$\{HYPO_TREATMENT_CARBS_G\}g fast carbs/);
@@ -231,7 +231,7 @@ import {
 } from '../src/recheck-reminder.js';
 import { buildRecheckIcs, recheckIcsFilename } from '../src/calendar-reminder.js';
 
-test('check-again reminder persists 15 minutes; Dot voice toggle stored local', () => {
+test('check-again reminder persists 15 minutes; Pip voice toggle stored local', () => {
   const store = new Map();
   const storage = {
     getItem: (k) => store.get(k) ?? null,
@@ -270,10 +270,10 @@ test('calendar recheck file has alarm, no health values; outside limit is honest
   const ui = read('../src/ui.js');
   const sw = read('../sw.js');
   assert.match(html, /Remind me to check again in 15 minutes/);
-  assert.match(html, /Hear Dot/);
+  assert.match(html, /Hear Pip/);
   assert.match(html, /Add reminder to Calendar/);
   assert.match(html, /cannot guarantee a notification when the app is closed/);
-  assert.match(html, /Dot never speaks by itself/);
+  assert.match(html, /Pip never speaks by itself/);
   assert.match(ui, /speechSynthesis/);
   assert.match(ui, /requestPermission/);
   assert.match(ui, /startRecheckReminder\('dose-log'\)/);
@@ -297,7 +297,7 @@ test('destructive PIN gate wiring: fresh PIN before delete/clear/reset/disconnec
     'Changing the family passphrase',
     'Disconnecting cloud sync',
     'Importing a backup',
-    'Clearing all GlycoBalance data',
+    'Clearing all Pipsteady data',
     'Removing the grown-up call contact',
     'Changing the PIN'
   ]) {

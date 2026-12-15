@@ -182,7 +182,7 @@ test('invite: QR code is generated on-device as SVG, no third party', () => {
   const svg = inviteQrSvg(link);
   assert.ok(svg.startsWith('<svg'));
   assert.match(svg, /viewBox=/);
-  assert.match(svg, /GlycoBalance family invite/);
+  assert.match(svg, /Pipsteady family invite/);
   assert.equal(inviteQrSvg(''), null);
   const vendor = read('src/vendor/qrcode.mjs');
   assert.match(vendor, /Copyright \(c\) 2009 Kazuhiko Arase/);

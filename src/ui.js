@@ -396,7 +396,7 @@ async function requireDestructivePin(actionLabel) {
 let wordingObserver = null;
 function refreshWording() {
   document.documentElement.dataset.ageMode = ageMode;
-  document.querySelectorAll('[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
+  document.querySelectorAll('button[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
   const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
   const showDot = dotVisible(ageMode, adultDotEnabled);
   document.documentElement.dataset.dot = showDot ? 'on' : 'off';
@@ -404,7 +404,7 @@ function refreshWording() {
   if (dotBtn) {
     dotBtn.tabIndex = showDot ? 0 : -1;
     dotBtn.setAttribute('aria-hidden', String(!showDot));
-    dotBtn.setAttribute('aria-label', showDot ? 'Dot — tap for a wiggle' : 'Dot');
+    dotBtn.setAttribute('aria-label', showDot ? 'Pip — tap for a wiggle' : 'Pip');
   }
   const adultDotToggle=$('adultDotToggle');
   if (adultDotToggle) adultDotToggle.checked = adultDotEnabled;
@@ -476,8 +476,8 @@ function renderDotSeriousPanel(cls) {
     }
   }
   setText('dotSeriousSub', grownupContact
-    ? 'Dot is waving to get attention. Tell a grown-up nearby, or tap to call.'
-    : 'Dot is waving to get attention. Get help from a grown-up nearby.');
+    ? 'Pip is waving to get attention. Tell a grown-up nearby, or tap to call.'
+    : 'Pip is waving to get attention. Get help from a grown-up nearby.');
 }
 function bindDotTap() {
   const dot = $('balanceBandDot');
@@ -485,7 +485,7 @@ function bindDotTap() {
   dot.dataset.dotTapBound = '1';
   dot.addEventListener('click', () => {
     if (!dotVisible(ageMode, adultDotEnabled)) return;
-    // A wiggle and a gentle buzz only — tapping Dot never delays,
+    // A wiggle and a gentle buzz only — tapping Pip never delays,
     // hides or changes safety wording, doses or guidance.
     gentleTapFeedback();
     const band = $('balanceBand');
@@ -504,7 +504,7 @@ function speakDot() {
   if (ageMode !== 'child' || !dotVoiceEnabled) return;
   try {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      toast('Dot voice is not available on this phone — the words are on screen');
+      toast('Pip voice is not available on this phone — the words are on screen');
       return;
     }
     window.speechSynthesis.cancel();
@@ -514,14 +514,14 @@ function speakDot() {
     utterance.pitch = 1.1;
     window.speechSynthesis.speak(utterance);
   } catch {
-    toast('Dot voice could not play — the words are on screen');
+    toast('Pip voice could not play — the words are on screen');
   }
 }
 function notificationStatusText() {
   if (!('Notification' in window)) return 'Notifications are not available in this browser/app copy. Use Add reminder to Calendar for an outside reminder.';
-  if (Notification.permission === 'granted') return 'Notifications allowed. GlycoBalance will try to notify at check-again time while the installed app/service worker is alive — it cannot guarantee it when closed. Calendar is the reliable outside reminder.';
-  if (Notification.permission === 'denied') return 'Notifications are blocked for GlycoBalance. You can change that in phone/browser settings, or use Add reminder to Calendar.';
-  return 'Notifications not allowed yet. Tap Allow notifications if you want GlycoBalance to try while the installed app is alive.';
+  if (Notification.permission === 'granted') return 'Notifications allowed. Pipsteady will try to notify at check-again time while the installed app/service worker is alive — it cannot guarantee it when closed. Calendar is the reliable outside reminder.';
+  if (Notification.permission === 'denied') return 'Notifications are blocked for Pipsteady. You can change that in phone/browser settings, or use Add reminder to Calendar.';
+  return 'Notifications not allowed yet. Tap Allow notifications if you want Pipsteady to try while the installed app is alive.';
 }
 function renderNotificationSettings() {
   setText('notificationStatus', notificationStatusText());
@@ -709,7 +709,7 @@ function bindRecheckReminder() {
       try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
     }
     renderRecheckReminder();
-    toast(dotVoiceEnabled ? 'Dot voice on — tap Hear Dot to hear it' : 'Dot voice off');
+    toast(dotVoiceEnabled ? 'Pip voice on — tap Hear Pip to hear it' : 'Pip voice off');
   });
 }
 function renderWarmGreeting(result, hasGlucose, hasCarbs) {
@@ -742,7 +742,7 @@ function renderGrownupContactSettings(message) {
   if (label) label.value = grownupContact?.label || '';
   if (phone) phone.value = grownupContact?.display || '';
   setText('grownupContactStatus', message ?? (grownupContact
-    ? `Saved on this phone only: ${grownupContact.label} · ${grownupContact.display}. It shows under Dot on low/high/ketone screens.`
+    ? `Saved on this phone only: ${grownupContact.label} · ${grownupContact.display}. It shows under Pip on low/high/ketone screens.`
     : 'No grown-up contact saved on this phone.'));
 }
 function renderAgeSettings(){ renderGrownupContactSettings();
@@ -1089,7 +1089,7 @@ const SETTINGS_SECTION_TITLES = {
   'settings-clinical': 'Dose settings',
   'settings-ratios': 'Meal ratios & icons',
   'settings-presets': 'Quick carb buttons',
-  'settings-appearance': 'Appearance, Dot & grown-up contact',
+  'settings-appearance': 'Appearance, Pip & grown-up contact',
   'settings-dexcom': 'Dexcom',
   'settings-data': 'Backup & data',
   'settings-install': 'Install app',
@@ -1110,13 +1110,13 @@ function settingsMenuSummaries() {
     'settings-presets':
       state.quickCarbs.map((q) => `${q.label} ${q.carbs}g`).join(' · ') || 'No quick carb buttons',
     'settings-appearance':
-      `${ageMode === 'child' ? 'Child' : 'Adult'} wording · ${theme === 'system' ? 'match phone theme' : theme + ' theme'} · Dot ${dotVisible(ageMode, adultDotEnabled) ? 'on' : 'off'}${grownupContact ? ` · call ${grownupContact.label}` : ''}`,
+      `${ageMode === 'child' ? 'Child' : 'Adult'} wording · ${theme === 'system' ? 'match phone theme' : theme + ' theme'} · Pip ${dotVisible(ageMode, adultDotEnabled) ? 'on' : 'off'}${grownupContact ? ` · call ${grownupContact.label}` : ''}`,
     'settings-dexcom': dexcomLogin
       ? 'Logged in and syncing'
       : 'Not connected',
     'settings-data': `${state.history.length} log ${state.history.length === 1 ? 'entry' : 'entries'} on this phone`,
     'settings-install': isStandaloneDisplay() ? 'Installed as an app' : 'Add to Home Screen',
-    'settings-about': `GlycoBalance v${APP_VERSION} · privacy & disclaimer`,
+    'settings-about': `Pipsteady v${APP_VERSION} · privacy & disclaimer`,
     'settings-updates': `Current version v${APP_VERSION}`,
     'settings-danger': 'Clear everything on this phone'
   };
@@ -1141,7 +1141,10 @@ function openSettingsSection(id) {
   if (!SETTINGS_SECTION_IDS.includes(id)) id = 'settings-clinical';
   openSettingsSectionId = id;
   renderSettingsMenu();
+  // iOS can keep the old menu scroll position when the page shrinks;
+  // force the section to start at the top, again after layout.
   window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
   $('settingsBackBtn')?.focus({ preventScroll: true });
 }
 function closeSettingsSection() {
@@ -1151,6 +1154,7 @@ function closeSettingsSection() {
   openSettingsSectionId = null;
   renderSettingsMenu();
   window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
   $('settingsSearch')?.focus({ preventScroll: true });
   return true;
 }
@@ -1185,8 +1189,8 @@ function bindSettingsMenu() {
     renderSettingsMenu();
     recalculate();
     toast(adultDotEnabled
-      ? 'Dot is on in Adult mode on this phone'
-      : 'Dot is off in Adult mode — Child mode always shows Dot');
+      ? 'Pip is on in Adult mode on this phone'
+      : 'Pip is off in Adult mode — Child mode always shows Pip');
   });
   renderSettingsMenu();
 }
@@ -2411,7 +2415,7 @@ function renderAccuracyInto(node, summary, periodLabel) {
     }
     node.append(el('p', {
       className: 'share-note',
-      textContent: 'Change over time (rolling 7-day periods; GlycoBalance does not know when a sensor was started):'
+      textContent: 'Change over time (rolling 7-day periods; Pipsteady does not know when a sensor was started):'
     }), table);
   }
   const list = el('ul', { className: 'accuracy-list' });
@@ -3097,7 +3101,7 @@ function renderInsightsTab() {
     const icNotes = [];
     const logSummary = insulinCarbSummary(logCarbs, start, end);
     if (logSummary) {
-      icNotes.push(`Your GlycoBalance log: about ${logSummary.unitsPerDay.toFixed(1)} units of insulin per day (${logSummary.bolusesPerDay.toFixed(1)} doses) and ${Math.round(logSummary.carbsPerDay)} g of carbs per day across ${logSummary.entries} entries.`);
+      icNotes.push(`Your Pipsteady log: about ${logSummary.unitsPerDay.toFixed(1)} units of insulin per day (${logSummary.bolusesPerDay.toFixed(1)} doses) and ${Math.round(logSummary.carbsPerDay)} g of carbs per day across ${logSummary.entries} entries.`);
     }
     const importedSummary = insulinCarbSummary(importedCarbs, start, end);
     if (importedSummary) {
@@ -3106,7 +3110,7 @@ function renderInsightsTab() {
     if (!icNotes.length) {
       icNotes.push('No insulin or carb entries in this period yet. Log doses in the Calculator, or import a Glooko export on the Data tab.');
     }
-    icNotes.push('GlycoBalance stores one combined units figure per dose, so no meal-versus-correction split is shown rather than guessing.');
+    icNotes.push('Pipsteady stores one combined units figure per dose, so no meal-versus-correction split is shown rather than guessing.');
     icNode.replaceChildren(insightsNoteList(icNotes));
   }
 }
@@ -4228,11 +4232,18 @@ async function deleteEntry(id) {
   });
   const isKetone = entry.type === 'ketone';
   const isDeclined = entry.type === 'ketone-declined';
+  const isHypoTreatment = entry.type === 'hypo-treatment';
+  // Hypo treatments (and ketone entries) have no insulin units.
+  // Reading entry.units here crashed delete after the PIN check in
+  // v4.57.0, so every entry type describes itself explicitly and
+  // legacy/malformed numbers fall back instead of throwing.
   const what = isKetone
-    ? `Ketones ${entry.ketones.toFixed(1)} mmol/L logged at ${when}.`
+    ? `Ketones ${Number(entry.ketones || 0).toFixed(1)} mmol/L logged at ${when}.`
     : isDeclined
-      ? `Ketone check declined at glucose ${entry.bg.toFixed(1)} mmol/L, logged at ${when}.`
-      : `${entry.units.toFixed(2)} U logged at ${when}.`;
+      ? `Ketone check declined at glucose ${Number(entry.bg || 0).toFixed(1)} mmol/L, logged at ${when}.`
+      : isHypoTreatment
+        ? `Hypo treatment ${Number(entry.carbs) || 15}g fast carbs logged at ${when}.`
+        : `${Number(entry.units || 0).toFixed(2)} U logged at ${when}.`;
 
   if (entry.deleted === true) {
     // Second, separate step: permanent removal of an already-deleted
@@ -4262,12 +4273,16 @@ async function deleteEntry(id) {
       ? 'Delete this ketone reading?'
       : isDeclined
         ? 'Delete this ketone decline?'
-        : 'Delete this dose?',
+        : isHypoTreatment
+          ? 'Delete this hypo treatment?'
+          : 'Delete this dose?',
     body:
       `${what} It will stay in the log marked Deleted, so you can see it was deleted and restore it if needed. ` +
       (isKetone || isDeclined
         ? 'It will no longer count as a completed ketone check.'
-        : 'It will stop counting towards active insulin and dose statistics straight away.'),
+        : isHypoTreatment
+          ? 'It has no insulin dose, so active insulin will not change.'
+          : 'It will stop counting towards active insulin and dose statistics straight away.'),
     okLabel: 'Delete'
   });
   if (!ok) return;
@@ -4284,7 +4299,9 @@ async function deleteEntry(id) {
       ? 'Ketone reading deleted — shown in log as Deleted'
       : entry.type === 'ketone-declined'
         ? 'Ketone decline deleted — shown in log as Deleted'
-        : 'Dose deleted — no longer counts as active insulin'
+        : entry.type === 'hypo-treatment'
+          ? 'Hypo treatment deleted — shown in log as Deleted'
+          : 'Dose deleted — no longer counts as active insulin'
   );
 }
 
@@ -5090,7 +5107,7 @@ async function shareFamilyUpdate({ full = false } = {}) {
     }
   }
   const result = await shareText(
-    full ? 'GlycoBalance full log sync' : 'GlycoBalance family update',
+    full ? 'Pipsteady full log sync' : 'Pipsteady family update',
     shareMessage,
     'Family update copied — paste it into WhatsApp or any message'
   );
@@ -5112,7 +5129,7 @@ async function shareLogSummary() {
     return;
   }
   await shareText(
-    'GlycoBalance log',
+    'Pipsteady log',
     text,
     'Log summary copied — paste it into WhatsApp or any message'
   );
@@ -5122,7 +5139,7 @@ async function shareLogSummary() {
  * Share the JSON backup as a file via the native share sheet when
  * supported, otherwise fall back to the download export. Sending the
  * file (e.g. on WhatsApp) does not import it automatically — it only
- * imports if someone manually imports it in GlycoBalance.
+ * imports if someone manually imports it in Pipsteady.
  */
 async function shareBackupFile() {
   const filename = `glycobalance-${new Date().toISOString().slice(0, 10)}.json`;
@@ -5131,7 +5148,7 @@ async function shareBackupFile() {
   });
   if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ title: 'GlycoBalance backup', files: [file] });
+      await navigator.share({ title: 'Pipsteady backup', files: [file] });
     } catch (err) {
       if (err && err.name === 'AbortError') return; // user cancelled
       toast('Sharing failed — downloading the backup instead', 'error');
@@ -5546,7 +5563,7 @@ function loadGoogleScript(src) {
         const error = new Error(
           'The Google file picker could not load on this phone. Nothing was changed. ' +
           'Tap Join again to retry — if family sync files are already visible to this ' +
-          'Google account, GlycoBalance joins those without the picker.');
+          'Google account, Pipsteady joins those without the picker.');
         error.code = 'picker-load';
         error.detail = 'loading Google file picker script failed after 3 attempts';
         throw error;
@@ -6114,7 +6131,7 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
       if (typeof inviteView.setFileIds === 'function') {
         inviteView.setFileIds(fileIds);
       } else {
-        inviteView.setQuery('GlycoBalance');
+        inviteView.setQuery('GlycoBalance'); // existing Drive files keep legacy names
       }
       builder.addView(inviteView);
     } else {
@@ -6126,12 +6143,12 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
         .setMimeTypes('application/json')
         .setSelectFolderEnabled(false)
         .setOwnedByMe(false)
-        .setQuery('GlycoBalance');
+        .setQuery('GlycoBalance'); // existing Drive files keep legacy names
       const ownView = new picker.DocsView(picker.ViewId.DOCS)
         .setMimeTypes('application/json')
         .setSelectFolderEnabled(false)
         .setOwnedByMe(true)
-        .setQuery('GlycoBalance');
+        .setQuery('GlycoBalance'); // existing Drive files keep legacy names
       builder.addView(sharedView).addView(ownView);
     }
     builder
@@ -6140,8 +6157,8 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
       .setDeveloperKey(GOOGLE_API_KEY)
       .setAppId(GOOGLE_APP_ID)
       .setTitle(fileIds
-        ? 'Select the GlycoBalance family files'
-        : multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
+        ? 'Select the Pipsteady family files'
+        : multi ? 'Pick both Pipsteady sync files' : 'Pick the glucose history file')
       .setCallback((data) => {
         if (data.action === picker.Action.PICKED) {
           cleanupPickerOverlay();
@@ -6194,7 +6211,7 @@ async function joinCloudSync(invite = null) {
       // which the missing-file check below explains plainly.
       setCloudProgress(
         'Google will now show the family files from your invite — select ' +
-        'both files, then tap Select. That one tap lets GlycoBalance use them.');
+        'both files, then tap Select. That one tap lets Pipsteady use them.');
       docs = await pickDriveFiles({ multi: true, fileIds: invitePickerFileIds(cleanInvite) });
     } else {
       // Files already visible to this account (same account as the
@@ -6208,7 +6225,7 @@ async function joinCloudSync(invite = null) {
       } else {
         setCloudProgress(
           'No family sync files are visible to this Google account yet, so the ' +
-          'Google file picker will open — pick the shared GlycoBalance files.');
+          'Google file picker will open — pick the shared Pipsteady files.');
         docs = await pickDriveFiles({ multi: true });
       }
     }
@@ -6701,7 +6718,7 @@ async function shareInviteFiles() {
   const ok = await confirmAction({
     title: 'Share sync files with them?',
     body:
-      `Google Drive will share both GlycoBalance sync files with ${checked.email} ` +
+      `Google Drive will share both Pipsteady sync files with ${checked.email} ` +
       `(${viewOnly ? 'view-only: they receive updates but cannot upload logs' : 'edit access: their phone can upload its own logs'}). ` +
       'Google will email them about it. The files stay encrypted — they still ' +
       'need the invite link and the family passphrase from you. ' +
@@ -6810,10 +6827,10 @@ function bindCloudSync() {
     const link = $('cloudInviteLink')?.value || '';
     if (!link) return;
     const text =
-      'Join our GlycoBalance family sync: open this link, sign in with ' +
+      'Join our Pipsteady family sync: open this link, sign in with ' +
       'your Google account, select the family files, then enter the ' +
       `family passphrase I give you separately. ${link}`;
-    const result = await shareText('GlycoBalance family invite', text,
+    const result = await shareText('Pipsteady family invite', text,
       'Invite link copied — send it privately to family');
     if (result === 'failed') {
       copyInviteText(link, 'cloudInviteLink',
@@ -6918,7 +6935,7 @@ function checkSharedMessage() {
   setText(
     'syncPreviewBody',
     `${share.full ? 'Full sync share' : 'Sync update'} shared ${formatSyncWhen(share.sharedAt)} ` +
-      `from GlycoBalance v${share.appVersion}. ${rangeText}` +
+      `from Pipsteady v${share.appVersion}. ${rangeText}` +
       `${plan.added} new ${plan.added === 1 ? 'entry' : 'entries'}, ` +
       `${plan.updated} updated/deleted, ${plan.duplicates} already present ` +
       `(duplicates are skipped, never doubled). ` +
@@ -6941,7 +6958,7 @@ function checkSharedMessage() {
   if (!share.settings) {
     setText(
       'syncSettingsSummary',
-      'No settings in this share (sent by an older version of GlycoBalance) — ' +
+      'No settings in this share (sent by an older version of Pipsteady) — ' +
         'entries only; your settings stay as they are.'
     );
     if (settingsActions) settingsActions.hidden = true;
@@ -7258,10 +7275,10 @@ async function importData(file) {
 }
 
 async function clearAll() {
-  if (!(await requireDestructivePin('Clearing all GlycoBalance data on this phone'))) return;
+  if (!(await requireDestructivePin('Clearing all Pipsteady data on this phone'))) return;
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder and Dot voice choice will be permanently deleted from this phone only, and setup will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder and Pip voice choice will be permanently deleted from this phone only, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +
@@ -7542,7 +7559,7 @@ function bindSettings() {
   });
   $('clearBtn').addEventListener('click', clearAll);
   bindSettingsMenu();
-  document.querySelectorAll('[data-age-mode]').forEach((btn) => {
+  document.querySelectorAll('button[data-age-mode]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if(ageMode==='child' && hasPin() && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
       setAgeMode(btn.dataset.ageMode); renderAgeSettings();
@@ -8270,7 +8287,7 @@ function showInstallOverlay() {
   const primary = $('installPrimaryBtn');
   const secondary = $('installContinueBtn');
   if (deferredInstall) {
-    primary.textContent = 'Install GlycoBalance';
+    primary.textContent = 'Install Pipsteady';
     secondary.hidden = false;
   } else {
     primary.textContent = 'Continue';
@@ -8361,8 +8378,8 @@ function maybeShowInstallReminder() {
   const text = $('installBarText');
   if (text) {
     text.textContent = oneTap
-      ? 'Install GlycoBalance as an app — one tap, full-screen and offline, with its own Home Screen icon.'
-      : 'GlycoBalance works best installed as an app — full-screen and offline, with its own Home Screen icon.';
+      ? 'Install Pipsteady as an app — one tap, full-screen and offline, with its own Home Screen icon.'
+      : 'Pipsteady works best installed as an app — full-screen and offline, with its own Home Screen icon.';
   }
 }
 
@@ -8398,7 +8415,7 @@ function renderInstallSettings() {
   );
   if (button) {
     button.hidden = !stateForButton.showInstallButton;
-    button.textContent = 'Install GlycoBalance';
+    button.textContent = 'Install Pipsteady';
   }
 }
 
@@ -8422,7 +8439,7 @@ function renderUpdatePill() {
   setText('updateStatusText', view.text);
   pill.setAttribute('aria-label',
     view.action === 'update'
-      ? `${view.text}. Tap to update GlycoBalance.`
+      ? `${view.text}. Tap to update Pipsteady.`
       : view.action === 'check'
         ? `${view.text}. Tap to check for updates.`
         : view.text);
@@ -8543,7 +8560,7 @@ function showUpdateBanner(remoteVersion) {
   if (!bar) return;
   setText(
     'updateBarText',
-    `A new version of GlycoBalance is available (v${remoteVersion}) — tap to update. Your log and settings stay on this phone.`
+    `A new version of Pipsteady is available (v${remoteVersion}) — tap to update. Your log and settings stay on this phone.`
   );
   setText('updateWhatsNew', whatsNewText(remoteVersion));
   const plan = updateFlowPlan({ cloudEnabled: cloudState.enabled, online: navigator.onLine !== false });
@@ -8551,7 +8568,7 @@ function showUpdateBanner(remoteVersion) {
   if (btn) btn.textContent = plan.label;
   if (cloudState.enabled) {
     setText('updateBarText',
-      `A new version of GlycoBalance is available (v${remoteVersion}). ` +
+      `A new version of Pipsteady is available (v${remoteVersion}). ` +
       `Update & sync signs in if needed, syncs family changes, then updates. ${plan.note || ''}`);
   }
   bar.hidden = false;
@@ -8708,7 +8725,7 @@ function bindPwa() {
   if (homeVersionBtn) {
     homeVersionBtn.setAttribute(
       'aria-label',
-      `GlycoBalance version v${APP_VERSION}. Open Settings About and updates.`
+      `Pipsteady version v${APP_VERSION}. Open Settings About and updates.`
     );
     homeVersionBtn.addEventListener('click', async () => {
       await switchTab('settings');
