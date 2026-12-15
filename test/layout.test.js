@@ -167,3 +167,16 @@ test('balance band + dose poster (v4.52.0)', () => {
   assert.match(ui, /function renderBalanceBand\(bg, cls\)/);
   assert.match(ui, /Nothing on board/);
 });
+
+test('identity stage 3: coherent tabs, empty motif, desktop rail, icon (v4.53.0)', () => {
+  const stage3 = css.slice(css.indexOf('20. Balance-line identity stage 3'));
+  assert.match(stage3, /\.empty-state::before \{[^}]*background: var\(--mint\);/s);
+  assert.match(stage3, /@media \(min-width: 1100px\)/);
+  assert.match(stage3, /body::before \{[\s\S]*?background:[\s\S]*?var\(--ink\);/);
+  assert.match(stage3, /\.container, \.nav-inner \{ margin-left: 300px;/);
+  assert.doesNotMatch(stage3, /#a78bfa|#38bdf8|#2563eb/);
+  const icon = readFileSync(new URL('../icons/icon.svg', import.meta.url), 'utf8');
+  assert.match(icon, /fill="#0b2e2a"/);
+  assert.match(icon, /fill="#19e3a2"/);
+  assert.doesNotMatch(icon, /38bdf8|0284c7/);
+});

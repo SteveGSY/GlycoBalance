@@ -1,11 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GlycoBalance">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#0284c7"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <path d="M256 104c56 62 96 108 96 154a96 96 0 0 1-192 0c0-46 40-92 96-154Z" fill="#03111f" opacity=".92"/>
-  <path d="M256 168c34 40 58 68 58 94a58 58 0 0 1-116 0c0-26 24-54 58-94Z" fill="#38bdf8"/>
+  <rect width="512" height="512" rx="112" fill="#0b2e2a"/>
+  <rect x="72" y="244" width="368" height="24" rx="12" fill="#19e3a2"/>
+  <circle cx="296" cy="256" r="52" fill="#19e3a2" stroke="#0b2e2a" stroke-width="22"/>
+  <rect x="72" y="150" width="150" height="18" rx="9" fill="#eafff8" opacity="0.85"/>
+  <rect x="72" y="344" width="230" height="18" rx="9" fill="#eafff8" opacity="0.45"/>
 </svg>

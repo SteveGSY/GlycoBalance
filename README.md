@@ -17,6 +17,8 @@ export a JSON backup (Settings → Data) and import it there.
 
 GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
 
+The balance-line identity (v4.51–v4.53): paper and ink-teal with one mint accent, a glucose dot that settles on the balance band, and the dose as a big ink poster. Amber/red are reserved for warnings and out-of-range states; safety wording and dose maths are unchanged by the look.
+
 ## Disclaimer
 
 GlycoBalance is for guidance and information only. It is not a

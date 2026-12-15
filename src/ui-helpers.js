@@ -534,6 +534,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.53.0',
+    summary:
+      'New balance-line look, part 3: Data, Insights, Log, Sync and Settings now match Calc, empty screens carry the balance line, the app icon is the line and dot, and wide screens get a proper brand side panel instead of empty space. Doses, safety wording and sync are unchanged.'
+  },
+  {
     version: '4.52.0',
     summary:
       'New balance-line look, part 2: the Calc page now shows your glucose as a dot settling on the balance band, the dose is a big ink poster with its working underneath, and inputs sit in tidy editorial rows. Steady, a bit high, nothing on board — plainer words, same safety wording and dose maths.'

@@ -3307,3 +3307,105 @@ input, select { background: var(--surface-2); border-radius: 14px; }
 }
 html[data-text-size="extra-large"] .dose-hero-value { font-size: clamp(2.6rem, 13vw, 3.8rem); }
 html[data-text-size="extra-large"] .dose-hero-value.is-empty { font-size: 1.9rem; }
+
+/* 20. Balance-line identity stage 3 (v4.53.0): every tab coherent,
+   empty states carry the motif, desktop gets a brand rail.
+   Cards become editorial sections: hairline top rule, no glass,
+   no rainbow tints. Safety/warning boxes keep coloured borders. */
+.card {
+  background: transparent; border: none; border-top: 1px solid var(--border);
+  border-radius: 0; box-shadow: none; padding: 18px 0 20px;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.card.ketone-card, .danger-zone, .signin-needed-card {
+  border: 2px solid var(--status-ketone-edge); border-radius: var(--radius);
+  padding: 16px; background: var(--surface);
+}
+.danger-zone { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.signin-needed-card { border-color: var(--amber); }
+.card-title { font-size: 1.08rem; font-weight: 700; color: var(--text); }
+.card-title::before { background: var(--mint); box-shadow: none; width: 4px; }
+.ketone-card .card-title::before { background: var(--status-ketone-bg); }
+.iob-label { font-weight: 700; border-left-color: var(--mint); }
+.stat, .slot-box, .sync-setting-change {
+  background: transparent; border: none; border-top: 2px solid var(--border);
+  border-radius: 0; box-shadow: none; padding-inline: 2px;
+}
+.stat-value { font-family: var(--mono); letter-spacing: -0.03em; }
+.segmented { background: transparent; border-color: var(--border); }
+.chip { background: transparent; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+#cloudInvitePanel {
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--mint) 6%, transparent); padding: 16px;
+}
+#cloudInvitePanel .card-title, #messageSyncCard .card-title { color: var(--text); }
+.invite-step-num { background: var(--ink); color: var(--mint); }
+:root:not([data-theme="light"]) .invite-step-num { background: var(--mint); color: var(--ink); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .invite-step-num { background: var(--ink); color: var(--mint); }
+}
+.invite-step.is-done .invite-step-num { background: var(--mint); color: var(--ink); }
+.dexcom-compare { border-color: var(--border-strong); background: color-mix(in srgb, var(--mint) 6%, transparent); }
+.accuracy-list li { border: none; border-top: 1px solid var(--border); border-radius: 0; padding-inline: 2px; }
+.log-item { border-bottom-color: var(--border); }
+.log-window { color: var(--accent); }
+.settings-jump button, .settings-chip { font-weight: 650; }
+table td, table th { font-variant-numeric: tabular-nums; }
+.accuracy-weekly td, .data-stats .stat-value { font-family: var(--mono); }
+
+/* Charts: mint in-range, amber above, red below; AGP/overlay ink-mint. */
+.data-chart .chart-band { fill: color-mix(in srgb, var(--mint) 20%, transparent); }
+.data-chart .agp-band-outer { fill: color-mix(in srgb, var(--mint) 13%, transparent); }
+.data-chart .agp-band-inner { fill: color-mix(in srgb, var(--mint) 30%, transparent); }
+.data-chart .agp-median { stroke: var(--accent); }
+.data-chart .agp-median-dot { fill: var(--accent); }
+.data-chart .overlay-latest { stroke: var(--accent); }
+.data-chart .chart-marker-dose { fill: var(--text); }
+.example-line { stroke: var(--accent); }
+.example-band { fill: color-mix(in srgb, var(--mint) 22%, transparent); }
+.legend-in { background: var(--mint); }
+
+/* Empty states: balance line at rest above the words. */
+.empty-state { position: relative; padding-top: 34px; }
+.empty-state::before {
+  content: ""; position: absolute; top: 14px; left: 50%;
+  width: 120px; height: 3px; border-radius: 99px; background: var(--mint);
+  transform: translateX(-50%);
+}
+.empty-state::after {
+  content: ""; position: absolute; top: 9px; left: calc(50% + 10px);
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--mint); border: 3px solid var(--bg);
+}
+
+/* Desktop: ink brand rail instead of empty gradient field. */
+@media (min-width: 1100px) {
+  body::before {
+    content: "glyco\A balance";
+    white-space: pre-line;
+    position: fixed; inset: 0 auto 0 0; width: 300px; z-index: 0;
+    background:
+      radial-gradient(circle at 62% 46%, var(--mint) 0 9px, transparent 10px),
+      linear-gradient(var(--mint), var(--mint)) 48px 46% / 204px 3px no-repeat,
+      var(--ink);
+    color: #eafff8;
+    font-size: 2.6rem; font-weight: 500; letter-spacing: -0.045em;
+    line-height: 1.05; padding: 120px 48px;
+    box-sizing: border-box;
+  }
+  body::after {
+    content: "Steady, in balance.\A mmol/L · guidance only";
+    white-space: pre-line;
+    position: fixed; left: 48px; bottom: 64px; z-index: 0;
+    color: #a7c9bd; font-size: 0.95rem; line-height: 1.6;
+  }
+  .container, .nav-inner { margin-left: 300px; margin-right: auto; }
+  .container { max-width: 680px; padding-left: 48px; padding-right: 48px; }
+  .nav-inner { max-width: 680px; padding-left: 48px; padding-right: 48px; }
+  .top-nav { background: color-mix(in srgb, var(--bg) 92%, transparent); }
+}
+@media print {
+  body::before, body::after { display: none !important; }
+  .container, .nav-inner { margin-left: auto; }
+}
