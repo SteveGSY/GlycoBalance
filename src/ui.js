@@ -98,6 +98,7 @@ import {
   withCloudTimeout
 } from './cloudsync.js';
 import {
+  appContextGuidance,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_SNOOZE_MS,
   buildVersionCheckUrl,
@@ -215,6 +216,7 @@ import {
   buildSetupSettings,
   needsFirstSetup,
   setupDefaults,
+  setupRestoredBySyncedSettings,
   validateSetupMeal
 } from './setup.js';
 import {
@@ -337,6 +339,7 @@ let installState = loadInstallState();
 let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
+let dexcomEditingAccount = false;
 // Finger-prick vs Dexcom: source decides everything. A value filled
 // by Get from Dexcom is taken as-is with no comparison. Typing or
 // stepping away from it switches source to manual; the original
@@ -1072,20 +1075,43 @@ function renderDexcomSettings(statusMessage = null) {
   const password = $('dexcomPassword');
   const disconnect = $('dexcomDisconnectBtn');
   const connect = $('dexcomConnectBtn');
-  if (region) region.value = dexcomLogin ? dexcomLogin.region : 'ous';
+  const loginForm = $('dexcomLoginForm');
+  const connectedPanel = $('dexcomConnectedPanel');
+  const changeAccount = $('dexcomChangeAccountBtn');
+  const cancelChange = $('dexcomCancelChangeBtn');
+  const dexcomControl = cloudDexcomControl(cloudState);
+  const dexcomLocked = dexcomControl.managed && !dexcomControl.canUnlink;
+  if (dexcomLocked) dexcomEditingAccount = false;
+  const showConnected = Boolean(dexcomLogin) && !dexcomEditingAccount;
+
+  // A successful login is always persistent on this phone. There is
+  // deliberately no unticked state: the checkmarks are set and
+  // disabled, and Disconnect is the way to forget the login.
+  for (const id of ['dexcomPersistentCheck', 'dexcomPersistentLoginCheck']) {
+    const check = $(id);
+    if (check) { check.checked = true; check.disabled = true; }
+  }
+  if (connectedPanel) connectedPanel.hidden = !showConnected;
+  if (loginForm) loginForm.hidden = showConnected;
+  if (region) region.value = dexcomLogin ? dexcomLogin.region : (region.value || 'ous');
   if (account && document.activeElement !== account) {
-    account.value = dexcomLogin ? dexcomLogin.account : '';
+    // No credential fields are left behind once connected. The
+    // account is shown as text in the connected panel; Change
+    // account deliberately reopens the form and prefills it.
+    account.value = showConnected ? '' : (dexcomLogin ? dexcomLogin.account : account.value);
   }
   if (password) {
     password.value = '';
-    password.placeholder = dexcomLogin ? 'Saved on this phone' : '';
+    password.placeholder = dexcomLogin && dexcomEditingAccount
+      ? 'Leave blank to keep saved password for this account'
+      : '';
   }
-  const dexcomControl = cloudDexcomControl(cloudState);
-  const dexcomLocked = dexcomControl.managed && !dexcomControl.canUnlink;
   if (disconnect) disconnect.hidden = !dexcomLogin || dexcomLocked;
+  if (changeAccount) changeAccount.hidden = dexcomLocked;
+  if (cancelChange) cancelChange.hidden = !(dexcomLogin && dexcomEditingAccount);
   if (connect) {
-    connect.textContent = dexcomLogin ? 'Reconnect Dexcom' : 'Connect Dexcom';
-    connect.hidden = dexcomLocked;
+    connect.textContent = dexcomLogin ? 'Save Dexcom account' : 'Connect Dexcom';
+    connect.hidden = showConnected || dexcomLocked;
   }
   for (const field of [region, account, password]) {
     if (field) field.disabled = dexcomLocked;
@@ -1098,6 +1124,23 @@ function renderDexcomSettings(statusMessage = null) {
         'through family cloud sync, so the login cannot be changed or ' +
         'unlinked on this phone.'
       : '';
+  }
+  if (showConnected) {
+    const reading = lastDexcomReading || dexcomReading;
+    const regionText = dexcomLogin.region === 'us' ? 'US' : 'UK / outside US';
+    const managedText = dexcomLocked
+      ? ' Managed by the main account through family cloud sync.'
+      : cloudState.enabled
+        ? ' Included encrypted in family cloud sync.'
+        : ' Login remembered on this phone only.';
+    setText(
+      'dexcomConnectedStatus',
+      `Connected as ${dexcomLogin.account} (${regionText}).` +
+      (reading
+        ? ` Last reading: ${dexcomStatusText(reading)}.`
+        : ' Tap Get from Dexcom on the Calculator for the latest reading.') +
+      managedText
+    );
   }
   const shareToggle = $('dexcomShareToggle');
   if (shareToggle) {
@@ -1116,14 +1159,28 @@ function renderDexcomSettings(statusMessage = null) {
     setText(
       'dexcomSettingsStatus',
       dexcomLocked
-        ? `Connected as ${dexcomLogin.account} — managed by the main account through family cloud sync.`
+        ? `Logged in and syncing as ${dexcomLogin.account} — managed by the main account through family cloud sync.`
         : cloudState.enabled
-          ? `Connected as ${dexcomLogin.account} — included encrypted in family cloud sync.`
-          : `Connected as ${dexcomLogin.account} — login remembered on this phone only.`
+          ? `Logged in and syncing as ${dexcomLogin.account} — included encrypted in family cloud sync.`
+          : `Logged in and syncing as ${dexcomLogin.account} — login remembered on this phone only.`
     );
   } else {
     setText('dexcomSettingsStatus', 'Not connected. Manual glucose entry works as normal.');
   }
+}
+
+function startDexcomAccountChange() {
+  const control = cloudDexcomControl(cloudState);
+  if (!dexcomLogin || (control.managed && !control.canUnlink)) return;
+  dexcomEditingAccount = true;
+  renderDexcomSettings('Change the Dexcom account below. Leave the password blank only if keeping the same account and its saved password.');
+  $('dexcomAccount')?.focus({ preventScroll: true });
+  $('dexcomAccount')?.select();
+}
+
+function cancelDexcomAccountChange() {
+  dexcomEditingAccount = false;
+  renderDexcomSettings();
 }
 
 async function connectDexcom() {
@@ -1163,13 +1220,14 @@ async function connectDexcom() {
       throw new Error('Dexcom worked, but this phone would not save the login.');
     }
     dexcomLogin = login;
+    dexcomEditingAccount = false;
     dexcomReading = reading;
     rememberDexcomReading(reading);
     storeFetchedReadings(fetched);
     renderDexcomSettings(
       cloudState.enabled
-        ? `Connected — ${dexcomStatusText(reading)}. The login will be included encrypted in family cloud sync.`
-        : `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
+        ? `Logged in and syncing — ${dexcomStatusText(reading)}. The login is kept on this phone and will be included encrypted in family cloud sync.`
+        : `Logged in and syncing — ${dexcomStatusText(reading)}. Login kept on this phone only.`
     );
     if (glucoseSource === 'manual') {
       clearDexcomBadge();
@@ -1217,6 +1275,7 @@ function disconnectDexcom() {
   }
   clearDexcomLogin();
   dexcomLogin = null;
+  dexcomEditingAccount = false;
   dexcomReading = null;
   lastDexcomReading = null;
   resetDexcomComparison();
@@ -1260,6 +1319,49 @@ function onDexcomShareToggle() {
 }
 
 /**
+ * Family passphrase and parent PIN are not website credentials.
+ * They use masked text inputs (discs via -webkit-text-security on
+ * iPhone) with non-credential names and autocomplete off, so iOS
+ * should not offer to save them as a website password. Browsers
+ * without text-security support fall back to a real password field
+ * for masking, still with autocomplete off.
+ */
+function prepareMaskedSecretInputs() {
+  const supportsTextSecurity = Boolean(
+    globalThis.CSS && typeof CSS.supports === 'function' &&
+    CSS.supports('-webkit-text-security: disc')
+  );
+  document.querySelectorAll('.masked-secret').forEach((input) => {
+    input.type = supportsTextSecurity ? 'text' : 'password';
+    input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'none');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('data-lpignore', 'true');
+    input.setAttribute('data-1p-ignore', 'true');
+  });
+  return supportsTextSecurity;
+}
+
+function setPassphraseVisible(visible) {
+  prepareMaskedSecretInputs();
+  for (const id of ['passphraseInput', 'passphraseConfirmInput']) {
+    const input = $(id);
+    if (!input) continue;
+    input.classList.toggle('is-visible', visible);
+    if (visible) input.type = 'text';
+    else if (!globalThis.CSS || !CSS.supports('-webkit-text-security: disc')) {
+      input.type = 'password';
+    }
+  }
+  const button = $('passphraseVisibilityBtn');
+  if (button) {
+    button.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    button.textContent = visible ? 'Hide passphrase' : 'Show passphrase';
+  }
+}
+
+/**
  * Ask for the family passphrase. It lives only in this dialog and
  * the caller's memory — never stored. `validate(passphrase)` may be
  * async and returns an error string to stay open (retry), or null
@@ -1277,6 +1379,7 @@ function promptPassphrase({ title, body, confirm = false, okLabel, skipLabel, va
   const confirmInput = $('passphraseConfirmInput');
   input.value = '';
   confirmInput.value = '';
+  setPassphraseVisible(false);
   $('passphraseConfirmWrap').hidden = !confirm;
   $('passphraseOk').textContent = okLabel;
   const skip = $('passphraseSkip');
@@ -1289,6 +1392,7 @@ function promptPassphrase({ title, body, confirm = false, okLabel, skipLabel, va
       settled = true;
       input.value = '';
       confirmInput.value = '';
+      setPassphraseVisible(false);
       $('passphraseOk').removeEventListener('click', onOk);
       skip.removeEventListener('click', onSkip);
       $('passphraseCancel').removeEventListener('click', onCancel);
@@ -1359,6 +1463,7 @@ async function fetchDexcomGlucose() {
     showFieldError('bgError', '');
     renderDexcomStatus();
     recalculate();
+    renderDexcomSettingsKeepStatus();
     if (reading.stale) toast('Dexcom reading is over 15 minutes old — check before using', 'warn');
   } catch (error) {
     renderDexcomStatus(
@@ -4236,7 +4341,8 @@ async function shareFamilyUpdate({ full = false } = {}) {
   const built = buildSyncShareMessage(state.history, state.settings, syncState, {
     full,
     appVersion: APP_VERSION,
-    quickCarbs: state.quickCarbs
+    quickCarbs: state.quickCarbs,
+    setupCompleted: !setupPending
   });
   if (built.tooLarge) {
     toast(
@@ -4357,7 +4463,10 @@ function cloudLocalSnapshot() {
     quickCarbs: state.quickCarbs,
     syncState,
     glucose: { readings: glucoseHistory.readings, smbg: glucoseHistory.smbg },
-    dexcomLogin
+    dexcomLogin,
+    // Synced non-sensitive restore flag. A fresh copy that has not
+    // finished/restored setup must not claim example settings are set up.
+    setupCompleted: !setupPending
   };
 }
 
@@ -4383,6 +4492,7 @@ function applyCloudLocal(merged, info = {}) {
         shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
       };
       saveDexcomLogin(dexcomLogin);
+      dexcomEditingAccount = false;
       renderDexcomSettings(`Dexcom login received by family cloud sync (${dexcomLogin.account}).`);
     }
   }
@@ -4430,9 +4540,21 @@ function renderCloudSettingsReview() {
   }
 }
 
+function renderAppContextGuidance() {
+  const guidance = appContextGuidance({
+    standalone: isInstalledApp(),
+    platform: installPlatform()
+  });
+  setText('setupContextTitle', guidance.title);
+  setText('setupContextText', guidance.setupText);
+  setText('syncContextNote', guidance.syncText);
+  return guidance;
+}
+
 function renderCloudSync() {
   const status = $('cloudStatus');
   if (!status) return;
+  renderAppContextGuidance();
   setText(
     'cloudLastSynced',
     cloudState.enabled
@@ -5090,6 +5212,15 @@ async function runCloudSync({ interactive = false, announce = false, allowSilent
     cloudCheckingSignIn = false;
     cloudSilentRenewalBlockedUntil = 0;
     persistCloud();
+    // Cloud state/settings already on this copy count as set up. This
+    // covers a re-added app whose install flags were lost but whose
+    // cloud join/settings were restored; a pending/rejected settings
+    // review still has to be settled first.
+    if (setupPending && !summary.settingsPending &&
+        summary.setupCompleted !== false && !cloudState.settingsRejectedHash) {
+      saveSettingsConfirmed();
+      markSetupCompleted();
+    }
     if (summary.glucoseError) {
       cloudError = summary.glucoseError;
       cloudErrorDetail = summary.glucoseErrorDetail || null;
@@ -5209,7 +5340,14 @@ async function setupCloudSync({ forceNew = false } = {}) {
     setCloudProgress(null);
     persistCloud();
     toast('Cloud sync is on. Share both files in Drive with family, then they tap Join.');
-    switchTab('sync');
+    if (setupPending) {
+      // Creating a brand-new family sync from a fresh copy does not
+      // restore ratios — setup is still owed before calculating.
+      setupDeferredForImport = false;
+      showSetupOverlay();
+    } else {
+      switchTab('sync');
+    }
   } catch (error) {
     if (error && (error.code === 'auth-expired' || error.code === 'scope')) {
       cloudToken.clear();
@@ -5499,6 +5637,14 @@ async function joinCloudSync(invite = null) {
       ]));
     }
   }
+  if (setupPending) {
+    setText(
+      'cloudJoinBody',
+      `${$('cloudJoinBody')?.textContent || ''} Accepting the ticked clinical ` +
+      'settings restores your setup, so the ratio setup will not run again. ' +
+      'You will still acknowledge the disclaimer on this copy.'
+    );
+  }
   const dexcomRow = $('cloudJoinDexcomRow');
   if (dexcomRow) dexcomRow.hidden = !preview.incoming.dexcom;
   const panel = $('cloudJoinPreview');
@@ -5517,6 +5663,7 @@ async function mergeCloudJoin() {
   const acceptedIds = [
     ...document.querySelectorAll('#cloudJoinSettingsList input[type="checkbox"]:checked')
   ].map((box) => box.dataset.settingId);
+  const settingsDiff = diffSharedSettings(state.settings, state.quickCarbs, share.settings);
   const applied = applySharedSettings(state.settings, state.quickCarbs, share.settings, acceptedIds);
   state.settings = applied.settings;
   state.quickCarbs = applied.quickCarbs;
@@ -5540,6 +5687,7 @@ async function mergeCloudJoin() {
       shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
     };
     saveDexcomLogin(dexcomLogin);
+    dexcomEditingAccount = false;
     renderDexcomSettings(`Dexcom login set up on this phone from family cloud sync (${dexcomLogin.account}).`);
   }
   cloudJoinPreview = null;
@@ -5558,9 +5706,21 @@ async function mergeCloudJoin() {
   renderHistory();
   recalculate();
   toast(`Joined family cloud sync: ${fresh.added} added, ${fresh.updated} updated/deleted.`);
-  if (setupPending && resultHash === share.settingsHash) {
+  const setupRestored = setupRestoredBySyncedSettings({
+    incomingSettings: share.settings,
+    setupCompleted: share.setupCompleted,
+    changeIds: settingsDiff.changes.map((change) => change.id),
+    acceptedIds,
+    resultMatchesIncoming: resultHash === share.settingsHash
+  });
+  if (setupPending && setupRestored) {
+    saveSettingsConfirmed();
     markSetupCompleted();
     switchTab('calc');
+  } else if (setupPending) {
+    setupDeferredForImport = false;
+    toast('Family sync joined, but some clinical settings were not accepted, so setup is still needed before calculating.', 'error');
+    showSetupOverlay();
   }
   runCloudSync({ announce: false });
 }
@@ -5571,6 +5731,7 @@ async function applyCloudSettingsReview() {
   const acceptedIds = [
     ...document.querySelectorAll('#cloudSettingsList input[type="checkbox"]:checked')
   ].map((box) => box.dataset.settingId);
+  const settingsDiff = diffSharedSettings(state.settings, state.quickCarbs, pending.settings);
   const applied = applySharedSettings(state.settings, state.quickCarbs, pending.settings, acceptedIds);
   state.settings = applied.settings;
   state.quickCarbs = applied.quickCarbs;
@@ -5593,6 +5754,21 @@ async function applyCloudSettingsReview() {
   renderQuickCarbs();
   recalculate();
   toast('Settings review saved');
+  const setupRestored = setupRestoredBySyncedSettings({
+    incomingSettings: pending.settings,
+    setupCompleted: pending.setupCompleted,
+    changeIds: settingsDiff.changes.map((change) => change.id),
+    acceptedIds,
+    resultMatchesIncoming: resultHash === pending.hash
+  });
+  if (setupPending && setupRestored) {
+    saveSettingsConfirmed();
+    markSetupCompleted();
+    switchTab('calc');
+  } else if (setupPending) {
+    setupDeferredForImport = false;
+    showSetupOverlay();
+  }
   runCloudSync();
 }
 
@@ -6231,10 +6407,16 @@ async function mergePendingSync() {
   // against current settings in case anything changed while the
   // preview was open; accepted IDs from the preview still govern.
   let settingsApplied = 0;
+  let acceptedSettingIds = [];
+  let settingChangeIds = [];
   if (share.settings) {
-    const acceptedIds = [
+    acceptedSettingIds = [
       ...document.querySelectorAll('#syncSettingsList input[type="checkbox"]:checked')
     ].map((box) => box.dataset.settingId);
+    const acceptedIds = acceptedSettingIds;
+    settingChangeIds = diffSharedSettings(
+      state.settings, state.quickCarbs, share.settings
+    ).changes.map((change) => change.id);
     const applied = applySharedSettings(
       state.settings,
       state.quickCarbs,
@@ -6252,13 +6434,20 @@ async function mergePendingSync() {
       syncState.lastSharedSettingsHash = share.settingsHash;
     }
   }
-  // A new phone importing a family share before setup gets its
-  // settings from the share (all ticked by default) and is not
-  // forced through setup afterwards. If every setting was unticked,
-  // setup is still owed and reopens after the merge toast below.
-  const setupSatisfiedByShare =
-    share.settings &&
-    sharedSettingsHash(state.settings, state.quickCarbs) === share.settingsHash;
+  // A new/re-added copy importing a family share before setup gets
+  // its settings from the share (all ticked by default) and is not
+  // forced through setup afterwards. Legacy shares have no setup
+  // flag; accepting the clinical settings is still a restore even if
+  // the hash differs. Rejecting a clinical setting keeps setup owed.
+  const setupSatisfiedByShare = setupRestoredBySyncedSettings({
+    incomingSettings: share.settings,
+    setupCompleted: share.setupCompleted,
+    changeIds: settingChangeIds,
+    acceptedIds: acceptedSettingIds,
+    resultMatchesIncoming:
+      Boolean(share.settings) &&
+      sharedSettingsHash(state.settings, state.quickCarbs) === share.settingsHash
+  });
   if (setupSatisfiedByShare) saveSettingsConfirmed();
   syncState.lastSync = {
     at: Date.now(),
@@ -6283,6 +6472,7 @@ async function mergePendingSync() {
       shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
     };
     saveDexcomLogin(dexcomLogin);
+    dexcomEditingAccount = false;
     renderDexcomSettings(
       `Dexcom login saved on this phone only (${dexcomLogin.account}).`
     );
@@ -6386,6 +6576,9 @@ async function clearAll() {
   clearInstallState();
   clearDexcomLogin();
   dexcomLogin = null;
+  dexcomEditingAccount = false;
+  if ($('dexcomAccount')) $('dexcomAccount').value = '';
+  if ($('dexcomPassword')) $('dexcomPassword').value = '';
   clearTimeout(cloudSyncTimer);
   clearTimeout(cloudTokenRenewalTimer);
   clearTimeout(cloudTokenExpiryTimer);
@@ -6620,6 +6813,12 @@ function bindSettings() {
   $('shareReminderDismissBtn').addEventListener('click', hideShareReminder);
   $('dexcomConnectBtn').addEventListener('click', connectDexcom);
   $('dexcomDisconnectBtn').addEventListener('click', disconnectDexcom);
+  $('dexcomChangeAccountBtn')?.addEventListener('click', startDexcomAccountChange);
+  $('dexcomCancelChangeBtn')?.addEventListener('click', cancelDexcomAccountChange);
+  $('passphraseVisibilityBtn')?.addEventListener('click', () => {
+    const button = $('passphraseVisibilityBtn');
+    setPassphraseVisible(button?.getAttribute('aria-pressed') !== 'true');
+  });
   $('dexcomShareToggle').addEventListener('change', onDexcomShareToggle);
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
@@ -6924,6 +7123,7 @@ function renderSetupMode() {
 function showSetupOverlay() {
   const overlay = $('setupOverlay');
   if (!overlay) return;
+  renderAppContextGuidance();
   if (!setupSlots.length) {
     const defaults = setupDefaults();
     setupSlots = defaults.slots;
@@ -7082,7 +7282,7 @@ function bindSetup() {
     setupDeferredForImport = true;
     hideSetupOverlay();
     switchTab('sync');
-    toast('Paste the family message, check the preview, then Merge — settings come with it');
+    toast('Join family cloud sync, paste a family message, or import a backup — restored settings skip ratio setup');
   });
   document.addEventListener('keydown', (event) => {
     const overlay = $('setupOverlay');
@@ -7418,11 +7618,9 @@ function renderInstallSettings() {
   if (!box) return;
   const standalone = isInstalledApp();
   const button = $('settingsInstallBtn');
+  const guidance = renderAppContextGuidance();
   if (standalone) {
-    setText(
-      'settingsInstallText',
-      'GlycoBalance is installed and running as an app on this phone — full-screen and offline, with your data stored here and no server involved.'
-    );
+    setText('settingsInstallText', guidance.settingsText);
     fillInstallSteps('settingsInstallSteps', { steps: [] });
     setText('settingsInstallNote', '');
     if (button) button.hidden = true;
@@ -7437,7 +7635,7 @@ function renderInstallSettings() {
   const instructions = installInstructions(platform, {
     canPrompt: stateForButton.showInstallButton
   });
-  setText('settingsInstallText', instructions.title + '.');
+  setText('settingsInstallText', `${guidance.settingsText} ${instructions.title}.`);
   fillInstallSteps('settingsInstallSteps', instructions);
   setText(
     'settingsInstallNote',
@@ -7858,6 +8056,7 @@ function init() {
   renderSlotOptions();
   renderQuickCarbs();
   renderHypoTimer();
+  prepareMaskedSecretInputs();
   renderDexcomSettings();
   renderSyncStatus();
   renderCloudSync();

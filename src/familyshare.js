@@ -554,6 +554,12 @@ function compactPayload(entries, tombstones, meta) {
     target: meta.target,
     set: compactSharedSettings(meta.settings),
     setHash: meta.settingsHash,
+    // Non-sensitive restore flag: whether the sender had completed
+    // first-use setup. Lets a re-added Home Screen app skip the ratio
+    // wizard after accepting synced settings. Absent = legacy payload.
+    ...(typeof meta.setupCompleted === 'boolean'
+      ? { setup: meta.setupCompleted ? 1 : 0 }
+      : {}),
     w: windows,
     d: devices,
     e: compact,
@@ -574,7 +580,7 @@ function encodePayload(payload) {
  * @param {object} syncState {deviceId, shared, tombstones,
  *   sharedTombstones, lastSharedSettingsHash}
  * @param {object} [options] {now, full=false, appVersion, maxLength,
- *   quickCarbs}
+ *   quickCarbs, setupCompleted}
  * @returns {{text:string|null, payload:object|null, included:Array,
  *   includedTombstones:Array, full:boolean, tooLarge:boolean,
  *   size:number, activeInsulin:number, settingsHash:string,
@@ -621,7 +627,8 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
     dia,
     target,
     settings: canonicalSettings,
-    settingsHash
+    settingsHash,
+    setupCompleted: typeof options.setupCompleted === 'boolean' ? options.setupCompleted : undefined
   });
 
   const footer =
@@ -710,7 +717,8 @@ export function buildFullSyncPayload(history, settings, syncState, options = {})
     dia: canonicalSettings.dia,
     target: canonicalSettings.targetBg,
     settings: canonicalSettings,
-    settingsHash
+    settingsHash,
+    setupCompleted: typeof options.setupCompleted === 'boolean' ? options.setupCompleted : undefined
   });
   return { payload, settingsHash, entries: all, tombstones };
 }
@@ -760,7 +768,7 @@ export function validateSyncPayload(payload, options = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     fail('That shared message could not be read.');
   }
-  const allowed = new Set(['v', 'app', 'at', 'dev', 'full', 'total', 'latest', 'dia', 'target', 'set', 'setHash', 'w', 'd', 'e', 'del', 'ids']);
+  const allowed = new Set(['v', 'app', 'at', 'dev', 'full', 'total', 'latest', 'dia', 'target', 'set', 'setHash', 'setup', 'w', 'd', 'e', 'del', 'ids']);
   for (const key of Object.keys(payload)) {
     if (!allowed.has(key)) fail('Shared data contains unexpected fields.');
   }
@@ -806,8 +814,15 @@ export function validateSyncPayload(payload, options = {}) {
     if (sharedSettings.dia !== round(dia, 3) || sharedSettings.targetBg !== round(targetBg, 3)) {
       failSettings('insulin action/target mismatch');
     }
-  } else if ('set' in payload || 'setHash' in payload) {
+  } else if ('set' in payload || 'setHash' in payload || 'setup' in payload) {
     fail('Shared data contains unexpected fields.');
+  }
+  let setupCompleted = null;
+  if ('setup' in payload) {
+    if (payload.setup !== 0 && payload.setup !== 1) {
+      fail('Shared data has an invalid setup flag.');
+    }
+    setupCompleted = payload.setup === 1;
   }
 
   const checkNames = (list, label) => {
@@ -969,6 +984,7 @@ export function validateSyncPayload(payload, options = {}) {
     targetBg,
     settings: sharedSettings,
     settingsHash,
+    setupCompleted,
     entries,
     tombstones
   };

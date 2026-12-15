@@ -186,7 +186,7 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   assert.match(html, /agreed with your diabetes team/);
   assert.match(html, /Grey values are examples only/);
   assert.match(html, /go through each meal one at a time/);
-  assert.match(html, /I’m importing a family share instead/);
+  assert.match(html, /Restore from family sync \/ share instead/);
 });
 
 test('setup wiring: detection before save, import completes, dose guard', () => {

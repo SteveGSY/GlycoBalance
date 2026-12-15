@@ -28,6 +28,73 @@ export function isStandaloneDisplay({ displayModeStandalone = false, navigatorSt
 }
 
 /**
+ * Plain-English explanation of the copy the user is in right now.
+ *
+ * This matters most on iPhone/iPad: Safari and the Home Screen app
+ * have separate local storage, so settings, log, Google sign-in and
+ * Dexcom login do not carry from one copy to the other. Removing the
+ * Home Screen app can also delete that copy's local data; re-adding
+ * it and being asked to sign in again is normal iOS behaviour, not a
+ * GlycoBalance account being lost. Cloud/message restore can bring
+ * settings and log back, but it cannot move a browser login into the
+ * installed app (or the other way round).
+ */
+export function appContextGuidance({ standalone = false, platform = 'desktop' } = {}) {
+  const ios = platform === 'ios';
+  const browserName = ios ? 'Safari' : 'your web browser';
+  const appName = ios ? 'Home Screen app' : 'installed app';
+  const installPlace = platform === 'desktop' ? 'as an installed app' : 'to the Home Screen';
+  const deviceName = platform === 'desktop' ? 'this computer' : 'this phone';
+  if (standalone) {
+    return {
+      mode: 'app',
+      title: `You are using the ${appName}`,
+      setupText:
+        `You are in the ${appName}. It keeps its own settings, log and sign-ins, ` +
+        `separate from ${browserName}. If you remove it and add it again, this copy ` +
+        'may start empty and ask you to sign in to Google again — that is normal. ' +
+        'Join family cloud sync (or import a family share/backup) here to restore ' +
+        'your settings and log; you should not need to enter ratios again if the ' +
+        'restored settings are accepted. Dexcom is restored only if its login is ' +
+        'in family cloud sync or an encrypted family share; otherwise connect it again here.',
+      syncText:
+        `This is the ${appName} copy. Its Google and Dexcom sign-ins are separate ` +
+        `from ${browserName}, so signing in there does not sign in here. Removing ` +
+        'and re-adding the app can delete this copy’s local data and make Google ' +
+        'ask again. Joining family sync here restores settings and log from the ' +
+        'encrypted cloud files; Dexcom comes back only if its login is in that sync.',
+      settingsText:
+        `GlycoBalance is running as the ${appName} on ${deviceName} — full-screen and ` +
+        `offline. This copy’s settings, log and sign-ins are separate from ${browserName}. ` +
+        'Removing the app can delete this local copy; after re-adding it, Google may ' +
+        'ask you to sign in again and family sync can restore settings and log. ' +
+        'Dexcom may need reconnecting unless its login is in family cloud sync.'
+    };
+  }
+  return {
+    mode: 'browser',
+    title: `You are using GlycoBalance in ${browserName}`,
+    setupText:
+      `You are in ${browserName}, not the ${appName}. On ${deviceName} they keep ` +
+      'separate settings, log and sign-ins. Best order: add GlycoBalance ' +
+      `${installPlace} first, open it from that icon, then set up and sign in there. ` +
+      'Setup or sign-in done in the browser will not carry into the app. If you ' +
+      'already have family sync, use Restore below and join it in the copy you ' +
+      'will actually use; restored settings can skip ratio setup.',
+    syncText:
+      `This is the ${browserName} copy, not the ${appName}. They keep separate ` +
+      'settings, log, Google sign-in and Dexcom login. Signing in here will not ' +
+      `sign in the app. Add GlycoBalance ${installPlace} first, open that icon, ` +
+      'then join/sign in there if that is the copy you will use.',
+    settingsText:
+      `You are using GlycoBalance in ${browserName}, not the ${appName}. The two ` +
+      'copies keep separate settings, log and sign-ins, so browser setup will not ' +
+      `carry into the app. Add it ${installPlace} first, open the icon, then ` +
+      'set up and sign in there.'
+  };
+}
+
+/**
  * Which install instructions to show. iPadOS Safari reports a Macintosh
  * user agent, so a touch-capable "Mac" is treated as iOS.
  * @returns {'ios'|'android'|'desktop'}
@@ -55,7 +122,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
         'Scroll down and tap “Add to Home Screen”.',
         'Tap “Add” — GlycoBalance appears as an app on your Home Screen.'
       ],
-      note: 'Then open GlycoBalance from its Home Screen icon. It runs full-screen and works offline.'
+      note: 'Then open GlycoBalance from its Home Screen icon and set up/sign in there. Safari and the Home Screen app keep separate settings, log and sign-ins, so browser setup does not carry over.'
     };
   }
   if (platform === 'android') {
@@ -68,7 +135,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
             'Tap “Install app” (or “Add to Home screen”).',
             'Confirm “Install” — GlycoBalance appears as an app on your Home Screen.'
           ],
-      note: 'Then open GlycoBalance from its Home Screen icon. It runs full-screen and works offline.'
+      note: 'Then open GlycoBalance from its Home Screen icon and set up/sign in there. The browser and installed app keep separate settings, log and sign-ins.'
     };
   }
   return {
@@ -80,7 +147,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
           'Choose “Install GlycoBalance” / “Install app” if offered.',
           'On a phone, open this page in Safari (iPhone) or Chrome (Android) and use “Add to Home Screen” / “Install app”.'
         ],
-    note: 'It also works fine in the browser — installing just gives it its own icon, full-screen use and reliable offline access.'
+    note: 'It also works fine in the browser, but the browser and installed app keep separate settings, log and sign-ins. Install first, then set up/sign in in the copy you will use.'
   };
 }
 

@@ -306,7 +306,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.54.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.54.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.55.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.55.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -521,6 +521,7 @@
           <span>Automatic sync — Google Drive</span>
         </div>
         <p class="share-note" id="cloudStatus" role="status"></p>
+        <p class="share-note app-context-note" id="syncContextNote" role="note"></p>
         <div class="signin-needed-card" id="cloudSignInCard" hidden>
           <p><strong>Family sync is on.</strong> Google needs you to sign in again — your log is safe on this phone and will sync straight after.</p>
           <button type="button" class="btn-primary signin-sync-btn" id="cloudSignInSyncBtn">Sign in &amp; sync now</button>
@@ -886,7 +887,7 @@
           <p class="share-note">Used only to offer adult wording at 13 and turning Child mode off at 18. Never synced or shared. <span id="ageDobNote"></span></p></div>
           <label class="sync-setting-change"><input type="checkbox" id="keepSimpleToggle" /> <span>Keep simple wording at any age</span></label>
           <div class="field"><label for="parentPinInput">Parent PIN (gates Settings and Sync in Child mode)</label>
-          <input type="password" id="parentPinInput" inputmode="numeric" autocomplete="new-password" placeholder="4–8 digits" />
+          <input type="text" class="masked-secret" id="parentPinInput" name="glyco-parent-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="4–8 digits" />
           <button type="button" class="btn-secondary" id="parentPinSetBtn">Set / change parent PIN</button>
           <button type="button" class="btn-secondary" id="parentBiometricBtn" hidden>Use Face ID / fingerprint to unlock</button>
           <p class="share-note" id="parentBiometricNote" hidden>Optional. Your phone checks it is you — GlycoBalance never sees fingerprint or face data. The parent PIN always works as a fallback.</p>
@@ -913,26 +914,45 @@
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
         <p class="dexcom-publisher-warning"><strong>Main Dexcom account warning:</strong> use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
-        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and rough lag verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
+        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and rough lag verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
-        <div class="field">
-          <label for="dexcomRegion">Region</label>
-          <select id="dexcomRegion">
-            <option value="ous" selected>UK / outside US</option>
-            <option value="us">US</option>
-          </select>
+        <div class="dexcom-connected" id="dexcomConnectedPanel" hidden>
+          <p class="dexcom-connected-title"><span aria-hidden="true">✓</span> Logged in and syncing</p>
+          <p class="share-note" id="dexcomConnectedStatus" role="status"></p>
+          <label class="sync-setting-change dexcom-persistent-check">
+            <input type="checkbox" id="dexcomPersistentCheck" checked disabled />
+            <span>Keep Dexcom logged in on this phone</span>
+          </label>
+          <p class="share-note">This is always on after a successful Dexcom login. Use Disconnect to forget the login on this phone.</p>
+          <div class="dexcom-connected-actions">
+            <button type="button" class="btn-secondary" id="dexcomChangeAccountBtn">Change account</button>
+            <button type="button" class="btn-secondary" id="dexcomDisconnectBtn">Disconnect</button>
+          </div>
         </div>
-        <div class="field">
-          <label for="dexcomAccount">Dexcom username, email or phone</label>
-          <input type="text" id="dexcomAccount" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <div id="dexcomLoginForm">
+          <div class="field">
+            <label for="dexcomRegion">Region</label>
+            <select id="dexcomRegion">
+              <option value="ous" selected>UK / outside US</option>
+              <option value="us">US</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dexcomAccount">Dexcom username, email or phone</label>
+            <input type="text" id="dexcomAccount" name="dexcom-username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="dexcomPassword">Dexcom password</label>
+            <p class="share-note"><strong>Warning:</strong> this password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted — anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
+            <input type="password" id="dexcomPassword" name="dexcom-password" autocomplete="current-password" />
+          </div>
+          <label class="sync-setting-change dexcom-persistent-check">
+            <input type="checkbox" id="dexcomPersistentLoginCheck" checked disabled />
+            <span>Keep Dexcom logged in on this phone after connecting</span>
+          </label>
+          <button type="button" class="btn-primary" id="dexcomConnectBtn">Connect Dexcom</button>
+          <button type="button" class="btn-secondary" id="dexcomCancelChangeBtn" hidden>Cancel account change</button>
         </div>
-        <div class="field">
-          <label for="dexcomPassword">Dexcom password</label>
-          <p class="share-note"><strong>Warning:</strong> this password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted — anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
-          <input type="password" id="dexcomPassword" autocomplete="current-password" />
-        </div>
-        <button type="button" class="btn-primary" id="dexcomConnectBtn">Connect Dexcom</button>
-        <button type="button" class="btn-secondary" id="dexcomDisconnectBtn" hidden>Disconnect and forget login</button>
         <label class="sync-setting-change dexcom-share-toggle">
           <input type="checkbox" id="dexcomShareToggle" aria-describedby="dexcomShareReason" />
           <span>Include Dexcom login in family shares (encrypted)</span>
@@ -965,14 +985,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.54.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.55.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.54.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.55.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1011,7 +1031,7 @@
     <h2 id="pinTitle">Parent PIN</h2>
     <p id="pinBody">Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.</p>
     <div class="field"><label for="pinInput">Parent PIN</label>
-    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" /></div>
+    <input type="text" class="masked-secret" id="pinInput" name="glyco-parent-code-entry" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
     <p class="field-error" id="pinError" role="alert"></p>
     <p class="share-note" id="pinForgot"></p>
     <div class="grid-2">
@@ -1038,11 +1058,15 @@
     <p id="passphraseBody"></p>
     <div class="field">
       <label for="passphraseInput">Family passphrase</label>
-      <input type="password" id="passphraseInput" autocomplete="off" />
+      <input type="text" class="masked-secret" id="passphraseInput" name="glyco-family-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
     </div>
     <div class="field" id="passphraseConfirmWrap" hidden>
       <label for="passphraseConfirmInput">Type it again to confirm</label>
-      <input type="password" id="passphraseConfirmInput" autocomplete="off" />
+      <input type="text" class="masked-secret" id="passphraseConfirmInput" name="glyco-family-code-confirm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" aria-describedby="passphrasePrivacyNote" />
+    </div>
+    <div class="passphrase-visibility">
+      <button type="button" class="btn-mini" id="passphraseVisibilityBtn" aria-pressed="false">Show passphrase</button>
+      <p class="share-note" id="passphrasePrivacyNote">Hidden as you type. This is not a website password, so your phone should not ask to save it.</p>
     </div>
     <p class="field-error" id="passphraseError" role="alert"></p>
     <div class="dialog-actions passphrase-actions">
@@ -1149,6 +1173,10 @@
       <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
       <p class="setup-progress" id="setupProgress" role="status"></p>
       <p class="install-intro" id="setupIntro">A grown-up must do this setup. Before the first calculation, enter the insulin ratios agreed with the diabetes team. Grey values are examples only — type your own. You can change everything later in Settings.</p>
+      <div class="app-context-note" role="note">
+        <strong id="setupContextTitle">Browser or Home Screen app?</strong>
+        <p id="setupContextText"></p>
+      </div>
 
       <fieldset class="setup-choice">
         <legend>Who uses this phone?</legend>
@@ -1234,7 +1262,7 @@
         <p class="setup-help">This phone only, never synced. Offers adult wording at 13 and Child mode off at 18.</p></div>
       </div>
       <div class="field"><label for="setupPin">Parent PIN for Child mode (4–8 digits, optional)</label>
-      <input type="password" id="setupPin" inputmode="numeric" autocomplete="new-password" placeholder="Gates Settings and Sync" /></div>
+      <input type="text" class="masked-secret" id="setupPin" name="glyco-parent-code-setup" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Gates Settings and Sync" /></div>
       <div class="disclaimer-box">
         <h3 class="setup-subtitle">Important — please read</h3>
         <div class="disclaimer-text js-disclaimer-text"></div>
@@ -1248,9 +1276,9 @@
       </div>
       <div class="install-actions">
         <button type="button" class="btn-primary" id="setupFinishBtn">Finish setup</button>
-        <button type="button" class="btn-secondary" id="setupImportBtn">I’m importing a family share instead</button>
+        <button type="button" class="btn-secondary" id="setupImportBtn">Restore from family sync / share instead</button>
       </div>
-      <p class="install-note">Importing a family share brings the settings with it, so you can skip this setup. Nothing is sent anywhere — your settings and log stay on this phone, and the app works offline.</p>
+      <p class="install-note">Already set up before — for example you removed and re-added the Home Screen app? Restore instead: join family cloud sync, import a family share, or import a backup in Settings. Accepting the restored clinical settings skips this ratio setup. You will still be asked to acknowledge the disclaimer on this copy. Google/Dexcom sign-in cannot move between Safari and the Home Screen app, so signing in again in this copy is normal.</p>
     </div>
   </div>
 

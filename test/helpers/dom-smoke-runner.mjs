@@ -81,6 +81,65 @@ for (const tab of ['data','log','settings','calc']) {
   await new Promise((resolve) => setTimeout(resolve, 20));
   result.tabs[tab] = !doc.getElementById(`view-${tab}`).hidden;
 }
+
+result.context = {
+  setupTitle: doc.getElementById('setupContextTitle')?.textContent,
+  setupText: doc.getElementById('setupContextText')?.textContent,
+  syncText: doc.getElementById('syncContextNote')?.textContent
+};
+result.dexcomPanel = {
+  connectedHidden: doc.getElementById('dexcomConnectedPanel')?.hidden,
+  loginFormHidden: doc.getElementById('dexcomLoginForm')?.hidden,
+  persistentChecked: doc.getElementById('dexcomPersistentCheck')?.checked,
+  persistentDisabled: doc.getElementById('dexcomPersistentCheck')?.disabled,
+  loginPersistentChecked: doc.getElementById('dexcomPersistentLoginCheck')?.checked,
+  loginPersistentDisabled: doc.getElementById('dexcomPersistentLoginCheck')?.disabled,
+  accountValue: doc.getElementById('dexcomAccount')?.value,
+  passwordValue: doc.getElementById('dexcomPassword')?.value,
+  status: doc.getElementById('dexcomSettingsStatus')?.textContent,
+  connectedStatus: doc.getElementById('dexcomConnectedStatus')?.textContent
+};
+if (scenario === 'existing') {
+  doc.getElementById('dexcomChangeAccountBtn').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.dexcomChange = {
+    connectedHidden: doc.getElementById('dexcomConnectedPanel')?.hidden,
+    loginFormHidden: doc.getElementById('dexcomLoginForm')?.hidden,
+    accountValue: doc.getElementById('dexcomAccount')?.value,
+    passwordValue: doc.getElementById('dexcomPassword')?.value,
+    cancelHidden: doc.getElementById('dexcomCancelChangeBtn')?.hidden
+  };
+  doc.getElementById('dexcomCancelChangeBtn').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.dexcomChange.cancelledConnectedHidden =
+    doc.getElementById('dexcomConnectedPanel')?.hidden;
+  result.dexcomChange.cancelledLoginFormHidden =
+    doc.getElementById('dexcomLoginForm')?.hidden;
+  result.dexcomChange.cancelledAccountValue =
+    doc.getElementById('dexcomAccount')?.value;
+}
+const passphraseInput = doc.getElementById('passphraseInput');
+const passphraseButton = doc.getElementById('passphraseVisibilityBtn');
+result.passphraseField = {
+  type: passphraseInput?.type,
+  name: passphraseInput?.name,
+  autocomplete: passphraseInput?.autocomplete,
+  autocapitalize: passphraseInput?.getAttribute('autocapitalize'),
+  autocorrect: passphraseInput?.getAttribute('autocorrect'),
+  spellcheck: passphraseInput?.getAttribute('spellcheck'),
+  lpignore: passphraseInput?.getAttribute('data-lpignore'),
+  pressedBefore: passphraseButton?.getAttribute('aria-pressed')
+};
+passphraseButton.click();
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.passphraseField.pressedAfterShow = passphraseButton?.getAttribute('aria-pressed');
+result.passphraseField.visibleClass = passphraseInput?.classList.contains('is-visible');
+result.passphraseField.typeAfterShow = passphraseInput?.type;
+passphraseButton.click();
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.passphraseField.pressedAfterHide = passphraseButton?.getAttribute('aria-pressed');
+result.passphraseField.visibleClassAfterHide = passphraseInput?.classList.contains('is-visible');
+
 result.storedState = JSON.parse(window.localStorage.getItem('glycobalance_state_v4') || 'null');
 result.storedCloud = JSON.parse(window.localStorage.getItem('glycobalance_cloudsync_v1') || 'null');
 

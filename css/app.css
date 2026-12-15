@@ -3409,3 +3409,56 @@ table td, table th { font-variant-numeric: tabular-nums; }
   body::before, body::after { display: none !important; }
   .container, .nav-inner { margin-left: auto; }
 }
+
+/* Browser vs Home Screen app context (v4.55.0): same balance-line
+   identity, calm mint rule, never a warning colour. */
+.app-context-note {
+  border-left: 4px solid var(--mint);
+  background: color-mix(in srgb, var(--mint) 7%, transparent);
+  border-radius: 0 14px 14px 0;
+  padding: 12px 14px;
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.app-context-note p { margin: 4px 0 0; }
+
+/* v4.55.0 Dexcom connected state + non-credential secret fields. */
+.dexcom-connected {
+  border-left: 3px solid var(--mint);
+  background: color-mix(in srgb, var(--mint) 8%, var(--surface));
+  border-radius: 0 14px 14px 0;
+  padding: 14px;
+  margin: 12px 0;
+}
+.dexcom-connected-title {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+  font-weight: 750;
+}
+.dexcom-connected-title span { color: var(--mint); }
+.dexcom-connected-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.dexcom-persistent-check { margin: 12px 0; }
+.masked-secret {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+.masked-secret.is-visible {
+  -webkit-text-security: none;
+  text-security: none;
+}
+.passphrase-visibility {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px;
+}
+.passphrase-visibility .share-note { margin: 0; }
+@media (max-width: 430px) {
+  .dexcom-connected-actions { grid-template-columns: 1fr; }
+  .passphrase-visibility { align-items: flex-start; flex-direction: column; }
+}

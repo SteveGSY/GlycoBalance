@@ -536,6 +536,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.55.0',
+    summary:
+      'Browser and Home Screen app copies are now explained plainly in setup, Sync and Settings: they keep separate settings, log and sign-ins, so add to the Home Screen first and set up/sign in there. Removing and re-adding the app can ask for Google sign-in again — that is normal — and joining family sync or importing a share/backup now restores settings without running ratio setup again when the restored clinical settings are accepted (the disclaimer is still acknowledged on a new copy). Dexcom stays logged in after connecting, shows a ticked persistent checkmark with “Logged in and syncing” and last reading/status, and hides the username/password fields until Change account. Family passphrase and parent PIN boxes are masked non-credential fields with Show/Hide for the passphrase, so iPhone should not ask to save them as website passwords.'
+  },
+  {
     version: '4.54.0',
     summary:
       'Google sync sign-in calmer: opening the app now quietly checks sign-in first (bubble says checking, not sign in again), retries quiet re-sign-in, remembers your Google account as a hint to skip account choice, renews earlier while open, and your first tap anywhere helps the quiet check. Tapping the sync bubble when sign-in is needed signs in and syncs in one go. Sync tab shows a plain sync check line. Google passes still last about an hour with no server, so after longer away one tap may still be needed.'

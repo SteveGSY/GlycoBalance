@@ -48,6 +48,49 @@ export function needsFirstSetup({
   return true;
 }
 
+const NON_CLINICAL_SETTING_CHANGES = new Set(['quickCarbs', 'slots-order']);
+
+/**
+ * Decide whether restored family settings satisfy first-use setup.
+ *
+ * A re-added Home Screen app starts with example defaults. Joining
+ * cloud sync (or importing a family share) and accepting the synced
+ * clinical settings is a restore, not a new setup: the ratio wizard
+ * must not run again just because the resulting hash differs from a
+ * legacy payload (for example an older cloud file with no rounding
+ * rule/setup flag). Rejecting a clinical setting keeps setup owed,
+ * because the local example value for that setting may still be in
+ * force. Rejecting only quick-carb presets, a meal name or slot order
+ * does not block the calculator.
+ *
+ * `setupCompleted` is the non-sensitive flag now carried in sync
+ * payloads: true/false when the sender's app knew, null for legacy
+ * payloads. An explicit false never completes setup from settings
+ * alone; a legacy null is treated as restored settings for backwards
+ * compatibility with cloud files created before the flag existed.
+ * This never counts as disclaimer acknowledgement — ui.js still
+ * shows that separately on a genuinely new copy.
+ */
+export function setupRestoredBySyncedSettings({
+  incomingSettings = null,
+  setupCompleted = null,
+  changeIds = [],
+  acceptedIds = [],
+  resultMatchesIncoming = false
+} = {}) {
+  if (!incomingSettings || typeof incomingSettings !== 'object') return false;
+  if (setupCompleted === false) return false;
+  if (resultMatchesIncoming) return true;
+  const changes = Array.isArray(changeIds) ? changeIds.filter((id) => typeof id === 'string') : [];
+  if (!changes.length) return true;
+  const accepted = new Set(Array.isArray(acceptedIds) ? acceptedIds : []);
+  return changes.every((id) =>
+    accepted.has(id) ||
+    NON_CLINICAL_SETTING_CHANGES.has(id) ||
+    /^slot:[^:]+:name$/.test(id)
+  );
+}
+
 /**
  * Example values the setup form starts from. These are placeholders
  * to replace with the user's own agreed ratios — the form says so,

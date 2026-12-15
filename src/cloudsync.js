@@ -280,7 +280,10 @@ export function normalizeCloudState(raw) {
     pendingSettings = {
       settings,
       hash: cleanHash(raw.pendingSettings.hash),
-      at: finite(raw.pendingSettings.at) || null
+      at: finite(raw.pendingSettings.at) || null,
+      setupCompleted: typeof raw.pendingSettings.setupCompleted === 'boolean'
+        ? raw.pendingSettings.setupCompleted
+        : null
     };
   }
   return {
@@ -533,7 +536,10 @@ function cleanDexcomForCloud(login) {
 export function buildCloudMainPlaintext(local, { now = Date.now(), dexcomLogin = null, glucoseFileId = null } = {}) {
   const built = buildFullSyncPayload(local.history, local.settings, local.syncState, {
     now,
-    quickCarbs: local.quickCarbs
+    quickCarbs: local.quickCarbs,
+    setupCompleted: typeof local.setupCompleted === 'boolean'
+      ? local.setupCompleted
+      : Boolean(local.setupCompletedAt)
   });
   return {
     plaintext: {
@@ -1256,7 +1262,8 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       cloudState.pendingSettings = {
         settings: incoming.share.settings,
         hash: incoming.share.settingsHash,
-        at: incoming.share.sharedAt
+        at: incoming.share.sharedAt,
+        setupCompleted: incoming.share.setupCompleted
       };
     } else if (cloudState.pendingSettings &&
                cloudState.pendingSettings.hash === incoming.share.settingsHash &&
@@ -1274,6 +1281,7 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       updated: plan.updated,
       duplicates: plan.duplicates,
       settingsPending: Boolean(cloudState.pendingSettings),
+      setupCompleted: incoming.share.setupCompleted,
       dexcomLogin: cloudState.role === 'owner' &&
         cloudState.removeDexcom && !local.dexcomLogin
         ? null : incoming.dexcom,
@@ -1292,13 +1300,20 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
     // Settings to write: local ones normally; the incoming ones while
     // a review is pending/rejected, so this phone cannot silently
     // overwrite another phone's ratio change.
-    const uploadLocal = decision.upload === 'incoming'
-      ? {
-          ...mergedLocal,
-          settings: incoming.share.settings,
-          quickCarbs: incoming.share.settings.quickCarbs
-        }
-      : mergedLocal;
+    const uploadLocal = {
+      ...(decision.upload === 'incoming'
+        ? {
+            ...mergedLocal,
+            settings: incoming.share.settings,
+            quickCarbs: incoming.share.settings.quickCarbs
+          }
+        : mergedLocal),
+      // Setup-complete is monotonic for a family restore: a fresh
+      // re-added copy must not overwrite true with its local false
+      // while settings are awaiting review.
+      setupCompleted: Boolean(local.setupCompleted || local.setupCompletedAt) ||
+        incoming.share.setupCompleted === true
+    };
     // Dexcom login is always included in cloud sync (encrypted)
     // when a phone has it connected — no tick box (Stephen's
     // decision, v4.40.0). A phone without it preserves the cloud

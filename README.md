@@ -176,7 +176,14 @@ to be excluded.
   Share → Add to Home Screen; Android: Install button when Chrome
   offers it, otherwise menu → Install app; desktop: install icon/menu
   where available). If it is already running installed, no install
-  guidance is shown. Afterwards, if it is still not running as an
+  guidance is shown. Setup, Sync and Settings say which copy is in
+  use: on iPhone/iPad, Safari and the Home Screen app keep separate
+  settings, log, Google sign-in and Dexcom login, so the recommended
+  order is add to Home Screen first, open that icon, then set up and
+  sign in there. Browser setup/sign-in does not carry into the app.
+  Removing and re-adding the Home Screen app can delete that copy's
+  local data and ask for Google sign-in again; that is normal iOS
+  behaviour. Afterwards, if it is still not running as an
   installed app, a non-blocking reminder offers the install
   instructions again at most once every 30 days ("Not now" snoozes it
   another month); running installed silences it for good. Settings →
@@ -403,10 +410,15 @@ sending a sync message (WhatsApp etc.) needs connectivity, and
 unsynced entries wait locally until then. There is no server to run
 or pay for.
 
-Optional Dexcom Share glucose (Settings → Dexcom glucose): the
-publisher account login is remembered on that phone only, under its
-own storage key — never in family shares, backups or exports, and
-Disconnect (or Clear all data) wipes it. "Get from Dexcom" on the
+Optional Dexcom Share glucose (Settings → Dexcom glucose): after a
+successful login it is always kept logged in on that phone (the
+persistent checkmark is set and cannot be unticked), under its own
+storage key. Settings then shows “✓ Logged in and syncing”, the
+account and last reading/status, with Change account and Disconnect
+— the username/password fields are not left behind. Disconnect (or
+Clear all data) wipes the login. It is never in backups or exports;
+family message shares include it only if that separate option is on,
+and family cloud sync always includes it encrypted when connected. "Get from Dexcom" on the
 Calculator pre-fills glucose with trend and reading age, warns when
 the reading is over 15 minutes old, and never logs a dose by itself.
 It needs an internet connection; manual entry always works offline.
@@ -485,10 +497,23 @@ recorded silently for them.
   explanation, never silently clamped. Everything can be changed
   later in Settings, including switching between all-day and
   meal-times without losing the other set of values.
-- A new phone importing a family share instead can skip setup from
-  the setup screen: settings arrive with the share (all ticked in
-  the preview) and merging completes setup. Setup values sync like
-  other settings, and count as not yet shared until first shared.
+- A new or re-added copy can restore instead of entering ratios
+  again: join family cloud sync, import a family share, or import a
+  backup. Accepting the restored clinical settings completes setup
+  even for legacy cloud/share payloads; rejecting a clinical setting
+  keeps setup owed. A non-sensitive setup-complete flag now travels
+  in sync payloads, and cloud uploads never overwrite a completed
+  flag with a fresh copy's incomplete one. Restored settings never
+  count as disclaimer acknowledgement — a genuinely new copy still
+  acknowledges the disclaimer separately. Google/Dexcom sign-in
+  cannot move between Safari and the Home Screen app; signing in
+  again in the copy being used is normal, although Dexcom can be
+  restored from encrypted family cloud sync or an encrypted share.
+- Family passphrase and parent PIN boxes are masked non-credential
+  fields (discs via `-webkit-text-security` where supported, with a
+  Show/Hide passphrase toggle), so iPhone should not ask to save them
+  as website passwords. The Dexcom password field remains a proper
+  current-password field while logging in.
 - Setup comes before the install welcome; the two never stack, and
   neither covers ketone guidance.
 
@@ -496,7 +521,10 @@ recorded silently for them.
 First open in a browser shows install guidance for that phone (see
 above); the monthly reminder and Settings → Install as an app cover
 later. Installing is optional — the calculator works in the browser —
-but the installed app is full-screen and reliably offline.
+but the installed app is full-screen and reliably offline. Install
+first and set up/sign in in the installed copy if that is the copy
+that will be used, because browser and installed-app storage and
+sign-ins are separate.
 
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
