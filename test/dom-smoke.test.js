@@ -82,3 +82,51 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.match(result.dexcomManualEdit.main, /Dexcom 7\.0 mmol\/L/);
   assert.equal(result.dexcomManualEdit.warningHidden, false);
 });
+
+test('DOM smoke: child Dot, meal icons, serious contact and hypo drink button', () => {
+  const result = runSmoke('child');
+  assert.equal(result.child.ageMode, 'child');
+  assert.ok(result.child.mealTileIcons.includes('🍕'));
+  assert.equal(result.child.pickerCount, 72); // 4 meals x 18 icons, Settings only
+  assert.deepEqual(result.child.pickerSelected, ['🍳', '🍕', '🍝', '🥣']);
+  assert.match(result.child.logText, /🍕 4\.50 U \(Lunch\)/);
+  assert.match(result.child.dotLabel, /Dot — tap for a wiggle/);
+  assert.equal(result.child.contactLabel, 'Mum');
+  assert.equal(result.child.seriousHidden, false);
+  assert.match(result.child.seriousText, /Hey — you need to tell a grown-up/);
+  assert.equal(result.child.callHref, 'tel:+447123456789');
+  assert.equal(result.child.hypoButton, 'I took my 15g fast carbs');
+  assert.equal(result.child.hypoCallHref, 'tel:+447123456789');
+  assert.match(result.child.bandClass, /hypo/);
+  assert.equal(result.child.hypoCallVisibleAfterTreat, true);
+  assert.match(result.child.countdownText, /^15:00|14:5\d$/);
+  assert.equal(result.child.highRoutineHidden, false);
+  assert.equal(result.child.highKetoneRowHidden, true);
+  assert.match(result.child.highRoutineText, /Being high happens/);
+  assert.match(result.child.highRoutineText, /No extra insulin/);
+  assert.match(result.child.highRoutineText, /Drink some water/);
+  assert.equal(result.child.highDotLeft, '80%');
+  assert.equal(result.child.highDoneHidden, false);
+  assert.equal(result.child.ketoneRowHidden, false);
+  assert.match(result.child.ketoneBandClass, /ketone/);
+  assert.equal(result.child.reminderHidden, false);
+  assert.match(result.child.reminderText, /Check glucose again at/);
+  assert.equal(result.child.voiceHidden, false);
+  assert.match(result.child.calendarText, /Add reminder to Calendar/);
+  assert.equal(result.child.storedReminder.dueAt - result.child.storedReminder.startedAt, 15 * 60 * 1000);
+});
+
+test('DOM smoke: Android Chrome child mode, install, icons, tel, voice, reminder', () => {
+  const result = runSmoke('android');
+  assert.match(result.child.userAgent, /Android/);
+  assert.equal(result.child.innerWidth, 360);
+  assert.equal(result.child.ageMode, 'child');
+  assert.ok(result.child.mealTileIcons.includes('🍕'));
+  assert.equal(result.child.pickerCount, 72);
+  assert.equal(result.child.callHref, 'tel:+447123456789');
+  assert.equal(result.child.hypoButton, 'I took my 15g fast carbs');
+  assert.equal(result.child.reminderHidden, false);
+  assert.equal(result.child.voiceHidden, false);
+  assert.equal(result.child.shortcutHidden, true);
+  assert.equal(result.child.shortcutHelpHidden, true);
+});

@@ -161,7 +161,7 @@ export function plainText(text, mode) {
 }
 
 export function safetyLead(mode) {
-  return normalizeAgeMode(mode) === 'child' ? 'Tell a grown-up now. ' : '';
+  return normalizeAgeMode(mode) === 'child' ? 'Hey — you need to tell a grown-up. ' : '';
 }
 
 export function exampleConfirmLabel(mode) {

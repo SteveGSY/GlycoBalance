@@ -30,7 +30,7 @@ test('child plain words, adult unchanged', () => {
 });
 
 test('safety lead and example confirm tailored', () => {
-  assert.equal(safetyLead('child'), 'Tell a grown-up now. ');
+  assert.equal(safetyLead('child'), 'Hey — you need to tell a grown-up. ');
   assert.equal(safetyLead('adult'), '');
   assert.match(exampleConfirmLabel('child'), /grown-up has checked/);
   assert.equal(exampleConfirmLabel('adult'), 'These are my settings');

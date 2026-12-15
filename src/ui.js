@@ -12,9 +12,11 @@ import {
   formatDurationMs,
   iobBreakdown,
   isRecentDuplicateDose,
+  MEAL_ICONS,
   mealWindowDisplay,
   minutesToTime,
   newSlotWindow,
+  normalizeMealIcon,
   normalizeSlots,
   normalizeStackingThreshold,
   num,
@@ -132,7 +134,9 @@ import {
   settingsLookLikeExamples,
   sharingInUse,
   syncReminderText,
-  whatsNewText
+  whatsNewText,
+  warmGreeting,
+  childProgress
 } from './ui-helpers.js';
 import {
   DISCLAIMER_PARAGRAPHS,
@@ -245,6 +249,25 @@ import {
   saveTheme
 } from './state.js';
 import { agePrompt, ageYears, applyWording, exampleConfirmLabel, loadAgeMode, loadAgePrefs, normalizeAgeMode, plainText, safetyLead, saveAgeMode, saveAgePrefs } from './wording.js';
+import {
+  clearGrownupContact,
+  isSeriousDotState,
+  loadGrownupContact,
+  saveGrownupContact,
+  validateGrownupContact
+} from './grownup-contact.js';
+import {
+  DOT_VOICE_TEXT,
+  clearDotVoiceEnabled,
+  clearRecheckReminder,
+  createRecheckReminder,
+  loadDotVoiceEnabled,
+  loadRecheckReminder,
+  recheckReminderState,
+  saveDotVoiceEnabled,
+  saveRecheckReminder
+} from './recheck-reminder.js';
+import { buildRecheckIcs, recheckIcsFilename } from './calendar-reminder.js';
 import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 
@@ -292,11 +315,352 @@ function refreshWording() {
   document.documentElement.dataset.ageMode = ageMode;
   document.querySelectorAll('[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
   const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
+  const dotBtn=$('balanceBandDot');
+  if (dotBtn) {
+    const child = ageMode === 'child';
+    dotBtn.tabIndex = child ? 0 : -1;
+    dotBtn.setAttribute('aria-hidden', String(!child));
+    dotBtn.setAttribute('aria-label', child ? 'Dot — tap for a wiggle' : 'Dot');
+  }
   applyWording(document.body, ageMode);
   if (typeof renderHypoTimer === 'function') renderHypoTimer();
 }
-function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); agePrefs=loadAgePrefs(); refreshWording(); }
-function renderAgeSettings(){ const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
+function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); agePrefs=loadAgePrefs(); refreshWording(); if (typeof recalculate === 'function') recalculate(); }
+function gentleTapFeedback() {
+  if (ageMode !== 'child') return;
+  try { navigator.vibrate?.(12); } catch { /* haptics are optional */ }
+}
+let grownupContact = loadGrownupContact();
+function updateDotRoutine() {
+  const routine = $('dotHighRoutine');
+  if (!routine || routine.hidden) return;
+  const boxes = [...routine.querySelectorAll('input[data-dot-step]')]
+    .filter((box) => !box.closest('li')?.hidden);
+  const done = boxes.filter((box) => box.checked).length;
+  const total = Math.max(1, boxes.length);
+  const dot = $('dotStepsDot');
+  if (dot) {
+    const progress = done / total;
+    dot.style.left = `${8 + progress * 72}%`;
+    dot.style.top = `${2 + progress * 38}px`;
+  }
+  const doneNote = $('dotRoutineDone');
+  if (doneNote) doneNote.hidden = done < total;
+}
+function bindDotRoutine() {
+  const routine = $('dotHighRoutine');
+  if (!routine || routine.dataset.dotRoutineBound) return;
+  routine.dataset.dotRoutineBound = '1';
+  routine.addEventListener('change', (event) => {
+    if (event.target?.matches?.('input[data-dot-step]')) {
+      gentleTapFeedback();
+      updateDotRoutine();
+    }
+  });
+}
+function renderDotSeriousPanel(cls) {
+  const panel = $('dotSeriousPanel');
+  if (!panel) return;
+  const show = ageMode === 'child' && isSeriousDotState(cls);
+  panel.hidden = !show;
+  if (!show) {
+    document.querySelectorAll('#dotHighRoutine input[data-dot-step]')
+      .forEach((box) => { box.checked = false; });
+    return;
+  }
+  const routine = $('dotHighRoutine');
+  if (routine) {
+    routine.hidden = !(cls === 'high' || cls === 'ketone');
+    const ketoneRow = $('dotRoutineKetoneRow');
+    if (ketoneRow) ketoneRow.hidden = cls !== 'ketone';
+    if (!routine.hidden) updateDotRoutine();
+  }
+  const call = $('grownupCallBtn');
+  if (call) {
+    if (grownupContact) {
+      call.hidden = false;
+      call.href = `tel:${grownupContact.dial}`;
+      call.textContent = `📞 Call ${grownupContact.label} · ${grownupContact.display}`;
+      call.setAttribute('aria-label', `Call ${grownupContact.label} on ${grownupContact.display}`);
+    } else {
+      call.hidden = true;
+      call.removeAttribute('href');
+      call.textContent = '';
+    }
+  }
+  setText('dotSeriousSub', grownupContact
+    ? 'Dot is waving to get attention. Tell a grown-up nearby, or tap to call.'
+    : 'Dot is waving to get attention. Get help from a grown-up nearby.');
+}
+function bindDotTap() {
+  const dot = $('balanceBandDot');
+  if (!dot || dot.dataset.dotTapBound) return;
+  dot.dataset.dotTapBound = '1';
+  dot.addEventListener('click', () => {
+    if (ageMode !== 'child') return;
+    // A wiggle and a gentle buzz only — tapping Dot never delays,
+    // hides or changes safety wording, doses or guidance.
+    gentleTapFeedback();
+    const band = $('balanceBand');
+    if (!band) return;
+    band.classList.remove('is-wiggling');
+    void band.offsetWidth; // restart the animation on repeat taps
+    band.classList.add('is-wiggling');
+    clearTimeout(bindDotTap.timer);
+    bindDotTap.timer = setTimeout(() => band.classList.remove('is-wiggling'), 650);
+  });
+}
+let recheckReminder = loadRecheckReminder();
+let recheckReminderInterval = null;
+let dotVoiceEnabled = loadDotVoiceEnabled();
+function speakDot() {
+  if (ageMode !== 'child' || !dotVoiceEnabled) return;
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      toast('Dot voice is not available on this phone — the words are on screen');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(DOT_VOICE_TEXT);
+    utterance.lang = 'en-GB';
+    utterance.rate = 0.95;
+    utterance.pitch = 1.1;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    toast('Dot voice could not play — the words are on screen');
+  }
+}
+function notificationStatusText() {
+  if (!('Notification' in window)) return 'Notifications are not available in this browser/app copy. Use Add reminder to Calendar for an outside reminder.';
+  if (Notification.permission === 'granted') return 'Notifications allowed. GlycoBalance will try to notify at check-again time while the installed app/service worker is alive — it cannot guarantee it when closed. Calendar is the reliable outside reminder.';
+  if (Notification.permission === 'denied') return 'Notifications are blocked for GlycoBalance. You can change that in phone/browser settings, or use Add reminder to Calendar.';
+  return 'Notifications not allowed yet. Tap Allow notifications if you want GlycoBalance to try while the installed app is alive.';
+}
+function renderNotificationSettings() {
+  setText('notificationStatus', notificationStatusText());
+  const btn = $('recheckNotifyBtn');
+  if (btn) btn.hidden = !('Notification' in window) || Notification.permission !== 'default';
+}
+async function requestNotificationOptIn() {
+  if (!('Notification' in window)) {
+    toast('Notifications are not available here — use Add reminder to Calendar', 'error');
+    renderNotificationSettings();
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    toast(permission === 'granted'
+      ? 'Notifications allowed — Calendar is still the reliable outside reminder'
+      : 'Notifications not allowed — Add reminder to Calendar still works');
+  } catch {
+    toast('Notification permission could not be asked here — use Add reminder to Calendar', 'error');
+  }
+  renderNotificationSettings();
+}
+async function showRecheckNotification() {
+  const title = 'Hey — time to check again';
+  const options = {
+    body: 'Tell a grown-up and check your glucose. Follow your grown-up plan.',
+    tag: 'glycobalance-check-again',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png'
+  };
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration?.showNotification) {
+        await registration.showNotification(title, options);
+        return;
+      }
+    }
+  } catch { /* fall through to page notification */ }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, options);
+    }
+  } catch { /* notification is best-effort only */ }
+}
+function scheduleServiceWorkerReminder() {
+  try {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) return;
+    if (!recheckReminder) {
+      worker.postMessage({ type: 'glycobalance-cancel-recheck' });
+      return;
+    }
+    worker.postMessage({
+      type: 'glycobalance-schedule-recheck',
+      dueAt: recheckReminder.dueAt,
+      title: 'Hey — time to check again',
+      body: 'Tell a grown-up and check your glucose. Follow your grown-up plan.'
+    });
+  } catch { /* service worker reminder is best-effort only */ }
+}
+function renderRecheckReminder() {
+  const panel = $('recheckReminderPanel');
+  if (!panel) return;
+  const stateNow = recheckReminderState(recheckReminder);
+  recheckReminder = stateNow.reminder;
+  panel.hidden = stateNow.status === 'none';
+  const voiceBtn = $('recheckVoiceBtn');
+  if (voiceBtn) voiceBtn.hidden = !(ageMode === 'child' && dotVoiceEnabled);
+  const routineVoice = $('dotVoiceBtn');
+  if (routineVoice) routineVoice.hidden = !(ageMode === 'child' && dotVoiceEnabled);
+  // Shortcuts is iPhone-only; Android gets Calendar/share instead.
+  const isIos = installPlatform() === 'ios';
+  const shortcutLink = $('recheckShortcutLink');
+  if (shortcutLink) shortcutLink.hidden = !isIos;
+  const shortcutHelp = $('recheckShortcutHelp');
+  if (shortcutHelp) shortcutHelp.hidden = !isIos;
+  renderNotificationSettings();
+  if (stateNow.status === 'none') {
+    if (recheckReminderInterval) { clearInterval(recheckReminderInterval); recheckReminderInterval = null; }
+    return;
+  }
+  const dueTime = new Date(recheckReminder.dueAt)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (stateNow.status === 'counting') {
+    setText('recheckReminderTitle', '⏰ Check again reminder');
+    setText('recheckReminderText',
+      `Check glucose again at ${dueTime} (${formatHypoCountdown(stateNow.remainingMs)} to go). ` +
+      'Tell a grown-up. Your grown-up plan may say a different time.');
+    const checkBtn = $('recheckCheckNowBtn');
+    if (checkBtn) checkBtn.hidden = true;
+  } else {
+    setText('recheckReminderTitle', 'Hey — time to check again');
+    setText('recheckReminderText',
+      'Tell a grown-up and check your glucose now. Follow your grown-up plan.');
+    const checkBtn = $('recheckCheckNowBtn');
+    if (checkBtn) checkBtn.hidden = false;
+    if (!recheckReminder.notified) {
+      recheckReminder = saveRecheckReminder({ ...recheckReminder, notified: true });
+      try { navigator.vibrate?.([80, 60, 80]); } catch { /* optional */ }
+      if ('Notification' in window && Notification.permission === 'granted') {
+        showRecheckNotification();
+      }
+      toast('Hey — time to check again. Tell a grown-up and check your glucose.', 'error');
+    }
+  }
+  if (!recheckReminderInterval) {
+    recheckReminderInterval = setInterval(renderRecheckReminder, 1000);
+  }
+}
+function startRecheckReminder(source = 'routine') {
+  recheckReminder = saveRecheckReminder(createRecheckReminder(Date.now(), source));
+  scheduleServiceWorkerReminder();
+  renderRecheckReminder();
+  toast('Check-again reminder set for 15 minutes — grown-up plan may differ. Add it to Calendar for a reliable outside reminder.');
+}
+async function addRecheckToCalendar(kind, dueAt) {
+  const ics = buildRecheckIcs({ dueAt, kind });
+  if (!ics) {
+    toast('Set the check-again reminder first, then add it to Calendar', 'error');
+    return;
+  }
+  const filename = recheckIcsFilename(kind);
+  try {
+    const file = new File([ics], filename, { type: 'text/calendar' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Check glucose again reminder' });
+      toast('Open the calendar file and save it so your phone reminds you outside the app');
+      return;
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      toast('Calendar reminder not added — tap Add reminder to Calendar to try again');
+      return;
+    }
+    // Sharing unavailable (common on Android browsers): download below,
+    // then the file can be opened with Calendar.
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(installPlatform() === 'android'
+      ? 'Calendar reminder downloaded — open it with Calendar and save it so Android reminds you outside the app'
+      : 'Calendar reminder downloaded — open it and save it so your phone reminds you outside the app');
+  } catch {
+    toast('Calendar reminder could not be made here — set your phone Clock/Reminders for the check time', 'error');
+  }
+}
+function bindRecheckReminder() {
+  $('dotReminderStartBtn')?.addEventListener('click', () => startRecheckReminder('routine'));
+  $('dotVoiceBtn')?.addEventListener('click', speakDot);
+  $('recheckVoiceBtn')?.addEventListener('click', speakDot);
+  $('recheckNotifyBtn')?.addEventListener('click', requestNotificationOptIn);
+  $('notificationOptInBtn')?.addEventListener('click', requestNotificationOptIn);
+  $('recheckCalendarBtn')?.addEventListener('click', () => {
+    if (recheckReminder) addRecheckToCalendar('high', recheckReminder.dueAt);
+  });
+  $('hypoCalendarBtn')?.addEventListener('click', () => {
+    const dueAt = hypoTimer?.dueAt || Date.now() + 15 * 60 * 1000;
+    addRecheckToCalendar('hypo', dueAt);
+  });
+  $('recheckDismissBtn')?.addEventListener('click', () => {
+    recheckReminder = clearRecheckReminder();
+    scheduleServiceWorkerReminder();
+    renderRecheckReminder();
+    toast('Check-again reminder dismissed');
+  });
+  $('recheckCheckNowBtn')?.addEventListener('click', () => {
+    if (recheckReminder) {
+      recheckReminder = saveRecheckReminder({ ...recheckReminder, acknowledged: true });
+    }
+    switchTab('calc');
+    $('bgInput')?.focus({ preventScroll: false });
+    $('bgInput')?.select?.();
+  });
+  $('dotVoiceToggle')?.addEventListener('change', (event) => {
+    dotVoiceEnabled = saveDotVoiceEnabled(event.target.checked);
+    if (!dotVoiceEnabled) {
+      try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+    }
+    renderRecheckReminder();
+    toast(dotVoiceEnabled ? 'Dot voice on — tap Hear Dot to hear it' : 'Dot voice off');
+  });
+}
+function renderWarmGreeting(result, hasGlucose, hasCarbs) {
+  const greeting = warmGreeting({ mealName: result?.slot?.name, ageMode });
+  setText('warmGreetingTitle', greeting.title);
+  setText('warmGreetingSub', greeting.sub);
+  const panel = $('childProgress');
+  if (!panel) return;
+  const child = ageMode === 'child';
+  panel.hidden = !child;
+  if (!child) return;
+  const progress = childProgress({ hasGlucose, hasCarbs, status: result?.status });
+  const list = $('childProgressSteps');
+  if (list) {
+    list.replaceChildren(...progress.steps.map((step) => {
+      const li = el('li', { className: step.done ? 'is-done' : '' });
+      li.append(
+        el('span', { className: 'child-progress-mark', textContent: step.done ? '✓' : '○' }),
+        document.createTextNode(step.label)
+      );
+      return li;
+    }));
+  }
+  setText('childProgressMessage', progress.message);
+  $('warmGreeting')?.classList.toggle('is-steady', progress.celebrate);
+}
+function renderGrownupContactSettings(message) {
+  const label = $('grownupContactLabel');
+  const phone = $('grownupContactPhone');
+  if (label) label.value = grownupContact?.label || '';
+  if (phone) phone.value = grownupContact?.display || '';
+  setText('grownupContactStatus', message ?? (grownupContact
+    ? `Saved on this phone only: ${grownupContact.label} · ${grownupContact.display}. It shows under Dot on low/high/ketone screens.`
+    : 'No grown-up contact saved on this phone.'));
+}
+function renderAgeSettings(){ renderGrownupContactSettings();
+  const voiceToggle=$('dotVoiceToggle'); if(voiceToggle) voiceToggle.checked=dotVoiceEnabled;
+  renderNotificationSettings(); const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
   const age=ageYears(agePrefs.dob); setText('ageDobNote', age===null?'':`Age ${age}.`);
   setText('parentPinStatus', hasPin()?'Parent PIN is set. Settings and Sync ask for it in Child mode.':'No parent PIN set yet.');
   biometricAvailable().then((available)=>{ const b=$('parentBiometricBtn'); const n=$('parentBiometricNote');
@@ -755,23 +1119,39 @@ function renderSlotOptions() {
   if (!sel) return;
   const previous = sel.value || 'auto';
   sel.replaceChildren();
+  const tiles = $('mealTiles');
+  if (tiles) tiles.replaceChildren();
 
   const flatNote = $('slotFlatNote');
   if (state.settings.scheduleMode === '24h') {
     sel.append(el('option', { value: '24h', textContent: 'All day (same ratios)' }));
     sel.value = '24h';
-    // Not a greyed-out mystery control: the select is replaced by
-    // plain words plus a way into Settings.
     sel.hidden = true;
     sel.disabled = true;
+    if (tiles) {
+      const tile = el('button', { type: 'button', className: 'meal-tile is-selected' });
+      tile.setAttribute('role', 'radio');
+      tile.setAttribute('aria-checked', 'true');
+      tile.append(
+        el('span', { className: 'meal-tile-icon', textContent: '🍽️' }),
+        el('span', { className: 'meal-tile-name', textContent: 'All day' })
+      );
+      tile.addEventListener('click', () => {
+        gentleTapFeedback();
+        switchTab('settings');
+        jumpToSettingsSection('settings-ratios');
+      });
+      tiles.append(tile);
+    }
     if (flatNote) flatNote.hidden = false;
     return;
   }
-  sel.hidden = false;
+  sel.hidden = true;
   if (flatNote) flatNote.hidden = true;
   sel.disabled = false;
   sel.append(el('option', { value: 'auto', textContent: 'Auto' }));
-  for (const slot of state.settings.slots) {
+  const slots = normalizeSlots(state.settings.slots);
+  for (const slot of slots) {
     sel.append(
       el('option', {
         value: slot.id,
@@ -781,6 +1161,37 @@ function renderSlotOptions() {
     );
   }
   sel.value = [...sel.options].some((o) => o.value === previous) ? previous : 'auto';
+  if (!tiles) return;
+  const choices = [
+    { id: 'auto', name: 'Auto', icon: '🕒', detail: 'By time' },
+    ...slots.map((slot) => ({ ...slot, detail: `${slot.start}–${slot.end}` }))
+  ];
+  for (const choice of choices) {
+    const selected = sel.value === choice.id;
+    const tile = el('button', {
+      type: 'button',
+      className: 'meal-tile' + (selected ? ' is-selected' : '')
+    });
+    tile.dataset.slotId = choice.id;
+    tile.setAttribute('role', 'radio');
+    tile.setAttribute('aria-checked', String(selected));
+    tile.setAttribute('aria-label', `${choice.name}, ${choice.detail}`);
+    const icon = el('span', { className: 'meal-tile-icon', textContent: choice.icon });
+    icon.setAttribute('aria-hidden', 'true');
+    tile.append(
+      icon,
+      el('span', { className: 'meal-tile-name', textContent: choice.name }),
+      el('span', { className: 'meal-tile-detail', textContent: choice.detail })
+    );
+    tile.addEventListener('click', () => {
+      gentleTapFeedback();
+      sel.value = choice.id;
+      resetDoseAdjustment();
+      renderSlotOptions();
+      recalculate();
+    });
+    tiles.append(tile);
+  }
 }
 
 /**
@@ -2529,6 +2940,7 @@ function renderQuickCarbs() {
     btn.textContent = `+ ${preset.label} (${preset.carbs} g)`;
     btn.setAttribute('aria-label', `Add ${preset.carbs} grams of carbs (${preset.label}) to carbs above`);
     btn.addEventListener('click', () => {
+      gentleTapFeedback();
       const input = $('carbsInput');
       const current = num(input.value) ?? 0;
       input.value = String(Math.min(LIMITS.carbs.max, current + preset.carbs));
@@ -2571,6 +2983,7 @@ function showFieldError(id, message) {
  * 3.9–10.0, tick at the personal target. Empty state rests the dot
  * on the target. Purely visual — the banner wording carries meaning.
  */
+let lastBalanceBg = null;
 function renderBalanceBand(bg, cls) {
   const band = $('balanceBand');
   const dot = $('balanceBandDot');
@@ -2579,8 +2992,15 @@ function renderBalanceBand(bg, cls) {
   const pct = (v) => Math.min(100, Math.max(0, ((v - 2) / 14) * 100));
   if (tick) tick.style.left = pct(state.settings.targetBg) + '%';
   const has = bg !== null && bg !== undefined && Number.isFinite(bg);
-  band.className = 'balance-band' + (has ? (cls ? ' ' + cls : '') : ' is-empty');
+  const settling = has && lastBalanceBg !== bg;
+  band.className = 'balance-band' + (has ? (cls ? ' ' + cls : '') : ' is-empty') +
+    (settling ? ' is-settling' : '');
   dot.style.left = pct(has ? bg : state.settings.targetBg) + '%';
+  lastBalanceBg = has ? bg : null;
+  if (settling) {
+    clearTimeout(renderBalanceBand.timer);
+    renderBalanceBand.timer = setTimeout(() => band.classList.remove('is-settling'), 650);
+  }
 }
 
 function renderAlert(result) {
@@ -2593,6 +3013,7 @@ function renderAlert(result) {
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
   setText('alertTitle', (result.status==='hypo'||result.status==='high' ? safetyLead(ageMode) : '') + title);
   renderBalanceBand(bg, cls);
+  renderDotSeriousPanel(cls);
   const hypoState = hypoTimerState(hypoTimer);
   const timerNote = hypoState.status === 'counting'
     ? ` Hypo recheck in ${formatHypoCountdown(hypoState.remainingMs)}.`
@@ -2998,7 +3419,7 @@ function recalculate() {
   // itself, refreshed on every recalculation incl. the 30s tick, so it
   // follows window boundaries and settings changes automatically.
   const mealWindow = mealWindowDisplay(result);
-  setText('mealWindowTitle', mealWindow.title);
+  setText('mealWindowTitle', `${normalizeMealIcon(result.slot?.icon, result.slot)} ${mealWindow.title}`);
   setText('mealWindowRange', mealWindow.range);
   setSegmentedText('mealWindowDetail', mealWindow.ratios);
   const hero = $('doseHero');
@@ -3008,6 +3429,7 @@ function recalculate() {
   const hasGlucose = num($('bgInput')?.value) !== null;
   const hasCarbs = num($('carbsInput')?.value) !== null;
   const noInputs = !hasGlucose && !hasCarbs;
+  renderWarmGreeting(result, hasGlucose, hasCarbs);
   // Entered-so-far chips + hide breakdown/ratio clutter until
   // glucose or carbs are entered (Stephen: dash rows looked like
   // fields to fill in).
@@ -3366,10 +3788,25 @@ function renderHypoTimer(){
   hypoTimer=stateNow.timer;
   const panel=$('hypoTimerPanel'), countdown=$('hypoCountdown'), text=$('hypoTimerText');
   const treat=$('hypoTreatBtn'), actions=$('hypoDueActions'), dismiss=$('hypoDismissBtn');
+  if(treat) treat.textContent=ageMode==='child'
+    ? `I took my ${HYPO_TREATMENT_CARBS_G}g fast carbs`
+    : `I took ${HYPO_TREATMENT_CARBS_G}g fast carbs`;
   setText('hypoBoxTitle', `Hypo treatment — ${HYPO_TREATMENT_CARBS_G}g fast carbs`);
-  setText('hypoBoxText', (ageMode==='child'?'Tell a grown-up now. ':'') +
+  setText('hypoBoxText', (ageMode==='child'?'Hey — you need to tell a grown-up. ':'') +
     `Fixed ${HYPO_TREATMENT_CARBS_G}g fast carbs, such as glucose tablets or juice. ` +
     'It is logged on its own and never goes into meal carbs or the dose.');
+  const hypoCall=$('hypoGrownupCallBtn');
+  if(hypoCall){
+    const showCall=ageMode==='child' && Boolean(grownupContact);
+    hypoCall.hidden=!showCall;
+    if(showCall){
+      hypoCall.href=`tel:${grownupContact.dial}`;
+      hypoCall.textContent=`📞 Call ${grownupContact.label} · ${grownupContact.display}`;
+    } else {
+      hypoCall.removeAttribute('href');
+      hypoCall.textContent='';
+    }
+  }
   const showBox=shouldShowHypoBox(num($('bgInput')?.value), stateNow.status);
   box.hidden=!showBox;
   box.classList.toggle('is-visible', showBox);
@@ -3385,7 +3822,7 @@ function renderHypoTimer(){
     setText('hypoCountdown', '00:00');
     setText('hypoTimerText', hypoTimer.acknowledged
       ? 'Recheck prompt acknowledged. Dismiss the timer, or take another 15g if still low.'
-      : (ageMode==='child'?'Tell a grown-up now. ':'')+'Check glucose again now. If still low, take another 15g fast carbs.');
+      : (ageMode==='child'?'Hey — you need to tell a grown-up. ':'')+'Check glucose again now. If still low, take another 15g fast carbs.');
     if(dismiss) dismiss.hidden=!hypoTimer.acknowledged;
     if(!hypoTimer.notified){
       hypoTimer=saveHypoTimer({...hypoTimer,notified:true});
@@ -3557,7 +3994,11 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   resetDoseAdjustment();
   resetDexcomComparison();
   recalculate();
-  showUndo(entry);
+  showUndo(entry, ageMode === 'child' && result.status === 'in-range'
+    ? `Great checking — all logged. ${entry.units.toFixed(2)} U`
+    : undefined);
+  if (ageMode === 'child' && result.status === 'in-range') gentleTapFeedback();
+  if (ageMode === 'child' && result.status === 'high') startRecheckReminder('dose-log');
   queueShareReminder(entry);
 }
 
@@ -3770,7 +4211,11 @@ function renderHistory() {
     } else {
       if (item.bg !== null && item.bg !== undefined) details.push(`BG ${item.bg.toFixed(1)} mmol/L`);
       if (item.carbs > 0) details.push(`${item.carbs} g carbs`);
-      main = el('div', { className: 'log-main' }, [`${item.units.toFixed(2)} U `]);
+      const logSlot = item.window
+        ? normalizeSlots(state.settings.slots).find((slot) => slot.name === item.window)
+        : null;
+      const logIcon = item.window ? normalizeMealIcon(logSlot?.icon, logSlot || { name: item.window }) : '';
+      main = el('div', { className: 'log-main' }, [`${logIcon ? logIcon + ' ' : ''}${item.units.toFixed(2)} U `]);
       if (item.window) main.append(el('span', { className: 'log-window', textContent: `(${item.window})` }));
     }
 
@@ -3913,6 +4358,7 @@ function readSlotsFromInputs() {
   draftSlots = [...cards].map((card, i) => ({
     id: card.dataset.slotId || `slot_${i}`,
     name: card.querySelector('.js-slot-name').value.trim() || `Slot ${i + 1}`,
+    icon: card.dataset.slotIcon || normalizeMealIcon(null, draftSlots[i]),
     start: card.querySelector('.js-slot-start').value || '00:00',
     end: card.querySelector('.js-slot-end').value || '00:00',
     icr: num(card.querySelector('.js-slot-icr').value) ?? 10,
@@ -3965,8 +4411,40 @@ function renderSlotsEditor() {
       top.append(el('span', { className: 'muted', style: 'font-size:0.72rem;white-space:nowrap;', textContent: 'Min 1 slot' }));
     }
 
+    const chosenIcon = normalizeMealIcon(slot.icon, slot);
+    const iconPicker = el('div', { className: 'meal-icon-picker' });
+    iconPicker.setAttribute('role', 'radiogroup');
+    iconPicker.setAttribute('aria-label', `${slot.name} meal icon`);
+    const iconLabel = el('span', { className: 'field-label', textContent: 'Meal icon (shown on Calc and in the log)' });
+    const iconGrid = el('div', { className: 'meal-icon-grid' });
+    for (const icon of MEAL_ICONS) {
+      const choice = el('button', {
+        type: 'button',
+        className: 'meal-icon-choice' + (icon === chosenIcon ? ' is-selected' : ''),
+        textContent: icon
+      });
+      choice.setAttribute('role', 'radio');
+      choice.setAttribute('aria-checked', String(icon === chosenIcon));
+      choice.setAttribute('aria-label', `Use ${icon} icon for ${slot.name}`);
+      choice.addEventListener('click', () => {
+        readSlotsFromInputs();
+        if (draftSlots[i]) draftSlots[i].icon = icon;
+        const cardEl = choice.closest('.slot-box');
+        if (cardEl) cardEl.dataset.slotIcon = icon;
+        iconGrid.querySelectorAll('.meal-icon-choice').forEach((btn) => {
+          const selected = btn === choice;
+          btn.classList.toggle('is-selected', selected);
+          btn.setAttribute('aria-checked', String(selected));
+        });
+        gentleTapFeedback();
+      });
+      iconGrid.append(choice);
+    }
+    iconPicker.append(iconLabel, iconGrid);
+
     const card = el('div', { className: 'slot-box' }, [
       top,
+      iconPicker,
       el('div', { className: 'grid-2' }, [
         field('Start', timeInput('js-slot-start', slot.start, `Slot ${i + 1} start time`)),
         field('End', timeInput('js-slot-end', slot.end, `Slot ${i + 1} end time`))
@@ -3980,6 +4458,7 @@ function renderSlotsEditor() {
     // otherwise slot ids churn on every save and a manually chosen dose
     // window resets to Auto.
     card.dataset.slotId = slot.id;
+    card.dataset.slotIcon = normalizeMealIcon(slot.icon, slot);
     container.append(card);
   });
   warnSlotIssues();
@@ -4012,6 +4491,7 @@ function addSlot() {
   draftSlots.push({
     id: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: `Slot ${draftSlots.length + 1}`,
+    icon: '🍎',
     start: window.start,
     end: window.end,
     icr: last ? last.icr : 10,
@@ -6559,7 +7039,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth and parent PIN will be permanently deleted from this phone only, and setup will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder and Dot voice choice will be permanently deleted from this phone only, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +
@@ -6606,6 +7086,13 @@ async function clearAll() {
     localStorage.removeItem('glycobalance_age_mode');
     localStorage.removeItem('glycobalance_parent_pin_v1');
     localStorage.removeItem('glycobalance_theme');
+    clearGrownupContact();
+    grownupContact = null;
+    recheckReminder = clearRecheckReminder();
+    clearDotVoiceEnabled();
+    dotVoiceEnabled = loadDotVoiceEnabled();
+    scheduleServiceWorkerReminder();
+    renderRecheckReminder();
   } catch { /* ignore */ }
   applyTextSize('standard');
   setThemePref('system');
@@ -6853,6 +7340,41 @@ function bindSettings() {
     if(await enrolBiometric()){parentUnlockedUntil=Date.now()+5*60*1000;renderAgeSettings();toast('Biometric unlock is on');}
     else toast('Biometric setup did not finish — parent PIN still works','error');
   });
+  const grownupContactGate = async () => {
+    if (ageMode !== 'child') return true;
+    if (!hasPin()) {
+      toast('Set a parent PIN first — the grown-up contact is grown-up-only in Child mode', 'error');
+      return false;
+    }
+    if (Date.now() > parentUnlockedUntil && !(await askParentPin())) return false;
+    return true;
+  };
+  $('grownupContactSaveBtn')?.addEventListener('click', async () => {
+    if (!(await grownupContactGate())) { renderGrownupContactSettings(); return; }
+    const checked = validateGrownupContact($('grownupContactLabel')?.value, $('grownupContactPhone')?.value);
+    if (!checked.ok) {
+      renderGrownupContactSettings(checked.error);
+      toast(checked.error, 'error');
+      return;
+    }
+    const saved = saveGrownupContact(checked.contact);
+    if (!saved) {
+      renderGrownupContactSettings('This phone could not save the contact — check storage and try again.');
+      return;
+    }
+    grownupContact = saved;
+    renderGrownupContactSettings();
+    recalculate();
+    toast('Grown-up contact saved on this phone only');
+  });
+  $('grownupContactRemoveBtn')?.addEventListener('click', async () => {
+    if (!(await grownupContactGate())) { renderGrownupContactSettings(); return; }
+    clearGrownupContact();
+    grownupContact = null;
+    renderGrownupContactSettings('Grown-up contact removed from this phone.');
+    recalculate();
+    toast('Grown-up contact removed');
+  });
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
     const pin=$('parentPinInput').value;
     if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
@@ -7032,6 +7554,7 @@ function readSetupMealFromInputs() {
   const slot = {
     id: current.id,
     name: value('.js-setup-slot-name').trim(),
+    icon: normalizeMealIcon(current.icon, current),
     start: value('.js-setup-slot-start'),
     end: value('.js-setup-slot-end'),
     icr: num(value('.js-setup-slot-icr')),
@@ -7255,6 +7778,7 @@ function bindSetup() {
     setupSlots.push({
       id: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: `Meal time ${setupSlots.length + 1}`,
+      icon: '🍎',
       start: window.start,
       end: window.end,
       icr: slot ? slot.icr : 10,
@@ -8042,6 +8566,9 @@ function init() {
   });
 
   bindTabs();
+  bindDotTap();
+  bindDotRoutine();
+  bindRecheckReminder();
   bindBackToTop();
   bindCalculator();
   bindDataTab();
@@ -8056,6 +8583,8 @@ function init() {
   renderSlotOptions();
   renderQuickCarbs();
   renderHypoTimer();
+  renderRecheckReminder();
+  scheduleServiceWorkerReminder();
   prepareMaskedSecretInputs();
   renderDexcomSettings();
   renderSyncStatus();

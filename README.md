@@ -50,6 +50,33 @@ to be excluded.
 
 ## What it does
 
+- Warmer, less-medical look (v4.56.0): sunrise paper / warm dark,
+  time-of-day greeting with the meal being balanced, rounder cards,
+  pill Log dose and Calc meal tiles. Meal icons are chosen in
+  Settings only (18 food/drink icons, custom meals included), then
+  show on Calc tiles and in the log; they persist and travel in
+  family cloud/message settings behind the tick-box review (update
+  family phones first — older versions may reject new settings;
+  older shares still import with default icons). Child mode is
+  brighter with bigger icons, checking steps and Dot, the animated
+  balance-line character (bob/blink/wave/settle, tap wiggle,
+  reduced-motion aware). For low/high/ketone Dot turns softer red,
+  waves both arms and says “Hey — you need to tell a grown-up”, with
+  an optional grown-up tap-to-call contact that stays on that phone
+  only (never synced/shared/backed up) and is visible on serious
+  screens by design. High routine steps Dot down a checklist
+  (tell a grown-up, check dose together/no extra insulin, water,
+  ketone check if prompted over 14, wait/check again) and can start
+  a persistent 15-minute check-again reminder (also from a high dose
+  log), with tap-only Dot voice (Settings toggle, never autoplay).
+  Outside-the-app reminders cannot be guaranteed by a no-server web
+  app when closed, especially iOS: opt-in notifications/service
+  worker are best-effort, Add to Calendar (.ics alarm) is primary
+  for high/hypo rechecks, and an optional user-made
+  “GlycoBalance Timer” Shortcut can be run — the app cannot directly
+  create a Clock alarm/timer. In the hypo card Dot sips a glucose drink
+  beside the big “I took my 15g fast carbs” button. Safety screens,
+  dose maths and parent PIN are unchanged.
 - Tidy, professional layout at phone widths: values stay with their
   units, "a · b · c" lines wrap as whole segments, headings balance
   instead of leaving orphan words, and paired button rows stack rather

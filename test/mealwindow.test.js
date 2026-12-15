@@ -117,6 +117,6 @@ test('dose summary card carries the meal window prominently, no floating bar', (
 
   // Rendered from the calculation result on every recalculation.
   assert.match(ui, /const mealWindow = mealWindowDisplay\(result\);/);
-  assert.match(ui, /setText\('mealWindowTitle', mealWindow\.title\);/);
+  assert.match(ui, /setText\('mealWindowTitle', `\$\{normalizeMealIcon\(result\.slot\?\.icon, result\.slot\)\} \$\{mealWindow\.title\}`\);/);
   assert.doesNotMatch(ui, /stickyWindow/);
 });

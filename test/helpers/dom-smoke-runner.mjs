@@ -5,9 +5,20 @@ const scenario = process.argv[2] || 'fresh';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const dom = new JSDOM(html, {
   url: 'https://stevegsy.github.io/GlycoBalance/',
-  pretendToBeVisual: true
+  pretendToBeVisual: true,
+  userAgent: scenario === 'android'
+    ? 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
+    : undefined
 });
 const { window } = dom;
+if (scenario === 'android') {
+  Object.defineProperty(window, 'innerWidth', { value: 360, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 740, configurable: true });
+  Object.defineProperty(window.navigator, 'userAgent', {
+    value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+    configurable: true
+  });
+}
 window.scrollTo = () => {};
 window.matchMedia = (query) => ({
   matches: false, media: query,
@@ -57,6 +68,33 @@ if (scenario === 'existing') {
   }));
 }
 
+if (scenario === 'child' || scenario === 'android') {
+  const now = Date.now();
+  window.localStorage.setItem('glycobalance_state_v4', JSON.stringify({
+    version: 4,
+    settings: {
+      targetBg: 5.5, dia: 4, roundStep: 0.5, roundingRule: 'down', scheduleMode: 'slots',
+      flatIcr: 10, flatIsf: 2.5,
+      slots: [
+        { id: 'slot_breakfast', name: 'Breakfast', icon: '🍳', start: '05:00', end: '11:00', icr: 10, isf: 2.5 },
+        { id: 'slot_lunch', name: 'Lunch', icon: '🍕', start: '11:00', end: '16:00', icr: 10, isf: 2.5 },
+        { id: 'slot_evening', name: 'Evening meal', icon: '🍝', start: '16:00', end: '21:00', icr: 10, isf: 2.5 },
+        { id: 'slot_supper', name: 'Supper / night', icon: '🥣', start: '21:00', end: '05:00', icr: 12, isf: 2.5 }
+      ]
+    },
+    quickCarbs: [{ label: 'Snack', carbs: 15 }],
+    history: [{ id: 'child-smoke1', type: 'dose', timestamp: now - 3600000, bg: 7, carbs: 45, units: 4.5, window: 'Lunch', updatedAt: now - 3600000 }]
+  }));
+  window.localStorage.setItem('glycobalance_install_v1', JSON.stringify({
+    firstRunSeenAt: now, setupCompletedAt: now, disclaimerAcknowledgedAt: now,
+    lastRemindedAt: now, updateSnoozedUntil: null, lastUpdateCheckedAt: now
+  }));
+  window.localStorage.setItem('glycobalance_age_mode', 'child');
+  window.localStorage.setItem('glycobalance_grownup_contact_v1', JSON.stringify({
+    label: 'Mum', display: '07123 456789', dial: '+447123456789'
+  }));
+}
+
 for (const key of ['window','document','localStorage','sessionStorage','navigator','location','history','MutationObserver','requestAnimationFrame','getComputedStyle','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','MouseEvent','NodeFilter','CSS','Blob','File','FileReader','FormData','URLSearchParams']) {
   Object.defineProperty(globalThis, key, { value: key === 'window' ? window : window[key], configurable: true, writable: true });
 }
@@ -82,6 +120,24 @@ for (const tab of ['data','log','settings','calc']) {
   result.tabs[tab] = !doc.getElementById(`view-${tab}`).hidden;
 }
 
+if (scenario === 'child' || scenario === 'android') {
+  result.child = {
+    ageMode: doc.documentElement.dataset.ageMode,
+    greeting: doc.getElementById('warmGreetingTitle')?.textContent,
+    mealTileIcons: [...doc.querySelectorAll('#mealTiles .meal-tile-icon')].map((n) => n.textContent),
+    pickerCount: doc.querySelectorAll('#slotsEditorList .meal-icon-choice').length,
+    pickerSelected: [...doc.querySelectorAll('#slotsEditorList .meal-icon-choice.is-selected')].map((n) => n.textContent),
+    logText: doc.getElementById('historyList')?.textContent,
+    dotLabel: doc.getElementById('balanceBandDot')?.getAttribute('aria-label'),
+    contactLabel: doc.getElementById('grownupContactLabel')?.value,
+    contactPhone: doc.getElementById('grownupContactPhone')?.value,
+    userAgent: window.navigator.userAgent,
+    innerWidth: window.innerWidth,
+    installText: doc.getElementById('settingsInstallText')?.textContent,
+    shortcutHidden: doc.getElementById('recheckShortcutLink')?.hidden,
+    shortcutHelpHidden: doc.getElementById('recheckShortcutHelp')?.hidden
+  };
+}
 result.context = {
   setupTitle: doc.getElementById('setupContextTitle')?.textContent,
   setupText: doc.getElementById('setupContextText')?.textContent,
@@ -187,11 +243,45 @@ result.hypo = {};
 result.hypo.initialHidden = hypoBox.hidden;
 result.hypo.at39Hidden = await setBg('3.9');
 result.hypo.at38Hidden = await setBg('3.8');
+if (scenario === 'child' || scenario === 'android') {
+  result.child.seriousHidden = doc.getElementById('dotSeriousPanel')?.hidden;
+  result.child.seriousText = doc.getElementById('dotSeriousPanel')?.textContent;
+  result.child.callHref = doc.getElementById('grownupCallBtn')?.getAttribute('href');
+  result.child.hypoButton = doc.getElementById('hypoTreatBtn')?.textContent;
+  result.child.hypoCallHref = doc.getElementById('hypoGrownupCallBtn')?.getAttribute('href');
+  result.child.bandClass = doc.getElementById('balanceBand')?.className;
+}
 result.hypo.inRangeHidden = await setBg('6.5');
+if (scenario === 'child' || scenario === 'android') {
+  await setBg('12');
+  result.child.highRoutineHidden = doc.getElementById('dotHighRoutine')?.hidden;
+  result.child.highKetoneRowHidden = doc.getElementById('dotRoutineKetoneRow')?.hidden;
+  result.child.highRoutineText = doc.getElementById('dotHighRoutine')?.textContent;
+  const boxes = [...doc.querySelectorAll('#dotHighRoutine input[data-dot-step]')]
+    .filter((box) => !box.closest('li')?.hidden);
+  boxes.forEach((box) => { box.checked = true; box.dispatchEvent(new window.Event('change', { bubbles: true })); });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.child.highDotLeft = doc.getElementById('dotStepsDot')?.style.left;
+  result.child.highDoneHidden = doc.getElementById('dotRoutineDone')?.hidden;
+  doc.getElementById('dotReminderStartBtn').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.child.reminderHidden = doc.getElementById('recheckReminderPanel')?.hidden;
+  result.child.reminderText = doc.getElementById('recheckReminderText')?.textContent;
+  result.child.voiceHidden = doc.getElementById('recheckVoiceBtn')?.hidden;
+  result.child.calendarText = doc.getElementById('recheckCalendarBtn')?.textContent;
+  result.child.storedReminder = JSON.parse(window.localStorage.getItem('glycobalance_recheck_reminder_v1') || 'null');
+  await setBg('15');
+  result.child.ketoneRowHidden = doc.getElementById('dotRoutineKetoneRow')?.hidden;
+  result.child.ketoneBandClass = doc.getElementById('balanceBand')?.className;
+}
 await setBg('3.5');
 doc.getElementById('hypoTreatBtn').click();
 await new Promise((resolve) => setTimeout(resolve, 20));
 result.hypo.timerVisibleAfterClear = !hypoBox.hidden && bgInput.value === '';
 result.hypo.countdownVisible = !doc.getElementById('hypoTimerPanel').hidden;
+if (scenario === 'child' || scenario === 'android') {
+  result.child.hypoCallVisibleAfterTreat = !doc.getElementById('hypoGrownupCallBtn')?.hidden;
+  result.child.countdownText = doc.getElementById('hypoCountdown')?.textContent;
+}
 console.log(JSON.stringify(result));
 process.exit(0);

@@ -61,7 +61,9 @@
 import {
   DEFAULT_SLOTS,
   LIMITS,
+  MEAL_ICONS,
   computeIOB,
+  normalizeMealIcon,
   normalizeSlots,
   normalizeStackingThreshold,
   stackingThresholdLabel
@@ -162,6 +164,7 @@ export function canonicalSharedSettings(settings, quickCarbs, { incomingShare = 
     .map((slot) => ({
       id: String(slot.id).slice(0, 64),
       name: String(slot.name).trim().slice(0, 40) || 'Slot',
+      icon: normalizeMealIcon(slot.icon, slot),
       start: TIME_RE.test(slot.start) ? slot.start : '08:00',
       end: TIME_RE.test(slot.end) ? slot.end : '12:00',
       icr: round(cleanNum(slot.icr, 10, LIMITS.icr.min, LIMITS.icr.max), 3),
@@ -212,7 +215,7 @@ function compactSharedSettings(canonical) {
     canonical.flatIsf,
     // -1 encodes Off (null); 0 = Always; >0 = threshold units.
     canonical.stackingWarnIobU === null ? -1 : canonical.stackingWarnIobU,
-    canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf]),
+    canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf, s.icon]),
     canonical.quickCarbs.map((q) => [q.label, q.carbs]),
     canonical.roundingRule
   ];
@@ -255,8 +258,12 @@ function validateSharedSettings(raw, payloadVersion = 3) {
   if (!Array.isArray(slots) || !slots.length || slots.length > MAX_SHARED_SLOTS) failSettings('meal times');
   const slotIds = new Set();
   const cleanSlots = slots.map((row) => {
-    if (!Array.isArray(row) || row.length !== 6) failSettings('meal time');
-    const [id, name, start, end, icr, isf] = row;
+    // Seven fields carry the Settings-chosen meal icon. Six-field
+    // rows from older versions still import and gain a sensible
+    // default icon; a present-but-unknown icon is rejected whole,
+    // like every other invalid shared setting.
+    if (!Array.isArray(row) || (row.length !== 6 && row.length !== 7)) failSettings('meal time');
+    const [id, name, start, end, icr, isf, icon] = row;
     if (typeof id !== 'string' || !id || id.length > 64 || /[\s<>"']/.test(id)) failSettings('slot ID');
     if (slotIds.has(id)) failSettings('duplicated slot ID');
     slotIds.add(id);
@@ -264,7 +271,16 @@ function validateSharedSettings(raw, payloadVersion = 3) {
     if (!TIME_RE.test(start) || !TIME_RE.test(end)) failSettings('slot times');
     if (!inRange(icr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('slot carb ratio');
     if (!inRange(isf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('slot correction ratio');
-    return { id, name: name.trim(), start, end, icr: round(icr, 3), isf: round(isf, 3) };
+    if (row.length === 7 && !MEAL_ICONS.includes(icon)) failSettings('meal icon');
+    return {
+      id,
+      name: name.trim(),
+      icon: row.length === 7 ? icon : normalizeMealIcon(null, { id, name }),
+      start,
+      end,
+      icr: round(icr, 3),
+      isf: round(isf, 3)
+    };
   });
   if (!Array.isArray(quickCarbs) || !quickCarbs.length || quickCarbs.length > MAX_SHARED_QUICK_CARBS) {
     failSettings('quick carb presets');
@@ -349,12 +365,13 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
       changes.push({
         id: `slot-added:${slot.id}`,
         label:
-          `New meal time “${slot.name}” ${slot.start}–${slot.end}, ` +
+          `New meal time ${slot.icon} “${slot.name}” ${slot.start}–${slot.end}, ` +
           `ICR ${fmtSettingNum(slot.icr)} g per unit, ISF ${fmtSettingNum(slot.isf)} mmol/L per unit — add it`
       });
       continue;
     }
     compare(`slot:${slot.id}:name`, 'Time slot name', mine.name, slot.name, (v) => `“${v}”`);
+    compare(`slot:${slot.id}:icon`, `${mine.name} icon`, mine.icon, slot.icon, (v) => v);
     // Meal times are one tickable setting, shown as a whole window so
     // a shifted breakfast reads "Breakfast meal time: 06:00–10:00 →
     // 07:00–11:00", never as two separate half-changes.
@@ -416,7 +433,7 @@ export function applySharedSettings(currentSettings, currentQuickCarbs, incoming
       if (accepted.has(`slot-added:${slot.id}`)) slots.push({ ...slot });
       continue;
     }
-    for (const field of ['name', 'icr', 'isf']) {
+    for (const field of ['name', 'icon', 'icr', 'isf']) {
       if (accepted.has(`slot:${slot.id}:${field}`)) mine[field] = slot[field];
     }
     if (accepted.has(`slot:${slot.id}:times`)) {
@@ -808,7 +825,20 @@ export function validateSyncPayload(payload, options = {}) {
   if (payload.v === 2 || payload.v === 3) {
     sharedSettings = validateSharedSettings(payload.set, payload.v);
     settingsHash = shareHash(JSON.stringify(sharedSettings));
-    if (payload.setHash !== settingsHash) {
+    // Older versions hashed settings before meal icons existed and
+    // sent six-field slot rows. Accept that legacy hash (icons then
+    // default by meal) so old family shares/cloud files still import;
+    // the returned hash is the current canonical one.
+    const slotRows = Array.isArray(payload.set) ? payload.set[payload.v >= 3 ? 7 : 6] : [];
+    const legacyRows = Array.isArray(slotRows) && slotRows.some((row) => Array.isArray(row) && row.length === 6);
+    const legacySettings = legacyRows
+      ? {
+          ...sharedSettings,
+          slots: sharedSettings.slots.map(({ icon, ...slot }) => slot)
+        }
+      : null;
+    const legacyHash = legacySettings ? shareHash(JSON.stringify(legacySettings)) : null;
+    if (payload.setHash !== settingsHash && payload.setHash !== legacyHash) {
       fail('That shared message looks damaged or incomplete — ask family to send it again. Nothing was added.');
     }
     if (sharedSettings.dia !== round(dia, 3) || sharedSettings.targetBg !== round(targetBg, 3)) {

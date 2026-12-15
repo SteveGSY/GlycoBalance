@@ -60,7 +60,7 @@ const NON_CLINICAL_SETTING_CHANGES = new Set(['quickCarbs', 'slots-order']);
  * legacy payload (for example an older cloud file with no rounding
  * rule/setup flag). Rejecting a clinical setting keeps setup owed,
  * because the local example value for that setting may still be in
- * force. Rejecting only quick-carb presets, a meal name or slot order
+ * force. Rejecting only quick-carb presets, a meal name/icon or slot order
  * does not block the calculator.
  *
  * `setupCompleted` is the non-sensitive flag now carried in sync
@@ -87,7 +87,7 @@ export function setupRestoredBySyncedSettings({
   return changes.every((id) =>
     accepted.has(id) ||
     NON_CLINICAL_SETTING_CHANGES.has(id) ||
-    /^slot:[^:]+:name$/.test(id)
+    /^slot:[^:]+:(name|icon)$/.test(id)
   );
 }
 

@@ -3462,3 +3462,467 @@ table td, table th { font-variant-numeric: tabular-nums; }
   .dexcom-connected-actions { grid-template-columns: 1fr; }
   .passphrase-visibility { align-items: flex-start; flex-direction: column; }
 }
+
+/* ==========================================================================
+   21. Warmer, less-medical look + child-friendly mode (v4.56.0)
+   Sunrise paper in light mode, warm ink in dark mode. Safety panels keep
+   their saturated fills and wording; hypo/high/ketone are never softened
+   or gamified. Child mode is brighter and rounder, with bigger meal icons
+   and a friendly balance dot. Parent PIN gating is unchanged.
+   ========================================================================== */
+:root {
+  --bg: #1a1712;
+  --bg-grad: radial-gradient(ellipse 90% 55% at 50% -12%, rgba(255, 176, 32, 0.16), transparent),
+             radial-gradient(ellipse 70% 45% at 90% 0%, rgba(25, 227, 162, 0.10), transparent);
+  --surface: rgba(43, 36, 27, 0.82);
+  --surface-2: #2b241b;
+  --surface-solid: #241d16;
+  --border: rgba(255, 233, 199, 0.18);
+  --text: #fff6e9;
+  --text-secondary: #eadbc4;
+  --muted: #c9b69a;
+  --warm-card: #2b241b;
+  --warm-tile: #3a2f22;
+  --shadow: 0 2px 8px rgba(0,0,0,.28), 0 16px 38px rgba(0,0,0,.34);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #fff6e9;
+    --bg-grad: linear-gradient(180deg, #ffe9c7 0, #fff6e9 340px, #f7efe2 100%);
+    --paper: #fff6e9;
+    --surface: rgba(255, 250, 241, 0.96);
+    --surface-2: #fffaf1;
+    --surface-solid: #fffaf1;
+    --border: rgba(122, 82, 32, 0.18);
+    --text: #2b2118;
+    --text-secondary: #55432f;
+    --muted: #6f5b43;
+    --warm-card: #fffaf1;
+    --warm-tile: #f6e7cf;
+    --status-neutral-bg: #f3e5cd;
+    --status-neutral-ink: #2b2118;
+    --status-neutral-sub: #55432f;
+    --shadow: 0 2px 6px rgba(122,82,32,.08), 0 14px 34px rgba(122,82,32,.12);
+  }
+}
+:root[data-theme="light"] {
+  --bg: #fff6e9;
+  --bg-grad: linear-gradient(180deg, #ffe9c7 0, #fff6e9 340px, #f7efe2 100%);
+  --paper: #fff6e9;
+  --surface: rgba(255, 250, 241, 0.96);
+  --surface-2: #fffaf1;
+  --surface-solid: #fffaf1;
+  --border: rgba(122, 82, 32, 0.18);
+  --text: #2b2118;
+  --text-secondary: #55432f;
+  --muted: #6f5b43;
+  --warm-card: #fffaf1;
+  --warm-tile: #f6e7cf;
+  --status-neutral-bg: #f3e5cd;
+  --status-neutral-ink: #2b2118;
+  --status-neutral-sub: #55432f;
+  --shadow: 0 2px 6px rgba(122,82,32,.08), 0 14px 34px rgba(122,82,32,.12);
+}
+.card, .slot-box, .stat { border-radius: 26px; }
+#view-calc .card { border-radius: 28px; }
+.alert-banner { border-radius: 26px; }
+.dose-hero { border-radius: 32px; }
+.btn-primary, .log-dose-btn { border-radius: 999px; }
+.btn-secondary, .chip, input, select { border-radius: 16px; }
+.local-pill { opacity: .82; font-size: .92em; }
+.warm-greeting {
+  display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;
+  margin: 4px 0 14px; padding: 2px 2px 0;
+}
+.warm-greeting-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; }
+.warm-greeting-sub { margin: 3px 0 0; color: var(--muted); font-size: 1rem; }
+.warm-greeting.is-steady .warm-greeting-title::after { content: " ☀️"; }
+.child-progress { min-width: min(250px, 52vw); background: var(--warm-card); border: 1px solid var(--border); border-radius: 22px; padding: 10px 12px; box-shadow: var(--shadow); }
+.child-progress[hidden] { display: none !important; }
+.child-progress-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.child-progress-steps li { display: inline-flex; gap: 5px; align-items: center; background: var(--warm-tile); border-radius: 999px; padding: 5px 9px; font-size: .78rem; font-weight: 750; }
+.child-progress-steps li.is-done { background: var(--mint); color: var(--ink); }
+.child-progress-message { margin: 8px 0 0; font-weight: 700; line-height: 1.35; }
+.field-label { display: block; font-weight: 650; margin-bottom: 6px; }
+.meal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.meal-tile {
+  appearance: none; border: 1px solid var(--border); background: var(--warm-tile); color: var(--text);
+  border-radius: 20px; padding: 10px 4px 8px; min-height: 76px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font: inherit; transition: transform .16s ease, background .16s ease, border-color .16s ease;
+}
+.meal-tile:active { transform: scale(.97); }
+.meal-tile:focus-visible { outline: none; box-shadow: var(--focus); }
+.meal-tile.is-selected { background: var(--ink); color: #eafff8; border-color: var(--ink); }
+.meal-tile-icon { font-size: 1.65rem; line-height: 1.15; }
+.meal-tile-name { font-weight: 800; font-size: .86rem; line-height: 1.15; overflow-wrap: anywhere; }
+.meal-tile-detail { font-size: .68rem; opacity: .72; }
+.meal-tiles-note { margin: 6px 0 0; color: var(--muted); font-size: .78rem; }
+.visually-hidden-select { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+.balance-dot-face { display: none; }
+html[data-age-mode="child"] {
+  --mint: #20e6a8;
+  --accent: #00875f;
+  --warm-tile: #ffe3ae;
+}
+html[data-age-mode="child"] body { font-size: 1.04rem; }
+html[data-age-mode="child"] .warm-greeting-title { font-size: 2.05rem; }
+html[data-age-mode="child"] .meal-tile { min-height: 92px; border-radius: 26px; border-width: 2px; }
+html[data-age-mode="child"] .meal-tile-icon { font-size: 2.35rem; }
+html[data-age-mode="child"] .meal-tile-name { font-size: .98rem; }
+html[data-age-mode="child"] .card, html[data-age-mode="child"] .alert-banner { border-radius: 30px; }
+html[data-age-mode="child"] .nav-btn { font-size: .78rem; }
+html[data-age-mode="child"] .nav-btn svg { width: 23px; height: 23px; }
+html[data-age-mode="child"] .balance-band-track { height: 16px; }
+html[data-age-mode="child"] .balance-band-dot { width: 34px; height: 34px; border-width: 5px; background: #fff7d6; }
+html[data-age-mode="child"] .balance-dot-face { display: block; position: absolute; inset: 0; }
+html[data-age-mode="child"] .balance-dot-face i {
+  position: absolute; top: 9px; width: 4px; height: 6px; border-radius: 99px; background: var(--ink);
+}
+html[data-age-mode="child"] .balance-dot-face i:first-child { left: 7px; }
+html[data-age-mode="child"] .balance-dot-face i:nth-child(2) { right: 7px; }
+html[data-age-mode="child"] .balance-dot-face b {
+  position: absolute; left: 50%; bottom: 5px; width: 12px; height: 7px;
+  border-bottom: 3px solid var(--ink); border-radius: 0 0 99px 99px; transform: translateX(-50%);
+}
+html[data-age-mode="child"] .balance-band.is-settling .balance-band-dot { animation: balance-settle .6s ease; }
+html[data-age-mode="child"] .balance-band.hypo .balance-dot-face,
+html[data-age-mode="child"] .balance-band.high .balance-dot-face,
+html[data-age-mode="child"] .balance-band.ketone .balance-dot-face { display: none; }
+@keyframes balance-settle {
+  0% { transform: translate(-50%,-50%) scale(1); }
+  45% { transform: translate(-50%,-62%) scale(1.12); }
+  75% { transform: translate(-50%,-46%) scale(.96); }
+  100% { transform: translate(-50%,-50%) scale(1); }
+}
+@media (max-width: 560px) {
+  .warm-greeting { flex-direction: column; gap: 10px; }
+  .child-progress { min-width: 0; width: 100%; }
+  .meal-tiles { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meal-tile { transition: none; }
+  .meal-tile:active { transform: none; }
+  html[data-age-mode="child"] .balance-band.is-settling .balance-band-dot { animation: none; }
+}
+
+/* Dot, the child-mode balance-line character. Adult mode keeps the plain
+   dot. Dot smiles when steady, looks calmly concerned (never scary) for
+   low/high/ketone while the grown-up safety wording does the talking. */
+.balance-dot-character { display: none; }
+html[data-age-mode="child"] .balance-band { margin-top: 8px; }
+html[data-age-mode="child"] .balance-band-dot {
+  width: 46px; height: 46px; border: none; background: transparent; box-shadow: none;
+  overflow: visible;
+}
+html[data-age-mode="child"] .balance-dot-character {
+  display: block; width: 46px; height: 46px; overflow: visible;
+  filter: drop-shadow(0 3px 5px rgba(11,46,42,.28));
+}
+.dot-body { fill: var(--mint); stroke: var(--ink); stroke-width: 3; }
+.dot-foot { fill: #ffb020; stroke: var(--ink); stroke-width: 2.5; }
+.dot-arm { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.dot-cheek { fill: #ff9d9d; opacity: .75; }
+.dot-eye { fill: var(--ink); }
+.dot-brow { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; opacity: 0; }
+.dot-mouth { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.dot-mouth-concerned { display: none; }
+html[data-age-mode="child"] .balance-band.is-settling .balance-dot-character {
+  animation: dot-settle .6s ease;
+  transform-origin: 50% 88%;
+}
+html[data-age-mode="child"] .balance-band.hypo .dot-body,
+html[data-age-mode="child"] .balance-band.high .dot-body,
+html[data-age-mode="child"] .balance-band.ketone .dot-body { fill: #ffe3ae; }
+html[data-age-mode="child"] .balance-band.hypo .dot-mouth-happy,
+html[data-age-mode="child"] .balance-band.high .dot-mouth-happy,
+html[data-age-mode="child"] .balance-band.ketone .dot-mouth-happy,
+html[data-age-mode="child"] .balance-band.below-target .dot-mouth-happy { display: none; }
+html[data-age-mode="child"] .balance-band.hypo .dot-mouth-concerned,
+html[data-age-mode="child"] .balance-band.high .dot-mouth-concerned,
+html[data-age-mode="child"] .balance-band.ketone .dot-mouth-concerned,
+html[data-age-mode="child"] .balance-band.below-target .dot-mouth-concerned { display: block; }
+html[data-age-mode="child"] .balance-band.hypo .dot-brow,
+html[data-age-mode="child"] .balance-band.high .dot-brow,
+html[data-age-mode="child"] .balance-band.ketone .dot-brow,
+html[data-age-mode="child"] .balance-band.below-target .dot-brow { opacity: 1; }
+html[data-age-mode="child"] .balance-band.hypo .dot-cheek,
+html[data-age-mode="child"] .balance-band.high .dot-cheek,
+html[data-age-mode="child"] .balance-band.ketone .dot-cheek { opacity: .25; }
+@keyframes dot-settle {
+  0% { transform: translateY(0) scale(1,1); }
+  45% { transform: translateY(-5px) scale(.96,1.05); }
+  75% { transform: translateY(1px) scale(1.05,.94); }
+  100% { transform: translateY(0) scale(1,1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-age-mode="child"] .balance-band.is-settling .balance-dot-character { animation: none; }
+}
+
+/* Meal icon picker — Settings only. Calc tiles and the log display the
+   chosen icon; they never offer a picker. */
+.meal-icon-picker { margin: 10px 0 4px; }
+.meal-icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.meal-icon-choice {
+  appearance: none; border: 1px solid var(--border); background: var(--warm-tile);
+  border-radius: 16px; min-height: 48px; font-size: 1.45rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 4px;
+}
+.meal-icon-choice:active { transform: scale(.96); }
+.meal-icon-choice:focus-visible { outline: none; box-shadow: var(--focus); }
+.meal-icon-choice.is-selected { background: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--mint); }
+html[data-age-mode="child"] .meal-icon-choice { min-height: 56px; font-size: 1.8rem; border-radius: 20px; }
+@media (max-width: 430px) { .meal-icon-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; } }
+
+/* Grown-up contact settings + serious Dot call panel. */
+.grownup-contact-settings input { margin-bottom: 8px; }
+.grownup-contact-actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.dot-serious-panel {
+  margin: -4px 0 16px; padding: 14px 16px; border-radius: 24px;
+  background: #fff1f0; border: 2px solid #e5736b; color: #5f1712;
+  box-shadow: var(--shadow);
+}
+:root[data-theme="dark"] .dot-serious-panel { background: #3a1714; border-color: #e5736b; color: #ffe9e6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dot-serious-panel { background: #3a1714; border-color: #e5736b; color: #ffe9e6; }
+}
+.dot-serious-panel[hidden] { display: none !important; }
+.dot-serious-title { margin: 0; font-size: 1.25rem; font-weight: 850; line-height: 1.2; }
+.dot-serious-sub { margin: 5px 0 0; font-weight: 650; line-height: 1.4; }
+.dot-serious-call {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  margin-top: 12px; min-height: 56px; padding: 12px 16px; border-radius: 999px;
+  background: #c93a32; color: #fff; font-weight: 850; font-size: 1.05rem;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.dot-serious-call[hidden] { display: none !important; }
+.dot-serious-call:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* Animated Dot (Child mode only): gentle bob, blink and a friendly
+   wave when steady; tap wiggle; settle on glucose change. Serious
+   low/high/ketone: softer red, concerned face, BOTH arms up waving
+   for attention — serious, never angry or scary. Animation is
+   decoration only and never delays safety wording or doses. */
+button.balance-band-dot { appearance: none; padding: 0; font: inherit; }
+html[data-age-mode="child"] button.balance-band-dot { cursor: pointer; }
+html[data-age-mode="child"] button.balance-band-dot:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 50%; }
+html[data-age-mode="child"] .balance-dot-character { animation: dot-bob 2.8s ease-in-out infinite; transform-origin: 50% 88%; }
+html[data-age-mode="child"] .balance-band.is-settling .balance-dot-character { animation: dot-settle .6s ease; }
+html[data-age-mode="child"] .balance-band.is-wiggling .balance-dot-character { animation: dot-wiggle .6s ease; }
+.dot-eye { transform-box: fill-box; transform-origin: center; }
+html[data-age-mode="child"] .dot-eye { animation: dot-blink 4.6s ease-in-out infinite; }
+.dot-arm { transform-box: fill-box; }
+.dot-arm-left { transform-origin: 100% 0%; }
+.dot-arm-right { transform-origin: 0% 0%; }
+html[data-age-mode="child"] .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-right {
+  animation: dot-wave-hello 4.6s ease-in-out infinite;
+}
+@keyframes dot-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes dot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(.12); }
+}
+@keyframes dot-wave-hello {
+  0%, 78%, 100% { transform: rotate(0deg); }
+  84% { transform: rotate(-128deg); }
+  88% { transform: rotate(-108deg); }
+  92% { transform: rotate(-128deg); }
+  96% { transform: rotate(-112deg); }
+}
+@keyframes dot-wiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-7deg) translateY(-2px); }
+  55% { transform: rotate(7deg) translateY(-3px); }
+  80% { transform: rotate(-4deg) translateY(-1px); }
+}
+/* Serious Dot: softer red body, both arms raised and waving. */
+html[data-age-mode="child"] .balance-band.hypo .dot-body,
+html[data-age-mode="child"] .balance-band.high .dot-body,
+html[data-age-mode="child"] .balance-band.ketone .dot-body { fill: #ef5350; }
+html[data-age-mode="child"] .balance-band.hypo .dot-cheek,
+html[data-age-mode="child"] .balance-band.high .dot-cheek,
+html[data-age-mode="child"] .balance-band.ketone .dot-cheek { opacity: .45; }
+html[data-age-mode="child"] .balance-band.hypo .dot-arm-left,
+html[data-age-mode="child"] .balance-band.high .dot-arm-left,
+html[data-age-mode="child"] .balance-band.ketone .dot-arm-left {
+  transform: rotate(138deg);
+  animation: dot-wave-attention-left .9s ease-in-out infinite alternate;
+}
+html[data-age-mode="child"] .balance-band.hypo .dot-arm-right,
+html[data-age-mode="child"] .balance-band.high .dot-arm-right,
+html[data-age-mode="child"] .balance-band.ketone .dot-arm-right {
+  transform: rotate(-138deg);
+  animation: dot-wave-attention-right .9s ease-in-out infinite alternate;
+}
+@keyframes dot-wave-attention-left {
+  from { transform: rotate(122deg); }
+  to { transform: rotate(152deg); }
+}
+@keyframes dot-wave-attention-right {
+  from { transform: rotate(-152deg); }
+  to { transform: rotate(-122deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-age-mode="child"] .balance-dot-character,
+  html[data-age-mode="child"] .balance-band.is-settling .balance-dot-character,
+  html[data-age-mode="child"] .balance-band.is-wiggling .balance-dot-character,
+  html[data-age-mode="child"] .dot-eye,
+  html[data-age-mode="child"] .dot-arm-left,
+  html[data-age-mode="child"] .dot-arm-right { animation: none !important; }
+  /* Serious Dot stays red with both arms up, just still. */
+  html[data-age-mode="child"] .balance-band.hypo .dot-arm-left,
+  html[data-age-mode="child"] .balance-band.high .dot-arm-left,
+  html[data-age-mode="child"] .balance-band.ketone .dot-arm-left { transform: rotate(138deg); }
+  html[data-age-mode="child"] .balance-band.hypo .dot-arm-right,
+  html[data-age-mode="child"] .balance-band.high .dot-arm-right,
+  html[data-age-mode="child"] .balance-band.ketone .dot-arm-right { transform: rotate(-138deg); }
+  .meal-icon-choice:active { transform: none; }
+}
+
+/* Hypo Dot (Child mode only): Dot sips a glucose drink — fast carbs
+   to bring glucose UP, never an insulin pen. Serious but reassuring,
+   beside the unchanged 15g treatment and timer. */
+.hypo-dot { display: none; }
+html[data-age-mode="child"] .hypo-dot {
+  display: flex; gap: 14px; align-items: center;
+  background: #fff7ed; border: 2px solid #f0a35e; border-radius: 22px; padding: 10px 14px;
+}
+:root[data-theme="dark"] .hypo-dot { background: #33231a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hypo-dot { background: #33231a; }
+}
+.hypo-dot-svg { width: 104px; height: 76px; flex: 0 0 auto; overflow: visible; }
+.hypo-dot-body { fill: #ef5350; stroke: var(--ink); stroke-width: 3; }
+.hypo-dot-brow { opacity: .85; }
+.hypo-dot-mouth { fill: #5f1712; }
+.hypo-dot-straw { fill: none; stroke: #00875f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.hypo-dot-cup { fill: rgba(255,255,255,.55); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.hypo-dot-juice { fill: #ffb020; opacity: .92; }
+.hypo-dot-bubble { fill: #fff7d6; opacity: .9; }
+.hypo-dot-arm-cup { stroke-width: 4; }
+.hypo-dot-title { margin: 0; font-weight: 850; font-size: 1.05rem; }
+.hypo-dot-text { margin: 4px 0 0; line-height: 1.4; font-weight: 600; }
+.hypo-dot-call {
+  display: inline-flex; margin-top: 10px; min-height: 48px; align-items: center;
+  padding: 10px 16px; border-radius: 999px; background: #c93a32; color: #fff;
+  font-weight: 850; text-decoration: none; overflow-wrap: anywhere;
+}
+.hypo-dot-call[hidden] { display: none !important; }
+html[data-age-mode="child"] .hypo-dot-drink { animation: hypo-dot-sip 1.6s ease-in-out infinite; transform-origin: 70px 68px; }
+html[data-age-mode="child"] .hypo-dot-bubble { animation: hypo-dot-bubbles 1.6s ease-in-out infinite; }
+@keyframes hypo-dot-sip {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-2deg) translateY(-1.5px); }
+}
+@keyframes hypo-dot-bubbles {
+  0%, 100% { transform: translateY(0); opacity: .65; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+@media (max-width: 430px) {
+  html[data-age-mode="child"] .hypo-dot { align-items: flex-start; }
+  .hypo-dot-svg { width: 88px; height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-age-mode="child"] .hypo-dot-drink,
+  html[data-age-mode="child"] .hypo-dot-bubble { animation: none !important; }
+}
+html[data-age-mode="child"] .hypo-box .hypo-treat-btn {
+  min-height: 64px; font-size: 1.18rem; border-radius: 999px; width: 100%;
+}
+html[data-age-mode="child"] .hypo-box-actions button { min-height: 56px; font-size: 1.02rem; }
+
+/* High Dot routine (Child mode): Dot starts up high on steps and
+   steps down toward the balance line as the routine is ticked.
+   Reassuring and routine — correction is only ever the app/grown-up
+   plan dose, never extra insulin. */
+.dot-high-routine { margin-top: 14px; }
+.dot-high-routine[hidden] { display: none !important; }
+.dot-high-routine-intro { margin: 0 0 8px; font-weight: 750; line-height: 1.4; }
+.dot-steps {
+  position: relative; height: 96px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,176,32,.28), rgba(25,227,162,.16));
+  border: 1px solid rgba(201,58,50,.35);
+}
+.dot-steps::before {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 72px;
+  background:
+    linear-gradient(90deg, rgba(11,46,42,.20) 0 20%, transparent 20% 100%),
+    linear-gradient(90deg, transparent 0 20%, rgba(11,46,42,.16) 20% 40%, transparent 40% 100%),
+    linear-gradient(90deg, transparent 0 40%, rgba(11,46,42,.12) 40% 60%, transparent 60% 100%),
+    linear-gradient(90deg, transparent 0 60%, rgba(11,46,42,.09) 60% 80%, transparent 80% 100%),
+    linear-gradient(90deg, transparent 0 80%, rgba(11,46,42,.06) 80% 100%);
+  background-size: 100% 72px, 100% 56px, 100% 40px, 100% 24px, 100% 10px;
+  background-repeat: no-repeat;
+  background-position: bottom left;
+}
+.dot-steps-line {
+  position: absolute; left: 6%; right: 6%; bottom: 12px; height: 5px;
+  border-radius: 99px; background: var(--mint); box-shadow: 0 0 0 1px rgba(11,46,42,.25);
+}
+.dot-steps-dot {
+  position: absolute; left: 8%; top: 2px; width: 52px; height: 52px; z-index: 1;
+  transform: translateX(-50%);
+  transition: left .55s ease, top .55s ease;
+}
+.dot-steps-dot svg { width: 52px; height: 52px; overflow: visible; }
+.dot-steps-body { fill: #ef5350; stroke: var(--ink); stroke-width: 3; }
+.dot-routine-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.dot-routine-list li[hidden] { display: none !important; }
+.dot-routine-list label {
+  display: flex; gap: 12px; align-items: flex-start; cursor: pointer;
+  background: rgba(255,255,255,.55); border: 1px solid rgba(201,58,50,.35);
+  border-radius: 16px; padding: 12px 14px; font-weight: 700; line-height: 1.35;
+}
+:root[data-theme="dark"] .dot-routine-list label { background: rgba(0,0,0,.22); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dot-routine-list label { background: rgba(0,0,0,.22); }
+}
+.dot-routine-list input { width: 26px; height: 26px; flex: 0 0 auto; margin-top: 1px; accent-color: #c93a32; }
+.dot-routine-list label:has(input:checked) { opacity: .72; }
+.dot-routine-list label:has(input:checked) span { text-decoration: line-through; }
+.dot-routine-done { margin: 12px 0 0; font-weight: 800; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) {
+  .dot-steps-dot { transition: none; }
+}
+
+/* Check-again reminder panel + Dot voice / calendar actions. */
+.recheck-reminder {
+  margin: 0 0 16px; padding: 14px 16px; border-radius: 24px;
+  background: var(--warm-card); border: 2px solid #f0a35e; box-shadow: var(--shadow);
+}
+.recheck-reminder[hidden] { display: none !important; }
+.recheck-reminder-title { margin: 0; font-size: 1.2rem; font-weight: 850; }
+.recheck-reminder-text { margin: 5px 0 0; font-weight: 700; line-height: 1.4; }
+.recheck-reminder-actions, .dot-routine-reminder-actions {
+  display: grid; gap: 10px; margin-top: 12px;
+}
+.recheck-reminder-actions button, .dot-routine-reminder-actions button {
+  min-height: 52px; width: 100%; font-weight: 800;
+}
+html[data-age-mode="child"] .recheck-reminder-actions button,
+html[data-age-mode="child"] .dot-routine-reminder-actions button {
+  min-height: 58px; font-size: 1.05rem; border-radius: 999px;
+}
+.recheck-shortcut-link {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  text-decoration: none; border-radius: 999px;
+}
+.recheck-shortcut-help { margin-top: 12px; }
+.recheck-shortcut-help summary { cursor: pointer; font-weight: 800; min-height: 44px; }
+
+/* Android Chrome narrow widths: keep meal tiles, icon picker, Dot
+   routine and reminder actions inside the viewport with 44px+
+   targets; safe-area padding already handles gesture bars. */
+.recheck-shortcut-link[hidden], .recheck-shortcut-help[hidden] { display: none !important; }
+@media (max-width: 380px) {
+  .meal-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .meal-icon-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .meal-icon-choice { min-height: 46px; font-size: 1.25rem; border-radius: 14px; }
+  html[data-age-mode="child"] .meal-icon-choice { min-height: 50px; font-size: 1.5rem; }
+  .dot-serious-panel, .recheck-reminder { padding: 12px; border-radius: 20px; }
+  .grownup-contact-actions { grid-template-columns: 1fr; }
+  .hypo-dot { gap: 10px; padding: 10px; }
+}

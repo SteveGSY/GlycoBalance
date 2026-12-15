@@ -1,6 +1,6 @@
 /* GlycoBalance service worker.
  *
- * Update strategy (v4.55.0): app code must never lag a deploy.
+ * Update strategy (v4.56.0): app code must never lag a deploy.
  * HTML, JS, CSS and the manifest are NETWORK-FIRST with cache fallback,
  * so an online load always runs the newest code as one consistent set,
  * and the cache only serves when offline. Icons are cache-first with a
@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.55.0';
+const VERSION = 'glycobalance-v4.56.0';
 const SHELL = [
   './',
   './index.html',
@@ -44,6 +44,9 @@ const SHELL = [
   './src/wording.js',
   './src/parentlock.js',
   './src/biometric.js',
+  './src/grownup-contact.js',
+  './src/recheck-reminder.js',
+  './src/calendar-reminder.js',
   './manifest.json',
   './icons/icon.svg'
 ];
@@ -124,6 +127,49 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || network;
+    })
+  );
+});
+
+/* Check-again reminder, best effort only: if this service worker is
+ * still alive at the due time it shows a notification. Browsers —
+ * especially iOS — may stop the worker when the app is closed, and
+ * there is no push server, so this can never be guaranteed. The app
+ * says so and offers Add to Calendar as the reliable route. */
+let recheckTimer = null;
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'glycobalance-cancel-recheck') {
+    if (recheckTimer) clearTimeout(recheckTimer);
+    recheckTimer = null;
+    return;
+  }
+  if (data.type !== 'glycobalance-schedule-recheck') return;
+  if (recheckTimer) clearTimeout(recheckTimer);
+  const delay = Number(data.dueAt) - Date.now();
+  if (!Number.isFinite(delay) || delay < 0 || delay > 60 * 60 * 1000) return;
+  recheckTimer = setTimeout(() => {
+    recheckTimer = null;
+    self.registration.showNotification(
+      String(data.title || 'Hey — time to check again'),
+      {
+        body: String(data.body || 'Tell a grown-up and check your glucose.'),
+        tag: 'glycobalance-check-again',
+        icon: 'icons/icon-192.png',
+        badge: 'icons/icon-192.png'
+      }
+    ).catch(() => {});
+  }, delay);
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      return self.clients.openWindow('./');
     })
   );
 });

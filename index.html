@@ -6,7 +6,7 @@
   <title>GlycoBalance — UK insulin bolus calculator</title>
   <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose log. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#071a18" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#fff6e9" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -119,6 +119,17 @@
         <div>This is an dose calculator helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
       </details>
 
+      <div class="warm-greeting" id="warmGreeting">
+        <div>
+          <p class="warm-greeting-title" id="warmGreetingTitle">Hello</p>
+          <p class="warm-greeting-sub" id="warmGreetingSub">Let's find your balance.</p>
+        </div>
+        <div class="child-progress" id="childProgress" hidden>
+          <ol class="child-progress-steps" id="childProgressSteps" aria-label="Checking steps"></ol>
+          <p class="child-progress-message" id="childProgressMessage" role="status"></p>
+        </div>
+      </div>
+
       <div id="alertBanner" class="alert-banner" role="status" aria-live="polite">
         <div class="alert-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
@@ -132,13 +143,90 @@
       <!-- Balance band: glucose dot settles against the in-range band.
            Decorative duplicate of the status banner wording above, so
            aria-hidden; colour is never the only signal. -->
-      <div class="balance-band is-empty" id="balanceBand" aria-hidden="true">
+      <div class="balance-band is-empty" id="balanceBand">
         <div class="balance-band-track">
           <span class="balance-band-range"></span>
           <span class="balance-band-target" id="balanceBandTarget"></span>
-          <span class="balance-band-dot" id="balanceBandDot"></span>
+          <button type="button" class="balance-band-dot" id="balanceBandDot" aria-label="Dot" tabindex="-1"><svg class="balance-dot-character" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <ellipse class="dot-foot" cx="23" cy="56" rx="8" ry="4"/>
+              <ellipse class="dot-foot" cx="42" cy="56" rx="8" ry="4"/>
+              <path class="dot-arm dot-arm-left" d="M14 39 Q5 43 7 50"/>
+              <path class="dot-arm dot-arm-right" d="M50 39 Q59 43 57 50"/>
+              <circle class="dot-body" cx="32" cy="32" r="24"/>
+              <circle class="dot-cheek" cx="19" cy="38" r="5"/>
+              <circle class="dot-cheek" cx="45" cy="38" r="5"/>
+              <path class="dot-brow dot-brow-left" d="M20 24 Q24 21 28 24"/>
+              <path class="dot-brow dot-brow-right" d="M36 24 Q40 21 44 24"/>
+              <circle class="dot-eye" cx="24" cy="30" r="3"/>
+              <circle class="dot-eye" cx="40" cy="30" r="3"/>
+              <path class="dot-mouth dot-mouth-happy" d="M24 40 Q32 48 40 40"/>
+              <path class="dot-mouth dot-mouth-concerned" d="M25 44 Q32 40 39 44"/>
+            </svg></button>
         </div>
-        <div class="balance-band-labels"><span>Low</span><span>In range 3.9–10.0</span><span>High</span></div>
+        <div class="balance-band-labels" aria-hidden="true"><span>Low</span><span>In range 3.9–10.0</span><span>High</span></div>
+      </div>
+
+      <!-- Serious Dot (Child mode, low/high/ketone): softer red Dot
+           waves both arms above; this panel carries the words and the
+           optional grown-up tap-to-call contact. It never replaces
+           hypo treatment, ketone guidance or 999/111 advice. -->
+      <div class="dot-serious-panel" id="dotSeriousPanel" role="alert" hidden>
+        <p class="dot-serious-title">Hey — you need to tell a grown-up</p>
+        <p class="dot-serious-sub" id="dotSeriousSub">Dot is waving to get attention. Get help from a grown-up nearby.</p>
+        <a class="dot-serious-call" id="grownupCallBtn" href="tel:" hidden></a>
+        <div class="dot-high-routine" id="dotHighRoutine" hidden>
+          <p class="dot-high-routine-intro">Being high happens. Dot is up high — let's bring it back down together, step by step.</p>
+          <div class="dot-steps" aria-hidden="true">
+            <span class="dot-steps-dot" id="dotStepsDot">
+              <svg viewBox="0 0 64 64" focusable="false">
+                <ellipse class="dot-foot" cx="23" cy="56" rx="8" ry="4"/>
+                <ellipse class="dot-foot" cx="42" cy="56" rx="8" ry="4"/>
+                <circle class="dot-steps-body" cx="32" cy="32" r="24"/>
+                <circle class="dot-cheek" cx="19" cy="38" r="5"/>
+                <circle class="dot-cheek" cx="45" cy="38" r="5"/>
+                <circle class="dot-eye" cx="24" cy="30" r="3"/>
+                <circle class="dot-eye" cx="40" cy="30" r="3"/>
+                <path class="dot-mouth" d="M25 43 Q32 39 39 43"/>
+              </svg>
+            </span>
+            <span class="dot-steps-line"></span>
+          </div>
+          <ol class="dot-routine-list" id="dotRoutineList">
+            <li><label><input type="checkbox" data-dot-step="grownup" /> <span>Tell a grown-up</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="dose" /> <span>Check the dose together — only the dose the app and your grown-up plan show. No extra insulin.</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="water" /> <span>Drink some water</span></label></li>
+            <li id="dotRoutineKetoneRow" hidden><label><input type="checkbox" data-dot-step="ketone" /> <span>Do the ketone check the app is asking for</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="wait" /> <span>Wait, then check glucose again</span></label></li>
+          </ol>
+          <p class="dot-routine-done" id="dotRoutineDone" role="status" hidden>Dot is back down to the balance line. Well done for following the steps — keep checking with your grown-up.</p>
+          <div class="dot-routine-reminder-actions">
+            <button type="button" class="btn-primary" id="dotReminderStartBtn">⏰ Remind me to check again in 15 minutes</button>
+            <button type="button" class="btn-secondary" id="dotVoiceBtn">🔊 Hear Dot</button>
+          </div>
+          <p class="share-note">15 minutes is a reminder only — your grown-up plan may say a different time. Dot only speaks when you tap Hear Dot.</p>
+        </div>
+      </div>
+
+      <!-- Check-again reminder: persistent on this phone. Outside-the-app
+           honesty: a web app cannot guarantee a scheduled notification
+           when closed (especially iOS) without a push server, so the
+           reliable route offered is Add to Calendar. -->
+      <div class="recheck-reminder" id="recheckReminderPanel" role="status" hidden>
+        <p class="recheck-reminder-title" id="recheckReminderTitle">Check again reminder</p>
+        <p class="recheck-reminder-text" id="recheckReminderText"></p>
+        <div class="recheck-reminder-actions">
+          <button type="button" class="btn-primary" id="recheckCheckNowBtn" hidden>Check glucose now</button>
+          <button type="button" class="btn-secondary" id="recheckVoiceBtn">🔊 Hear Dot</button>
+          <button type="button" class="btn-secondary" id="recheckCalendarBtn">📅 Add reminder to Calendar</button>
+          <button type="button" class="btn-secondary" id="recheckNotifyBtn">Allow notifications</button>
+          <a class="btn-secondary recheck-shortcut-link" id="recheckShortcutLink" href="shortcuts://run-shortcut?name=GlycoBalance%20Timer&amp;input=text&amp;text=Check%20glucose%20again%20in%2015%20minutes">▶ Run my GlycoBalance Timer shortcut</a>
+          <button type="button" class="btn-secondary" id="recheckDismissBtn">Dismiss reminder</button>
+        </div>
+        <details class="recheck-shortcut-help" id="recheckShortcutHelp">
+          <summary>iPhone Timer/Alarm via Shortcuts (optional, set up once)</summary>
+          <p class="share-note">A web app cannot directly create a Clock alarm or timer. If you make a shortcut yourself, GlycoBalance can ask iPhone to run it: open Shortcuts → + → add <strong>Start Timer</strong> for 15 minutes (or <strong>Create Alarm</strong>) → name it exactly <strong>GlycoBalance Timer</strong>. Then the button above runs your shortcut. If the shortcut does not exist, iPhone will say so — Calendar above is the reliable route that needs no setup.</p>
+        </details>
+        <p class="share-note" id="recheckOutsideNote">Reminder outside the app: GlycoBalance has no server, so it cannot guarantee a notification when the app is closed — especially on iPhone. If notifications are allowed, it will try while the installed app/service worker is still alive. For a reliable outside reminder, tap <strong>Add reminder to Calendar</strong> and save it (on Android, open the downloaded/shared file with Calendar), or set your phone's Clock/Reminders. Your grown-up plan may say a different check time.</p>
       </div>
 
       <!-- Ketone log: only shown when the app asks for a ketone check
@@ -177,7 +265,7 @@
 
       <div class="card">
         <div class="card-title">
-          <span>Bolus calculator</span>
+          <span>Balance your meal</span>
         </div>
 
         <div class="grid-calc-inputs">
@@ -190,9 +278,11 @@
             </div>
             <span class="field-error" id="bgError" role="alert"></span>
           </div>
-          <div class="field">
-            <label for="slotSelect">Dose window</label>
-            <select id="slotSelect"></select>
+          <div class="field meal-time-field">
+            <span class="field-label" id="mealTilesLabel">Meal time</span>
+            <div class="meal-tiles" id="mealTiles" role="radiogroup" aria-labelledby="mealTilesLabel"></div>
+            <p class="meal-tiles-note">Icons are chosen in Settings.</p>
+            <select id="slotSelect" class="visually-hidden-select" aria-hidden="true" tabindex="-1"></select>
             <div class="slot-flat-note" id="slotFlatNote" hidden>
               <span>All day (same ratios)</span>
               <button type="button" class="btn-mini" id="slotFlatSettingsBtn">Settings</button>
@@ -232,6 +322,34 @@
               <strong id="hypoBoxTitle">Hypo treatment — 15g fast carbs</strong>
               <span class="hypo-box-badge">Do NOT dose for this</span>
             </div>
+            <div class="hypo-dot" id="hypoDot">
+              <svg class="hypo-dot-svg" viewBox="0 0 104 76" role="img" aria-label="Dot sipping a glucose drink to bring glucose up">
+                <ellipse class="dot-foot" cx="25" cy="68" rx="8" ry="4"/>
+                <ellipse class="dot-foot" cx="45" cy="68" rx="8" ry="4"/>
+                <path class="dot-arm" d="M14 46 Q5 51 8 58"/>
+                <circle class="hypo-dot-body" cx="35" cy="38" r="25"/>
+                <circle class="dot-cheek" cx="21" cy="45" r="5"/>
+                <path class="dot-brow hypo-dot-brow" d="M22 29 Q26 26 30 29"/>
+                <path class="dot-brow hypo-dot-brow" d="M39 29 Q43 26 47 29"/>
+                <circle class="dot-eye" cx="27" cy="36" r="3"/>
+                <circle class="dot-eye" cx="44" cy="36" r="3"/>
+                <circle class="hypo-dot-mouth" cx="43" cy="48" r="3.2"/>
+                <g class="hypo-dot-drink">
+                  <path class="hypo-dot-straw" d="M43 48 L66 28 L76 28"/>
+                  <path class="hypo-dot-cup" d="M58 34 L84 34 L80 68 L62 68 Z"/>
+                  <path class="hypo-dot-juice" d="M60 42 L82 42 L80 68 L62 68 Z"/>
+                  <circle class="hypo-dot-bubble" cx="67" cy="58" r="2.4"/>
+                  <circle class="hypo-dot-bubble" cx="74" cy="52" r="1.8"/>
+                  <circle class="hypo-dot-bubble" cx="70" cy="64" r="1.5"/>
+                </g>
+                <path class="dot-arm hypo-dot-arm-cup" d="M56 48 Q62 54 66 52"/>
+              </svg>
+              <div>
+                <p class="hypo-dot-title">Dot is having fast carbs too</p>
+                <p class="hypo-dot-text">Sip a glucose drink or eat your 15g fast carbs to bring glucose up. No insulin pen for a hypo.</p>
+                <a class="hypo-dot-call" id="hypoGrownupCallBtn" href="tel:" hidden></a>
+              </div>
+            </div>
             <p class="hypo-box-text" id="hypoBoxText">Fixed 15g fast carbs, such as glucose tablets or juice. It is logged on its own and never goes into meal carbs or the dose.</p>
             <div class="hypo-timer" id="hypoTimerPanel" hidden>
               <div class="hypo-countdown" id="hypoCountdown" role="timer" aria-live="off">15:00</div>
@@ -243,6 +361,7 @@
               <button type="button" class="btn-secondary" id="hypoRepeatBtn">Still low — I took another 15g</button>
               <button type="button" class="btn-secondary" id="hypoDismissBtn" hidden>Dismiss timer</button>
             </div>
+            <button type="button" class="btn-secondary" id="hypoCalendarBtn">📅 Add recheck to Calendar</button>
             <p class="share-note hypo-box-note">Recheck after 15 minutes. The countdown stays on this phone if you switch tabs or reopen the app; keep the app open for the in-app alert.</p>
           </section>
         </div>
@@ -306,7 +425,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.55.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.55.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.56.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.56.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -858,6 +977,7 @@
         </div>
 
         <div id="panelSlots">
+          <p class="share-note">Choose each meal's icon here in Settings — Calc meal tiles and the log then show the icon you picked, including custom meals. Icons save with settings and travel in family sync with the usual tick-box review; update family phones first, as older versions may reject new settings.</p>
           <div id="slotsEditorList"></div>
           <p class="field-error" id="slotWarning" role="status"></p>
           <button type="button" class="btn-secondary" id="addSlotBtn">+ Add meal time</button>
@@ -892,6 +1012,24 @@
           <button type="button" class="btn-secondary" id="parentBiometricBtn" hidden>Use Face ID / fingerprint to unlock</button>
           <p class="share-note" id="parentBiometricNote" hidden>Optional. Your phone checks it is you — GlycoBalance never sees fingerprint or face data. The parent PIN always works as a fallback.</p>
           <p class="share-note" id="parentPinStatus" role="status"></p></div>
+          <div class="field grownup-contact-settings">
+            <label for="grownupContactLabel">Grown-up to call (Child mode, optional)</label>
+            <p class="share-note">If glucose is low, high, or ketones need checking, Dot turns red and waves, and this contact shows under Dot as a tap-to-call button the child can see and tap. Only add a number you are happy for the child to see on that screen. The number stays on this phone only — it is never synced, shared or put in backups — and editing it in Child mode needs the parent PIN. It does not replace hypo treatment, ketone guidance, or calling 999/111 when the app or your plan says to.</p>
+            <input type="text" id="grownupContactLabel" autocomplete="off" maxlength="40" placeholder="Label, e.g. Mum, Dad or Carer" aria-label="Grown-up contact label" />
+            <input type="tel" id="grownupContactPhone" autocomplete="off" inputmode="tel" placeholder="Telephone number, e.g. 07123 456789 or +44 7123 456789" aria-label="Grown-up telephone number" />
+            <div class="grownup-contact-actions">
+              <button type="button" class="btn-secondary" id="grownupContactSaveBtn">Save grown-up contact</button>
+              <button type="button" class="btn-secondary" id="grownupContactRemoveBtn">Remove</button>
+            </div>
+            <p class="share-note" id="grownupContactStatus" role="status"></p>
+          </div>
+          <div class="field">
+            <label class="sync-setting-change"><input type="checkbox" id="dotVoiceToggle" checked /> <span>Dot voice — tap 🔊 Hear Dot to hear “Hey, time to check again”</span></label>
+            <p class="share-note">Dot never speaks by itself. Sound only starts when the speaker button is tapped, and only in Child mode. Turn this off to hide the speaker buttons.</p>
+            <button type="button" class="btn-secondary" id="notificationOptInBtn">Allow notifications for check-again reminders</button>
+            <p class="share-note" id="notificationStatus" role="status"></p>
+            <p class="share-note">Honest limit: GlycoBalance has no server, so a closed web app cannot guarantee scheduled notifications — especially on iPhone. Allowing notifications lets the installed app try while it or its service worker is still alive. For a reliable reminder outside the app, use <strong>Add reminder to Calendar</strong> on the reminder, or your phone's Clock/Reminders.</p>
+          </div>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
             <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match my phone</button>
@@ -985,14 +1123,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.55.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.56.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.55.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.56.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

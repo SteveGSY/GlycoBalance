@@ -32,11 +32,31 @@ export const LIMITS = {
   defaultStackingWarnIobU: 2
 };
 
+export const MEAL_ICONS = Object.freeze([
+  '☕', '🥐', '🍳', '🥣', '🥪', '🍔',
+  '🍕', '🍝', '🥗', '🍣', '🍛', '🌮',
+  '🍽️', '🍎', '🍌', '🍰', '🧁', '🥤'
+]);
+
+export function defaultMealIcon(slot = {}) {
+  const key = `${slot.id || ''} ${slot.name || ''}`.toLowerCase();
+  if (/breakfast|morning/.test(key)) return '☕';
+  if (/lunch|midday/.test(key)) return '🥪';
+  if (/evening|dinner|tea/.test(key)) return '🍽️';
+  if (/supper|night/.test(key)) return '🥣';
+  if (/snack/.test(key)) return '🍎';
+  return '🍽️';
+}
+
+export function normalizeMealIcon(icon, slot = {}) {
+  return MEAL_ICONS.includes(icon) ? icon : defaultMealIcon(slot);
+}
+
 export const DEFAULT_SLOTS = Object.freeze([
-  { id: 'slot_breakfast', name: 'Breakfast', start: '05:00', end: '11:00', icr: 10, isf: 2.5 },
-  { id: 'slot_lunch', name: 'Lunch', start: '11:00', end: '16:00', icr: 10, isf: 2.5 },
-  { id: 'slot_evening', name: 'Evening meal', start: '16:00', end: '21:00', icr: 10, isf: 2.5 },
-  { id: 'slot_supper', name: 'Supper / night', start: '21:00', end: '05:00', icr: 12, isf: 2.5 }
+  { id: 'slot_breakfast', name: 'Breakfast', icon: '☕', start: '05:00', end: '11:00', icr: 10, isf: 2.5 },
+  { id: 'slot_lunch', name: 'Lunch', icon: '🥪', start: '11:00', end: '16:00', icr: 10, isf: 2.5 },
+  { id: 'slot_evening', name: 'Evening meal', icon: '🍽️', start: '16:00', end: '21:00', icr: 10, isf: 2.5 },
+  { id: 'slot_supper', name: 'Supper / night', icon: '🥣', start: '21:00', end: '05:00', icr: 12, isf: 2.5 }
 ]);
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -98,9 +118,12 @@ export function normalizeSlots(list) {
   return list.map((s, i) => {
     const icr = num(s && s.icr);
     const isf = num(s && s.isf);
+    const id = String((s && s.id) || `slot_${i}`);
+    const name = String((s && s.name) || `Slot ${i + 1}`).trim() || `Slot ${i + 1}`;
     return {
-      id: String((s && s.id) || `slot_${i}`),
-      name: String((s && s.name) || `Slot ${i + 1}`).trim() || `Slot ${i + 1}`,
+      id,
+      name,
+      icon: normalizeMealIcon(s && s.icon, { id, name }),
       start: /^\d{2}:\d{2}$/.test(s && s.start) ? s.start : '08:00',
       end: /^\d{2}:\d{2}$/.test(s && s.end) ? s.end : '12:00',
       icr: clamp(icr === null ? 10 : icr, LIMITS.icr.min, LIMITS.icr.max),
@@ -156,6 +179,7 @@ export function resolveActiveSlot(settings, date = new Date(), selectedId = 'aut
     return {
       id: '24h',
       name: 'Same ratios all day',
+      icon: '🍽️',
       start: '00:00',
       end: '00:00',
       selection: 'all-day',

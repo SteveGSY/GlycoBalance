@@ -40,11 +40,11 @@ function senderSettings() {
       flatIcr: 9,
       flatIsf: 2.0,
       slots: [
-        { id: 'slot_breakfast', name: 'Breakfast', start: '07:00', end: '11:00', icr: 12, isf: 2.0 },
-        { id: 'slot_lunch', name: 'Lunch', start: '11:00', end: '16:00', icr: 11, isf: 2.2 },
-        { id: 'slot_evening', name: 'Evening meal', start: '16:00', end: '21:00', icr: 10, isf: 2.5 },
-        { id: 'slot_supper', name: 'Supper / night', start: '21:00', end: '07:00', icr: 14, isf: 3.0 },
-        { id: 'slot_school', name: 'School snack', start: '10:30', end: '11:00', icr: 15, isf: 2.5 }
+        { id: 'slot_breakfast', name: 'Breakfast', icon: '🥐', start: '07:00', end: '11:00', icr: 12, isf: 2.0 },
+        { id: 'slot_lunch', name: 'Lunch', icon: '🍕', start: '11:00', end: '16:00', icr: 11, isf: 2.2 },
+        { id: 'slot_evening', name: 'Evening meal', icon: '🍝', start: '16:00', end: '21:00', icr: 10, isf: 2.5 },
+        { id: 'slot_supper', name: 'Supper / night', icon: '🥣', start: '21:00', end: '07:00', icr: 14, isf: 3.0 },
+        { id: 'slot_school', name: 'School snack', icon: '🍌', start: '10:30', end: '11:00', icr: 15, isf: 2.5 }
       ]
     },
     quickCarbs: [
@@ -111,7 +111,7 @@ test('diff lists every changed setting old -> new, meal times as one window', ()
   assert.ok(labels.some((l) => l === 'Insulin action time (h): 4 → 5'));
   assert.ok(labels.some((l) => l === 'Breakfast meal time: 06:00–10:00 → 07:00–11:00'));
   assert.ok(labels.some((l) => l === 'Breakfast carb ratio (ICR, g per unit): 10 → 12'));
-  assert.ok(labels.some((l) => l.startsWith('New meal time “School snack” 10:30–11:00')));
+  assert.ok(labels.some((l) => l.startsWith('New meal time 🍌 “School snack” 10:30–11:00')));
   assert.ok(labels.some((l) => l.startsWith('Quick carb presets:')));
   assert.ok(diff.unchangedCount > 0);
   // Identical settings: no changes.

@@ -18,6 +18,50 @@ const finite = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/* ------------------------------------------------- warm greeting/progress */
+
+/**
+ * Time-of-day greeting plus the meal currently being balanced.
+ * No name is invented: GlycoBalance has no name setting. Child mode
+ * gets the same facts in warmer, simpler words. Safety states are
+ * never softened by this helper — it only greets.
+ */
+export function warmGreeting({ date = new Date(), mealName = '', ageMode = 'adult' } = {}) {
+  const hour = date instanceof Date && Number.isFinite(date.getHours()) ? date.getHours() : 12;
+  const part = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+  const meal = String(mealName || '').trim();
+  const balance = meal && !/same ratios all day/i.test(meal)
+    ? `Let's balance ${meal.toLowerCase()}.`
+    : "Let's find your balance.";
+  return ageMode === 'child'
+    ? { title: `${part}!`, sub: `${balance} Dot is with you, one step at a time.` }
+    : { title: part, sub: balance };
+}
+
+/**
+ * Gentle child progress: checking steps only. It never rewards a
+ * glucose value or a dose, and hypo/high/ketone states get no
+ * celebration wording from here.
+ */
+export function childProgress({ hasGlucose = false, hasCarbs = false, status = '' } = {}) {
+  const steps = [
+    { id: 'glucose', label: 'Glucose', done: Boolean(hasGlucose) },
+    { id: 'carbs', label: 'Food carbs', done: Boolean(hasCarbs) },
+    { id: 'check', label: 'Check with a grown-up', done: Boolean(hasGlucose && hasCarbs) }
+  ];
+  const serious = ['hypo', 'high', 'ketone'].includes(status);
+  const message = serious
+    ? 'Hey — you need to tell a grown-up. Dot is waving to get attention.'
+    : status === 'in-range' && hasGlucose
+    ? 'Dot is steady and smiling — in target. Great checking!'
+    : hasGlucose && hasCarbs
+      ? 'Nearly there — Dot says check the dose with a grown-up.'
+      : hasGlucose || hasCarbs
+        ? 'Good start — one more box to fill.'
+        : 'Start with glucose or food carbs.';
+  return { steps, message, celebrate: status === 'in-range' && Boolean(hasGlucose) };
+}
+
 /* ------------------------------------------------------- dose logging */
 
 /**
@@ -535,6 +579,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.56.0',
+    summary:
+      'Warmer, less-medical look: sunrise paper in light mode and warm ink in dark mode, a time-of-day greeting with the meal you are balancing, rounder cards and pill Log dose, and meal tiles on Calc. Meal icons are chosen in Settings only (18 food and drink icons, including custom meals), then follow Calc and the log; they persist and travel in family cloud/message settings with the usual tick-box review — update family phones first, as older versions may reject the new settings. Child mode is brighter and friendlier, with bigger meal icons, simple checking steps, gentle tap feedback and steady encouragement only when glucose is in target or checking is complete. Dot, the little balance-line character, gently bobs, blinks, waves and settles, and wiggles when tapped; for low, high or ketone readings Dot turns softer red, waves both arms and says “Hey — you need to tell a grown-up”, with an optional grown-up tap-to-call contact kept on this phone only. In the hypo card Dot sips a glucose drink — fast carbs to bring glucose up, never an insulin pen — beside a big “I took my 15g fast carbs” button that logs the treatment and starts the countdown, with the grown-up contact still visible. When glucose is high, Dot is up on steps with a simple bring-it-back-down routine — tell a grown-up, check the dose together with no extra insulin, drink water, ketone check if the app asks over 14, wait and check again — and Dot steps down to the balance line as steps are ticked. A persistent 15-minute check-again reminder can start from the routine or a high dose log, with Dot voice only when the speaker is tapped (Settings toggle, never autoplay), vibration and notification only if already allowed, plus opt-in notifications. Outside the app there is no guarantee without a server — especially on iPhone — so Add reminder to Calendar (.ics alarm) is the reliable route for high and hypo rechecks, with optional instructions for a user-made GlycoBalance Timer shortcut; the app cannot directly create a Clock alarm/timer. Reduced-motion settings turn Dot animation off. Hypo, high and ketone safety screens stay prominent and are never gamified; dose maths and parent PIN are unchanged.'
+  },
   {
     version: '4.55.0',
     summary:

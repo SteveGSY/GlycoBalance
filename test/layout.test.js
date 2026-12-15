@@ -155,7 +155,7 @@ test('bottom tab pill stays inside screen edge (v4.47.1)', () => {
 
 test('balance band + dose poster (v4.52.0)', () => {
   const stage2 = css.slice(css.indexOf('19. Balance-line identity stage 2'));
-  assert.match(html, /id="balanceBand" aria-hidden="true"/);
+  assert.match(html, /id="balanceBandDot" aria-label="Dot"/);
   assert.match(html, /In range 3\.9–10\.0/);
   assert.match(stage2, /\.balance-band-dot \{[^}]*transition: left 0\.45s/s);
   assert.match(stage2, /prefers-reduced-motion: reduce\) \{\s*\.balance-band-dot \{ transition: none; \}/);
