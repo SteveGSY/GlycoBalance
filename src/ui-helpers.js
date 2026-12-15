@@ -214,6 +214,7 @@ export function familySyncStatusText({
   cloudBusy = false,
   cloudError = false,
   cloudSignInNeeded = false,
+  cloudChecking = false,
   online = true,
   lastSyncedAt = null,
   messagePending = 0,
@@ -224,6 +225,7 @@ export function familySyncStatusText({
 } = {}) {
   if (cloudEnabled) {
     if (cloudBusy) return { tone: 'pending', text: 'Family sync on · syncing…' };
+    if (cloudChecking) return { tone: 'pending', text: 'Family sync on · checking sign-in…' };
     if (cloudError) {
       return { tone: 'error', text: 'Family sync on · needs attention — tap' };
     }
@@ -533,6 +535,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.54.0',
+    summary:
+      'Google sync sign-in calmer: opening the app now quietly checks sign-in first (bubble says checking, not sign in again), retries quiet re-sign-in, remembers your Google account as a hint to skip account choice, renews earlier while open, and your first tap anywhere helps the quiet check. Tapping the sync bubble when sign-in is needed signs in and syncs in one go. Sync tab shows a plain sync check line. Google passes still last about an hour with no server, so after longer away one tap may still be needed.'
+  },
   {
     version: '4.53.0',
     summary:

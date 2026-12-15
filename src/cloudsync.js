@@ -247,7 +247,8 @@ export function defaultCloudState() {
     settingsBaseHash: null,
     settingsRejectedHash: null,
     settingsRejectedLocalHash: null,
-    pendingSettings: null
+    pendingSettings: null,
+    accountHint: null
   };
 }
 
@@ -302,7 +303,8 @@ export function normalizeCloudState(raw) {
     settingsBaseHash: cleanHash(raw.settingsBaseHash),
     settingsRejectedHash: cleanHash(raw.settingsRejectedHash),
     settingsRejectedLocalHash: cleanHash(raw.settingsRejectedLocalHash),
-    pendingSettings
+    pendingSettings,
+    accountHint: typeof raw.accountHint === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.accountHint) ? raw.accountHint : null
   };
 }
 
@@ -335,7 +337,26 @@ export function clearCloudState(storage = globalThis.localStorage) {
 /* ------------------------------------------------------------- token state */
 
 export const CLOUD_TOKEN_STORAGE_KEY = 'glycobalance_google_token_v1';
-export const CLOUD_TOKEN_RENEW_BEFORE_MS = 5 * 60 * 1000;
+export const CLOUD_TOKEN_RENEW_BEFORE_MS = 10 * 60 * 1000;
+export const CLOUD_DIAG_STORAGE_KEY = 'glycobalance_google_diag_v1';
+/** Local-only sync diagnostic (never synced/shared): last token expiry + last silent renewal result. */
+export function loadCloudDiag(storage = globalThis.localStorage) {
+  try { const p = JSON.parse(storage?.getItem(CLOUD_DIAG_STORAGE_KEY) || 'null');
+    return p && typeof p === 'object' ? { tokenExpiresAt: finite(p.tokenExpiresAt), lastSilentAt: finite(p.lastSilentAt), lastSilentOk: p.lastSilentOk === true, lastSilentCode: typeof p.lastSilentCode === 'string' ? p.lastSilentCode.slice(0,60) : null } : { tokenExpiresAt:null,lastSilentAt:null,lastSilentOk:false,lastSilentCode:null };
+  } catch { return { tokenExpiresAt:null,lastSilentAt:null,lastSilentOk:false,lastSilentCode:null }; }
+}
+export function saveCloudDiag(diag, storage = globalThis.localStorage) {
+  try { storage?.setItem(CLOUD_DIAG_STORAGE_KEY, JSON.stringify(diag)); } catch {}
+}
+export function clearCloudDiag(storage = globalThis.localStorage) { try { storage?.removeItem(CLOUD_DIAG_STORAGE_KEY); } catch {} }
+export function cloudDiagText(diag, now = Date.now()) {
+  if (!diag || (!diag.tokenExpiresAt && !diag.lastSilentAt)) return '';
+  const fmt = (t) => new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const parts = [];
+  if (diag.tokenExpiresAt) parts.push(diag.tokenExpiresAt > now ? `Google sign-in pass valid until ${fmt(diag.tokenExpiresAt)}` : `Last Google sign-in pass expired ${fmt(diag.tokenExpiresAt)}`);
+  if (diag.lastSilentAt) parts.push(diag.lastSilentOk ? `quiet re-sign-in worked ${fmt(diag.lastSilentAt)}` : `quiet re-sign-in did not work ${fmt(diag.lastSilentAt)}${diag.lastSilentCode ? ` (${diag.lastSilentCode})` : ''} — this phone may block it, one tap signs in`);
+  return 'Sync check: ' + parts.join(' · ') + '.';
+}
 
 /**
  * Google access token. Short-lived (~1 hour) and limited to the
@@ -399,7 +420,7 @@ export class CloudToken {
   set(value, expiresInSeconds, now = Date.now()) {
     this.value = typeof value === 'string' && value ? value : null;
     const secs = finite(expiresInSeconds) ?? 3600;
-    this.expiresAt = this.value ? now + Math.max(0, secs - 60) * 1000 : 0;
+    this.expiresAt = this.value ? now + Math.max(0, secs - 30) * 1000 : 0;
     if (this.value) this.store();
     else this.removeStored();
     return this.value;
@@ -424,11 +445,12 @@ export function cloudTokenRenewalDelayMs(token, now = Date.now()) {
 
 /* ------------------------------------------------------------------ status */
 
-export function cloudStatusText(cloudState, { online = true, signedIn = false, busy = false, error = null, signInNeeded = false } = {}) {
+export function cloudStatusText(cloudState, { online = true, signedIn = false, busy = false, error = null, signInNeeded = false, checking = false } = {}) {
   if (!cloudState || !cloudState.enabled) {
     return { tone: 'off', text: 'Family cloud sync is off. Nothing leaves this phone.' };
   }
   if (busy) return { tone: 'busy', text: 'Syncing with Google Drive…' };
+  if (checking && !signedIn) return { tone: 'pending', text: 'Family sync on · checking Google sign-in quietly…' };
   // Error detail lives once, in the persistent banner below; the
   // status line stays a short pointer so the same alarming text is
   // never shown twice (Stephen screenshot, 15 Dec 2026).
@@ -898,9 +920,9 @@ export class DriveClient {
     return (body.files || []).filter((f) => f && f.id).length;
   }
 
-  /** Account/quota check for the connection test. No name or email. */
+  /** Account/quota check. Email used only as local login hint. */
   async getAbout() {
-    const fields = encodeURIComponent('storageQuota(limit,usage)');
+    const fields = encodeURIComponent('user(emailAddress),storageQuota(limit,usage)');
     const response = await this.request(
       `https://www.googleapis.com/drive/v3/about?fields=${fields}`,
       {}, 'test drive account');
@@ -908,6 +930,7 @@ export class DriveClient {
     const limit = Number(body?.storageQuota?.limit);
     const usage = Number(body?.storageQuota?.usage);
     return {
+      emailAddress: typeof body?.user?.emailAddress === 'string' ? body.user.emailAddress : null,
       usagePercent: Number.isFinite(limit) && limit > 0 && Number.isFinite(usage)
         ? Math.round((usage / limit) * 100) : null
     };

@@ -940,8 +940,8 @@ test('cloud token: persists until expiry only when sync enabled, wipes cleanly',
   assert.equal(store.has(CLOUD_TOKEN_STORAGE_KEY), true);
   const reopened = new CloudToken(storage, { persist: true, now: NOW });
   assert.equal(reopened.get(NOW + 30 * 60 * 1000), 'tok-on');
-  // Renewal is due ~5 minutes before the (60s-early) expiry.
-  assert.equal(cloudTokenRenewalDelayMs(reopened, NOW), (3600 - 60 - 300) * 1000);
+  // Renewal is due ~10 minutes before the (30s-early) expiry.
+  assert.equal(cloudTokenRenewalDelayMs(reopened, NOW), (3600 - 30 - 600) * 1000);
   assert.equal(cloudTokenRenewalDelayMs(reopened, NOW + 3600 * 1000), null);
   // Expiry wipes the stored copy.
   assert.equal(reopened.get(NOW + 3600 * 1000), null);
@@ -994,11 +994,26 @@ test('opening sync is calm: no popup prompt, no flicker, immediate start', () =>
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   // Silent/background renewal truly silent; only taps may prompt.
   assert.match(ui, /silentRenewal \? 'none' : ''/);
-  // Sign-in-needed known from first paint when enabled without token.
-  assert.match(ui, /let cloudSignInNeeded = cloudState\.enabled && !cloudToken\.get\(\);/);
+  // Checking (not sign-in bubble) from first paint while quiet renewal tries.
+  assert.match(ui, /let cloudCheckingSignIn = cloudState\.enabled && !cloudToken\.get\(\);/);
   // Opening sync starts at once, not on a cancellable 800ms timer.
   assert.doesNotMatch(ui, /cloudSyncTimer = setTimeout\(async \(\) => \{\s*const ok = await forceCloudSync/);
   assert.match(ui, /forceCloudSync\(postUpdateSync \? 'update' : 'open'\);[\s\S]{0,500}\}, 0\);/);
   // Repeated foreground opens do not hammer silent renewal.
   assert.match(ui, /cloudSilentRenewalBlockedUntil = Date\.now\(\) \+ 5 \* 60 \* 1000/);
+});
+
+test('v4.54 sync sign-in: checking state, diag, hint, gesture renewal', async () => {
+  const { cloudDiagText, cloudStatusText: cst, normalizeCloudState: ncs } = await import('../src/cloudsync.js');
+  const { familySyncStatusText } = await import('../src/ui-helpers.js');
+  assert.match(familySyncStatusText({ cloudEnabled: true, cloudChecking: true }).text, /checking sign-in/);
+  assert.match(cst({ enabled: true }, { checking: true, signedIn: false }).text, /checking Google sign-in quietly/);
+  assert.match(cloudDiagText({ tokenExpiresAt: Date.now() + 60000, lastSilentAt: Date.now(), lastSilentOk: false, lastSilentCode: 'popup_failed_to_open' }), /quiet re-sign-in did not work.*popup_failed_to_open/);
+  assert.equal(ncs({ accountHint: 'a@b.co' }).accountHint, 'a@b.co');
+  assert.equal(ncs({ accountHint: 'not-an-email' }).accountHint, null);
+  const ui = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'));
+  assert.match(ui, /silentRenewalWithRetry/);
+  assert.match(ui, /login_hint: cloudState\.accountHint/);
+  assert.match(ui, /pointerdown/);
+  assert.match(ui, /preloadGoogleSignIn\(\);\n    \/\/ First tap/);
 });

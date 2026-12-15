@@ -28,7 +28,7 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
 test('DOM smoke: existing cloud/settings/log state survives init', () => {
   const result = runSmoke('existing');
   assert.equal(result.homeVersion, `v${APP_VERSION}`);
-  assert.match(result.familyPill, /Family sync on · tap Sync now to sign in again/);
+  assert.match(result.familyPill, /Family sync on · (checking sign-in|tap Sync now to sign in again)/);
   assert.equal(result.updatePill, `Up to date v${APP_VERSION}`);
   assert.equal(result.storedState.settings.flatIcr, 12);
   assert.equal(result.storedState.history.length, 1);
