@@ -521,7 +521,7 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
-    version: '4.45.0',
+    version: '4.45.1',
     summary:
       'Tester tidy-up: one name for everything (meal time, Log, ' +
       'Same ratios all day, Match my phone, backup file), plain ' +

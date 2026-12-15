@@ -204,7 +204,7 @@ export function applyWording(root, mode) {
     for (const attr of ['placeholder', 'aria-label', 'title']) {
       const value = el.getAttribute(attr);
       if (!value) continue;
-      const key = `${attr}Original`;
+      const key = attr.replace(/-([a-z])/g, (_, c) => c.toUpperCase()) + 'Original';
       if (!el.dataset[key]) el.dataset[key] = value;
       const next = child ? plainText(el.dataset[key], 'child') : el.dataset[key];
       if (value !== next) el.setAttribute(attr, next);

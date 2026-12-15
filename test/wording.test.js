@@ -46,3 +46,9 @@ test('age option in setup and Settings, not family-synced', () => {
   assert.ok(!share.includes('ageMode') && !share.includes(AGE_MODE_KEY));
   assert.match(read('sw.js'), /src\/wording\.js/);
 });
+
+test('regression: dataset keys are camelCase (hyphen throws, killed init v4.44)', () => {
+  const src = read('src/wording.js');
+  assert.ok(!src.includes('`${attr}Original`'));
+  assert.match(src, /toUpperCase\(\)\) \+ 'Original'/);
+});
