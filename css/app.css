@@ -2736,3 +2736,94 @@ html[data-text-size="extra-large"] .family-sync-pill { max-width: 72vw; }
 @media (min-width: 701px) {
   .back-to-top { bottom: max(20px, env(safe-area-inset-bottom)); }
 }
+
+/* v4.42.2 subtle colour accents (Stephen chose): disciplined,
+   meaning preserved — status/selected/danger semantics unchanged,
+   colour never alone (labels/text always present), no rainbow
+   buttons. Tab icons get soft distinct colours; selected tab stays
+   filled accent with accent-ink icon+label, unmistakable.
+   Palette (icon contrast vs page bg: dark 7.2–11.7:1, light
+   5.0–7.6:1): Calc sky, Data teal, Insights violet, Log amber,
+   Sync green, Settings slate. */
+:root {
+  --tab-calc: #38bdf8;
+  --tab-data: #2dd4bf;
+  --tab-insights: #a78bfa;
+  --tab-log: #fbbf24;
+  --tab-sync: #34d399;
+  --tab-settings: #94a3b8;
+  --tint-violet: #a78bfa;
+  --tint-teal: #2dd4bf;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --tab-calc: #0369a1;
+    --tab-data: #0f766e;
+    --tab-insights: #6d28d9;
+    --tab-log: #b45309;
+    --tab-sync: #047857;
+    --tab-settings: #475569;
+    --tint-violet: #6d28d9;
+    --tint-teal: #0f766e;
+  }
+}
+:root[data-theme="light"] {
+  --tab-calc: #0369a1;
+  --tab-data: #0f766e;
+  --tab-insights: #6d28d9;
+  --tab-log: #b45309;
+  --tab-sync: #047857;
+  --tab-settings: #475569;
+  --tint-violet: #6d28d9;
+  --tint-teal: #0f766e;
+}
+#tab-calc svg { color: var(--tab-calc); }
+#tab-data svg { color: var(--tab-data); }
+#tab-insights svg { color: var(--tab-insights); }
+#tab-log svg { color: var(--tab-log); }
+#tab-sync svg { color: var(--tab-sync); }
+#tab-settings svg { color: var(--tab-settings); }
+.nav-btn[aria-selected="true"] svg { color: var(--accent-ink); }
+
+/* Header: gentle sky-to-teal brand, teal UK badge. */
+.brand-mark { background: linear-gradient(135deg, var(--tab-calc), var(--tab-data)); color: #03111f; }
+:root[data-theme="light"] .brand-mark { color: #ffffff; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .brand-mark { color: #ffffff; }
+}
+.badge-uk {
+  background: color-mix(in srgb, var(--tint-teal) 14%, transparent);
+  color: var(--tint-teal);
+  border-color: color-mix(in srgb, var(--tint-teal) 45%, transparent);
+}
+.app-header { border-bottom: 2px solid color-mix(in srgb, var(--tab-data) 35%, transparent); padding-bottom: 10px; }
+
+/* Key-card headers: soft tints, text stays --text for contrast. */
+#cloudSyncCard .card-title::before { background: var(--tab-sync); }
+#messageSyncCard .card-title { color: var(--tint-teal); }
+#cloudInvitePanel {
+  border-color: color-mix(in srgb, var(--tint-violet) 55%, transparent);
+  background: color-mix(in srgb, var(--tint-violet) 7%, transparent);
+}
+#cloudInvitePanel .card-title { color: var(--tint-violet); }
+.family-sync-pill[data-tone="synced"] {
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+}
+.family-sync-pill[data-tone="pending"] {
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+}
+
+/* Charts: a bit more life, status colours unchanged. AGP/overlay
+   move to violet/teal so they differ from the status line colours;
+   dose markers violet, carb markers amber (shape + legend too). */
+.data-chart .chart-band { fill: color-mix(in srgb, var(--green) 18%, transparent); }
+.data-chart .agp-band-outer { fill: color-mix(in srgb, var(--tint-violet) 14%, transparent); }
+.data-chart .agp-band-inner { fill: color-mix(in srgb, var(--tint-violet) 30%, transparent); }
+.data-chart .agp-median { stroke: var(--tint-violet); }
+.data-chart .agp-median-dot { fill: var(--tint-violet); }
+.data-chart .overlay-latest { stroke: var(--tint-teal); }
+.data-chart .chart-marker-dose { fill: var(--tint-violet); }
+.example-line { stroke: var(--accent); }
+.example-band { fill: color-mix(in srgb, var(--green) 20%, transparent); }

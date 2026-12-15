@@ -96,3 +96,18 @@ test('discreet return-to-top button (v4.42.1)', () => {
   assert.match(ui, /scrollTo\(\{ top: 0, behavior: reduce \? 'auto' : 'smooth' \}\)/);
   assert.match(ui, /addEventListener\('scroll', updateBackToTop, \{ passive: true \}\)/);
 });
+
+test('subtle colour accents, meaning preserved (v4.42.2)', () => {
+  for (const tab of ['calc', 'data', 'insights', 'log', 'sync', 'settings']) {
+    assert.match(css, new RegExp(`#tab-${tab} svg \\{ color: var\\(--tab-${tab}\\); \\}`));
+  }
+  // Selected tab icon overrides to accent-ink on filled accent.
+  assert.match(css, /\.nav-btn\[aria-selected="true"\] svg \{ color: var\(--accent-ink\); \}/);
+  // Light + dark palette variants both defined.
+  assert.match(css, /--tab-insights: #a78bfa;/);
+  assert.match(css, /--tab-insights: #6d28d9;/);
+  // Invite/status/chart tints; status line colours untouched.
+  assert.match(css, /#cloudInvitePanel \{[^}]*--tint-violet/s);
+  assert.match(css, /\.agp-median \{ stroke: var\(--tint-violet\); \}/);
+  assert.match(css, /\.chart-line-in-range \{ stroke: var\(--status-in-range-text\); \}/);
+});

@@ -495,6 +495,13 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.42.2',
+    summary:
+      'Subtle colour accents: each tab icon has its own soft colour, ' +
+      'gentle tints on key cards and charts, and a fresher header. ' +
+      'Status, selected and danger colours keep their exact meaning.'
+  },
+  {
     version: '4.42.1',
     summary:
       'Sync page spacing tidy: the Change family passphrase and ' +
