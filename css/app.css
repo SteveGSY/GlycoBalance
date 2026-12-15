@@ -2370,8 +2370,8 @@ html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overf
   .undo-bar { bottom: calc(env(safe-area-inset-bottom) + 84px); }
   .share-reminder { bottom: calc(env(safe-area-inset-bottom) + 156px); }
   .toast { top: calc(env(safe-area-inset-top) + 10px); }
-  .settings-jump { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .settings-jump .chip { flex: 0 0 auto; }
+  .settings-jump { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+  .settings-jump .chip { min-width: 0; padding: 10px 6px; }
 }
 @media (max-width: 380px) {
   .nav-btn { font-size: 0.6rem; }
@@ -2632,12 +2632,11 @@ a { color: var(--accent); }
   :root:not([data-theme="dark"]) a { color: #0369a1; }
 }
 :root[data-theme="light"] a { color: #0369a1; }
-/* 10 settings chips fade cue, active, no scrollbar */
-.settings-jump {
-  scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
-  mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 28px;
-}
-.settings-jump::-webkit-scrollbar { display: none; }
+/* Settings jump menu: tidy grid, every section visible, no sideways
+   scrolling (Stephen found the scrolling row confusing). */
+.settings-jump { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.settings-jump .chip { min-width: 0; min-height: 44px; padding: 10px 6px; text-align: center; }
+html[data-text-size="extra-large"] .settings-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-jump .chip-active, .chip[aria-pressed="true"] {
   background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 850;
 }

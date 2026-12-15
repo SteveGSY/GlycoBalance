@@ -53,16 +53,27 @@ test('dark tab halo: selected pill has no inset highlight strip', () => {
   assert.match(css, /\.nav-btn \{[^}]*border: 1px solid transparent;/s);
 });
 
-test('double-tap zoom off, pinch zoom kept (v4.41.2)', () => {
+test('double-tap zoom off, pinch zoom kept (v4.41.3)', () => {
   assert.match(css, /body, button, input, select, textarea, a, label, \[role="tab"\] \{\s*touch-action: manipulation;/);
   assert.doesNotMatch(html, /user-scalable=no|maximum-scale/);
 });
 
-test('sync action at top of Sync page when set up (v4.41.2)', () => {
+test('sync action at top of Sync page when set up (v4.41.3)', () => {
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.match(html, /id="cloudTopAction" hidden>[\s\S]*?id="cloudSyncNowBtn"/);
   assert.ok(html.indexOf('cloudTopAction') < html.indexOf('cloudInvitePanel'));
   assert.match(ui, /insertBefore\(cloudCard, chooser\)/);
   assert.match(ui, /chooser\.hidden = true/);
   assert.match(ui, /topAction\.hidden = !cloudState\.enabled/);
+});
+
+test('settings jump menu grid, no sideways scroll (v4.41.3)', () => {
+  assert.match(css, /\.settings-jump \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 8px; \}/);
+  assert.doesNotMatch(css, /\.settings-jump \{[^}]*overflow-x: auto/);
+  assert.doesNotMatch(css, /settings-jump[^}]*mask-image/);
+  assert.match(css, /data-text-size="extra-large"\] \.settings-jump \{ grid-template-columns: repeat\(2/);
+  const order = [...html.matchAll(/data-settings-jump="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(order[0], 'settings-clinical');
+  assert.equal(order.at(-1), 'settings-danger');
+  assert.equal(order.length, 10);
 });

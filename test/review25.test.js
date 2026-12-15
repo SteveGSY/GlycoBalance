@@ -50,7 +50,7 @@ test('25 review edits present', () => {
   assert.match(privacy, /glycobalance_theme/);
   assert.doesNotMatch(html, /id="appVersion"/);
   assert.match(html, /id="aboutVersion"/);
-  assert.match(css, /settings-jump::-webkit-scrollbar \{ display: none; \}/);
+  assert.match(css, /\.settings-jump \{ display: grid/);
   assert.match(css, /chip-active/);
   assert.match(css, /privacy-row \{ min-height: 48px/);
   assert.match(css, /extra-large.*nav-label/s);
