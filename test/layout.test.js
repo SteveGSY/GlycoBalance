@@ -111,3 +111,22 @@ test('subtle colour accents, meaning preserved (v4.42.2)', () => {
   assert.match(css, /\.agp-median \{ stroke: var\(--tint-violet\); \}/);
   assert.match(css, /\.chart-line-in-range \{ stroke: var\(--status-in-range-text\); \}/);
 });
+
+test('invite instructions as numbered steps (v4.42.3)', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /Three steps:/);
+  assert.match(html, /<ol class="invite-steps">/);
+  assert.equal((html.match(/class="invite-step"/g) || []).length >= 2, true);
+  assert.match(html, /Share the sync files/);
+  assert.match(html, /Send the invite/);
+  assert.match(html, /Tell them the passphrase/);
+  assert.match(html, /id="cloudInviteStep1Done" hidden>✓ Done/);
+  // Email under step 1, QR under step 2, passphrase note step 3.
+  assert.ok(html.indexOf('Share the sync files') < html.indexOf('cloudInviteEmail'));
+  assert.ok(html.indexOf('cloudInviteEmail') < html.indexOf('Send the invite'));
+  assert.ok(html.indexOf('Send the invite') < html.indexOf('cloudInviteQr'));
+  assert.ok(html.indexOf('cloudInviteQr') < html.indexOf('Tell them the passphrase'));
+  assert.match(css, /\.invite-step-num \{[^}]*border-radius: 50%/s);
+  assert.match(css, /\.invite-step\.is-done \.invite-step-num/);
+  assert.match(ui, /inviteStep1Done = true/);
+});

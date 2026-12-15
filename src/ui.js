@@ -3866,6 +3866,7 @@ function renderCloudSync() {
 }
 
 let inviteQrForLink = null;
+let inviteStep1Done = false;
 
 /** Owner invite panel: link, code and on-device QR for these files. */
 function renderInvitePanel() {
@@ -3889,6 +3890,10 @@ function renderInvitePanel() {
   }
   const shareBtn = $('cloudInviteShareBtn');
   if (shareBtn) shareBtn.disabled = cloudBusy;
+  const step1 = $('cloudInviteStep1');
+  if (step1) step1.classList.toggle('is-done', inviteStep1Done);
+  const doneTag = $('cloudInviteStep1Done');
+  if (doneTag) doneTag.hidden = !inviteStep1Done;
 }
 
 /** Receiver invite banner (link opened or code pasted). */
@@ -5088,6 +5093,7 @@ async function shareInviteFiles() {
       role: viewOnly ? 'reader' : 'writer'
     });
     if (!result.failed.length) {
+      inviteStep1Done = true;
       if (status) {
         status.textContent =
           `Shared with ${checked.email}. Now send them the invite link or QR ` +
@@ -5095,6 +5101,7 @@ async function shareInviteFiles() {
       }
       toast(`Sync files shared with ${checked.email}`);
     } else if (result.shared.includes('main')) {
+      inviteStep1Done = true;
       if (status) {
         status.textContent =
           `The family log file was shared with ${checked.email}, but the ` +
@@ -5158,6 +5165,9 @@ function bindCloudSync() {
     $('cloudInviteBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   $('cloudInviteShareBtn')?.addEventListener('click', shareInviteFiles);
+  $('cloudInviteEmail')?.addEventListener('input', () => {
+    if (inviteStep1Done) { inviteStep1Done = false; renderInvitePanel(); }
+  });
   $('cloudInviteCopyBtn')?.addEventListener('click', () => {
     copyInviteText($('cloudInviteLink')?.value || '', 'cloudInviteLink',
       'Invite link copied — send it privately to family');

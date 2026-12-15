@@ -528,44 +528,66 @@
           <p class="share-note"><strong>Dexcom login is part of family cloud sync.</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it — there is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the publisher password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
           <div class="sync-preview" id="cloudInvitePanel">
             <div class="card-title card-title--spaced"><span>Invite a family member</span></div>
-            <p class="share-note">Three steps: <strong>1.</strong> Share the sync files with their Google account below. <strong>2.</strong> Send them the invite link or let them scan the QR code. <strong>3.</strong> Tell them the family passphrase separately — it is never in the link or QR code.</p>
-            <label class="invite-field">
-              <span>Their Google account email</span>
-              <input type="email" id="cloudInviteEmail" autocomplete="email" inputmode="email" placeholder="family@example.com" />
-            </label>
-            <label class="sync-setting-change">
-              <input type="checkbox" id="cloudInviteViewOnly" />
-              <span>View-only — they can receive updates but not upload logs</span>
-            </label>
-            <button type="button" class="btn-primary" id="cloudInviteShareBtn">Share sync files with them</button>
-            <p class="share-note" id="cloudInviteShareStatus" role="status"></p>
-            <div class="invite-qr" id="cloudInviteQr" aria-label="QR code for the family invite link"></div>
-            <p class="share-note">They scan this with their phone camera, or you send the link. The link alone opens nothing — they still need the files shared to their account above, one tap to allow GlycoBalance, and the family passphrase. Still treat it like a house key: share it privately, never post it publicly.</p>
-            <label class="invite-field">
-              <span>Invite link</span>
-              <input type="text" id="cloudInviteLink" readonly />
-            </label>
-            <div class="grid-2">
-              <button type="button" class="btn-secondary" id="cloudInviteShareLinkBtn">Share invite link</button>
-              <button type="button" class="btn-secondary" id="cloudInviteCopyBtn">Copy invite link</button>
-            </div>
-            <details class="sync-explainer">
-              <summary>Already have the app installed? Use the invite code</summary>
-              <p class="share-note">On iPhone a tapped link opens the browser copy, which keeps separate data from the installed app. If they already use the installed GlycoBalance, send this code instead — they paste it in Sync → “Have an invite code?” inside the app.</p>
-              <label class="invite-field">
-                <span>Invite code</span>
-                <input type="text" id="cloudInviteCode" readonly />
-              </label>
-              <button type="button" class="btn-secondary" id="cloudInviteCopyCodeBtn">Copy invite code</button>
-            </details>
-            <details class="sync-explainer">
-              <summary>Sharing in Google Drive instead, and removing someone</summary>
-              <p class="share-note" id="cloudShareNote">You can also share both files yourself in Google Drive (edit access to upload, view-only to just receive). To remove someone, unshare the files in Drive and change the family passphrase — they keep whatever is already on their phone.</p>
-              <div class="grid-2">
-                <a class="btn-secondary cloud-link-btn" id="cloudShareMainLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share log file in Drive</a>
-                <a class="btn-secondary cloud-link-btn" id="cloudShareGlucoseLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share glucose file in Drive</a>
-              </div>
-            </details>
+            <ol class="invite-steps">
+              <li class="invite-step" id="cloudInviteStep1">
+                <div class="invite-step-head">
+                  <span class="invite-step-num" aria-hidden="true">1</span>
+                  <strong>Share the sync files</strong>
+                  <span class="invite-step-done" id="cloudInviteStep1Done" hidden>✓ Done</span>
+                </div>
+                <p class="invite-step-note">Enter their Google account email.</p>
+                <label class="invite-field">
+                  <span>Their Google account email</span>
+                  <input type="email" id="cloudInviteEmail" autocomplete="email" inputmode="email" placeholder="family@example.com" />
+                </label>
+                <label class="sync-setting-change">
+                  <input type="checkbox" id="cloudInviteViewOnly" />
+                  <span>View-only — they can receive updates but not upload logs</span>
+                </label>
+                <button type="button" class="btn-primary" id="cloudInviteShareBtn">Share sync files with them</button>
+                <p class="share-note" id="cloudInviteShareStatus" role="status"></p>
+              </li>
+              <li class="invite-step">
+                <div class="invite-step-head">
+                  <span class="invite-step-num" aria-hidden="true">2</span>
+                  <strong>Send the invite</strong>
+                </div>
+                <p class="invite-step-note">Let them scan this QR code, or send the link. Share it privately, like a house key.</p>
+                <div class="invite-qr" id="cloudInviteQr" aria-label="QR code for the family invite link"></div>
+                <label class="invite-field">
+                  <span>Invite link</span>
+                  <input type="text" id="cloudInviteLink" readonly />
+                </label>
+                <div class="grid-2">
+                  <button type="button" class="btn-secondary" id="cloudInviteShareLinkBtn">Share invite link</button>
+                  <button type="button" class="btn-secondary" id="cloudInviteCopyBtn">Copy invite link</button>
+                </div>
+                <details class="sync-explainer">
+                  <summary>Already have the app installed? Use the invite code</summary>
+                  <p class="share-note">On iPhone a tapped link opens the browser copy, which keeps separate data from the installed app. If they already use the installed GlycoBalance, send this code instead — they paste it in Sync → “Have an invite code?” inside the app.</p>
+                  <label class="invite-field">
+                    <span>Invite code</span>
+                    <input type="text" id="cloudInviteCode" readonly />
+                  </label>
+                  <button type="button" class="btn-secondary" id="cloudInviteCopyCodeBtn">Copy invite code</button>
+                </details>
+              </li>
+              <li class="invite-step">
+                <div class="invite-step-head">
+                  <span class="invite-step-num" aria-hidden="true">3</span>
+                  <strong>Tell them the passphrase</strong>
+                </div>
+                <p class="invite-step-note">Tell them the family passphrase separately. It is never in the link or QR code.</p>
+                <details class="sync-explainer">
+                  <summary>Sharing in Google Drive instead, and removing someone</summary>
+                  <p class="share-note" id="cloudShareNote">You can also share both files yourself in Google Drive (edit access to upload, view-only to just receive). To remove someone, unshare the files in Drive and change the family passphrase — they keep whatever is already on their phone.</p>
+                  <div class="grid-2">
+                    <a class="btn-secondary cloud-link-btn" id="cloudShareMainLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share log file in Drive</a>
+                    <a class="btn-secondary cloud-link-btn" id="cloudShareGlucoseLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share glucose file in Drive</a>
+                  </div>
+                </details>
+              </li>
+            </ol>
           </div>
           <button type="button" class="btn-secondary" id="cloudPickGlucoseBtn" hidden>Pick glucose history file</button>
           <div class="grid-2">
@@ -839,14 +861,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.42.2</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.42.3</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.42.2</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.42.3</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

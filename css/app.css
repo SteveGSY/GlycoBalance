@@ -2827,3 +2827,48 @@ html[data-text-size="extra-large"] .family-sync-pill { max-width: 72vw; }
 .data-chart .chart-marker-dose { fill: var(--tint-violet); }
 .example-line { stroke: var(--accent); }
 .example-band { fill: color-mix(in srgb, var(--green) 20%, transparent); }
+
+/* v4.42.3 invite instructions: numbered step rows, not a dense
+   paragraph. Circled numbers, one short line each, controls under
+   their step, step 1 ticks when sharing succeeds. */
+.invite-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.invite-step { min-width: 0; }
+.invite-step + .invite-step {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.invite-step-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 1rem; line-height: 1.3;
+}
+.invite-step-num {
+  flex: 0 0 auto;
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--tint-violet); color: #ffffff;
+  font-weight: 850; font-size: 0.95rem;
+}
+:root:not([data-theme="light"]) .invite-step-num { color: #1e1b2e; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .invite-step-num { color: #ffffff; }
+}
+.invite-step.is-done .invite-step-num { background: var(--green); color: #ffffff; }
+.invite-step-done { color: var(--green); font-weight: 800; font-size: 0.88rem; }
+.invite-step-note {
+  margin: 8px 0 4px 40px;
+  color: var(--text-secondary);
+  font-size: 0.92rem; line-height: 1.5;
+}
+.invite-step .invite-field,
+.invite-step .sync-setting-change,
+.invite-step .btn-primary,
+.invite-step .grid-2,
+.invite-step .sync-explainer { margin-left: 40px; }
+.invite-step .share-note { margin-left: 40px; }
+@media (max-width: 430px) {
+  .invite-step-note, .invite-step .invite-field,
+  .invite-step .sync-setting-change, .invite-step .btn-primary,
+  .invite-step .grid-2, .invite-step .sync-explainer,
+  .invite-step .share-note { margin-left: 0; }
+  .invite-step-note { margin-top: 6px; }
+}

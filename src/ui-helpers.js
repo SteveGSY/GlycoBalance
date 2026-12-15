@@ -495,6 +495,13 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.42.3',
+    summary:
+      'Invite instructions redesigned: three clear numbered steps ' +
+      'with the email, QR code and passphrase note each under its ' +
+      'own step, and step 1 ticks when sharing succeeds.'
+  },
+  {
     version: '4.42.2',
     summary:
       'Subtle colour accents: each tab icon has its own soft colour, ' +

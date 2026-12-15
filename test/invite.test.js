@@ -205,8 +205,8 @@ test('invite: UI wiring — owner panel, banner, paste code, launch', () => {
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /passphrase separately — it is never in the link or QR code/);
-  assert.match(html, /treat it like a house key/);
+  assert.match(html, /family passphrase separately\. It is never in the link or QR code/);
+  assert.match(html, /like a house key/);
   const ui = read('src/ui.js');
   assert.match(ui, /inviteFromHash\(location\.hash\)/);
   assert.match(ui, /acceptInvite\(inviteParsed\)/);
