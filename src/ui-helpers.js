@@ -521,6 +521,13 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.45.2',
+    summary:
+      'The app version now shows in small text at the bottom of ' +
+      'the home (Calc) page, so you can check it at a glance. ' +
+      'Tap it for Settings About and updates.'
+  },
+  {
     version: '4.45.1',
     summary:
       'Tester tidy-up: one name for everything (meal time, Log, ' +

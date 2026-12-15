@@ -7007,6 +7007,21 @@ function bindInstallAndUpdates() {
 function bindPwa() {
   const versionEl = $('aboutVersion');
   if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+  const homeVersionEl = $('homeVersion');
+  if (homeVersionEl) homeVersionEl.textContent = `v${APP_VERSION}`;
+  const homeVersionBtn = $('homeVersionBtn');
+  if (homeVersionBtn) {
+    homeVersionBtn.setAttribute(
+      'aria-label',
+      `GlycoBalance version v${APP_VERSION}. Open Settings About and updates.`
+    );
+    homeVersionBtn.addEventListener('click', async () => {
+      await switchTab('settings');
+      if (currentTab === 'settings') {
+        $('settings-about')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // If a new service worker takes over mid-session, reload once so the
     // page never runs a mix of old and new code. Only when this page was

@@ -283,6 +283,9 @@ test('version.json is in sync and the update check is wired safely', () => {
   ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
+  assert.match(html, /id="homeVersionBtn"[^>]*>GlycoBalance <span id="homeVersion">v/);
+  assert.match(ui, /homeVersionEl\.textContent = `v\$\{APP_VERSION\}`/);
+  assert.match(read('css/app.css'), /\.home-version\{[^}]*font-size:\.8em/);
   assert.match(html, /Check for updates/);
   assert.match(html, /every 15 minutes/);
 });

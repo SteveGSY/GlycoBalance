@@ -2903,7 +2903,10 @@ html[data-theme="dark"] .nav-btn[aria-selected="true"] svg{color:#082f49;stroke:
 html[data-text-size="extra-large"] .nav-label{font-size:.72rem;line-height:1.1}
 .toast{z-index:900}
 .ketone-guidance,.install-overlay{z-index:4000}
-.disclaimer-footer{margin-bottom:84px}
+.disclaimer-footer{margin-bottom:0}
+.home-version{display:block;width:100%;min-height:44px;margin:0 0 84px;padding:10px 12px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.8em;line-height:1.4;text-align:center;cursor:pointer}
+.home-version:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:10px}
+@media print{.home-version{display:none!important}}
 .privacy-back a{min-height:44px}
 html[data-text-size="extra-large"] body{font-size:1.15rem}
 .meal-window-range{font-size:.85em;opacity:.8}

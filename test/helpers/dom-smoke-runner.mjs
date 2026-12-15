@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const scenario = process.argv[2] || 'fresh';
+const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+const dom = new JSDOM(html, {
+  url: 'https://stevegsy.github.io/GlycoBalance/',
+  pretendToBeVisual: true
+});
+const { window } = dom;
+window.scrollTo = () => {};
+window.matchMedia = (query) => ({
+  matches: false, media: query,
+  addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}
+});
+window.fetch = async () => ({ ok: true, json: async () => ({ version: '0.0.0' }) });
+
+if (scenario === 'existing') {
+  const now = Date.now();
+  window.localStorage.setItem('glycobalance_state_v4', JSON.stringify({
+    version: 4,
+    settings: { targetBg: 6, dia: 3.5, roundStep: 0.5, roundingRule: 'down', scheduleMode: 'flat', flatIcr: 12, flatIsf: 3, slots: [] },
+    quickCarbs: [{ label: 'Snack', carbs: 15 }],
+    history: [{ id: 'smoke1', type: 'dose', timestamp: now - 3600000, bg: 7, carbs: 45, units: 4.5, updatedAt: now - 3600000 }]
+  }));
+  window.localStorage.setItem('glycobalance_install_v1', JSON.stringify({
+    firstRunSeenAt: now, setupCompletedAt: now, disclaimerAcknowledgedAt: now,
+    lastRemindedAt: now, updateSnoozedUntil: null, lastUpdateCheckedAt: now
+  }));
+  const b64 = (n) => Buffer.alloc(n, 7).toString('base64url');
+  window.localStorage.setItem('glycobalance_cloudsync_v1', JSON.stringify({
+    v: 1, enabled: true, role: 'owner', mainFileId: 'smoke-main-file-id',
+    glucoseFileId: 'smoke-glucose-file-id', familySalt: b64(16), masterKey: b64(32),
+    includeDexcom: true, canEdit: true, pending: false, lastSyncedAt: now - 60000, lastRevision: 1
+  }));
+  window.localStorage.setItem('glycobalance_age_mode', 'adult');
+}
+
+for (const key of ['window','document','localStorage','sessionStorage','navigator','location','history','MutationObserver','requestAnimationFrame','getComputedStyle','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','MouseEvent','NodeFilter','CSS','Blob','File','FileReader','FormData','URLSearchParams']) {
+  Object.defineProperty(globalThis, key, { value: key === 'window' ? window : window[key], configurable: true, writable: true });
+}
+globalThis.fetch = window.fetch;
+
+await import('../../src/ui.js');
+window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
+await new Promise((resolve) => setTimeout(resolve, 50));
+
+const doc = window.document;
+const result = {
+  scenario,
+  homeVersion: doc.getElementById('homeVersion')?.textContent,
+  familyPill: doc.getElementById('familySyncText')?.textContent,
+  setupVisible: !doc.getElementById('setupOverlay')?.hidden,
+  quickCarbs: doc.querySelectorAll('#quickCarbsRow button').length,
+  tabs: {}
+};
+for (const tab of ['data','log','settings','calc']) {
+  doc.getElementById(`tab-${tab}`).click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  result.tabs[tab] = !doc.getElementById(`view-${tab}`).hidden;
+}
+result.storedState = JSON.parse(window.localStorage.getItem('glycobalance_state_v4') || 'null');
+result.storedCloud = JSON.parse(window.localStorage.getItem('glycobalance_cloudsync_v1') || 'null');
+console.log(JSON.stringify(result));
+process.exit(0);

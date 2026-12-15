@@ -1,6 +1,6 @@
 {
   "name": "glycobalance",
-  "version": "4.45.1",
+  "version": "4.45.2",
   "private": true,
   "description": "UK insulin bolus calculator — offline-first PWA with optional encrypted family sync",
   "type": "module",
@@ -10,5 +10,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
   }
 }
