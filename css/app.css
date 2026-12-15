@@ -2448,3 +2448,60 @@ html[data-text-size="extra-large"] .brand h1 { flex-wrap: wrap; white-space: nor
 .cloud-test-fail { color: var(--status-hypo-text); font-weight: 600; }
 .cloud-test-skip, .cloud-test-running { opacity: 0.85; }
 #cloudTestClearBtn { margin-top: 8px; }
+
+/* 17. v4.38.1 phone layout: safe areas + aligned tab bar ---------------
+   viewport-fit=cover + black-translucent status bar means the page
+   draws under the iPhone status bar / Dynamic Island. On phones the
+   nav moves to the bottom, so the header is the first content and
+   must carry the top inset itself (it previously had only 12px,
+   so the time/status icons cut across the header). Insets are 0 on
+   Android/desktop, so nothing changes there. */
+.container {
+  padding-left: max(var(--space-4), env(safe-area-inset-left));
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+}
+/* Tab buttons: fixed icon row + fixed label row so every icon and
+   every label sits on the same baseline, selected or not, at any
+   text size. Equal columns that cannot be widened by content. */
+.nav-inner { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch; }
+.nav-btn {
+  display: grid;
+  grid-template-rows: 20px auto;
+  align-content: center;
+  justify-items: center;
+  row-gap: 3px;
+  height: 100%;
+  line-height: 1.15;
+}
+.nav-btn svg { display: block; width: 20px; height: 20px; align-self: center; }
+.nav-label {
+  display: block;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-align: center;
+}
+html[data-text-size="extra-large"] .nav-label { white-space: normal; }
+@media (max-width: 700px) {
+  .container {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+  .top-nav {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .nav-inner { padding: 6px 6px; }
+  .nav-btn {
+    grid-template-rows: 19px auto;
+    min-height: 56px;
+    padding: 6px 1px 5px;
+    row-gap: 2px;
+  }
+  .nav-btn svg { width: 19px; height: 19px; }
+  /* Sticky dose bar clears the tab bar (56px + nav padding/border)
+     plus the home-indicator inset; calc view keeps room for both. */
+  .sticky-dose { bottom: calc(env(safe-area-inset-bottom) + 82px); }
+  #view-calc { padding-bottom: calc(158px + env(safe-area-inset-bottom)); }
+}

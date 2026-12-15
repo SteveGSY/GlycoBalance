@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+// Stephen, 15 Dec 2026 (v4.38.0 on iPhone): "the bottom buttons are
+// misaligned and the app is too close to the top of the screen as the
+// time etc cuts it off". viewport-fit=cover + black-translucent draws
+// under the status bar; on phones the nav is at the bottom, so the
+// container/header must carry the top safe-area inset itself.
+test('phone container clears the status bar with safe-area insets', () => {
+  assert.match(html, /viewport-fit=cover/);
+  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  assert.match(phone, /\.container \{[^}]*padding-top: calc\(12px \+ env\(safe-area-inset-top\)\)/s);
+  assert.match(phone, /\.container \{[^}]*padding-left: max\(14px, env\(safe-area-inset-left\)\)/s);
+  assert.match(phone, /\.container \{[^}]*padding-right: max\(14px, env\(safe-area-inset-right\)\)/s);
+  assert.match(phone, /\.container \{[^}]*padding-bottom: calc\(104px \+ env\(safe-area-inset-bottom\)\)/s);
+  // Bottom tab bar itself keeps the home-indicator inset.
+  assert.match(css, /\.top-nav \{[^}]*padding-bottom: env\(safe-area-inset-bottom\)/s);
+});
+
+test('bottom tab buttons share icon and label baselines', () => {
+  // Six equal columns content cannot widen.
+  assert.match(css, /\.nav-inner \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); align-items: stretch; \}/);
+  // Fixed icon row + label row, centred, full height.
+  assert.match(css, /\.nav-btn \{[^}]*display: grid;[^}]*grid-template-rows: 20px auto;[^}]*align-content: center;[^}]*justify-items: center;[^}]*height: 100%;/s);
+  assert.match(css, /\.nav-btn svg \{ display: block; width: 20px; height: 20px;/);
+  assert.match(css, /\.nav-label \{[^}]*display: block;[^}]*line-height: 1\.15;[^}]*white-space: nowrap;/s);
+  // Every tab label is wrapped so the baseline rule applies to all six.
+  const labels = [...html.matchAll(/<span class="nav-label">(\w+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Calc', 'Data', 'Insights', 'Log', 'Sync', 'Settings']);
+  // Phone size: same structure, 19px icon row, 56px minimum target.
+  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  assert.match(phone, /\.nav-btn \{[^}]*grid-template-rows: 19px auto;[^}]*min-height: 56px;/s);
+});
+
+test('sticky dose bar clears tab bar plus safe area', () => {
+  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  assert.match(phone, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 82px\); \}/);
+  assert.match(phone, /#view-calc \{ padding-bottom: calc\(158px \+ env\(safe-area-inset-bottom\)\); \}/);
+});

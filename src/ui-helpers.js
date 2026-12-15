@@ -400,6 +400,13 @@ export function exampleChartSvg(kind = 'data') {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.38.1',
+    summary:
+      'Phone layout fix: the app header now sits clear of the iPhone ' +
+      'status bar (time and battery), and the bottom tab buttons are ' +
+      'evenly aligned.'
+  },
+  {
     version: '4.38.0',
     summary:
       'Sync fix, clearer sync choices and timestamps, bottom tab bar on phones, ' +

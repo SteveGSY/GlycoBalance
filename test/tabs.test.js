@@ -50,7 +50,7 @@ test('six tabs in order: Calc, Data, Insights, Log, Sync, Settings', () => {
   }
   assert.match(ui, /const TABS = \['calc', 'data', 'insights', 'log', 'sync', 'settings'\];/);
   // Tab bar fits six short labels across; targets stay 52px tall.
-  assert.match(css, /grid-template-columns: repeat\(6, 1fr\);/);
+  assert.match(css, /grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/);
   assert.match(css, /\.nav-btn \{[^}]*min-height: 52px;/s);
 });
 

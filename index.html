@@ -23,27 +23,27 @@
     <div class="nav-inner" role="tablist">
       <button class="nav-btn" role="tab" data-tab="calc" aria-selected="true" aria-controls="view-calc" id="tab-calc">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M8 16h2M14 12h2v4h-2z"/></svg>
-        Calc
+        <span class="nav-label">Calc</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="data" aria-selected="false" aria-controls="view-data" id="tab-data" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>
-        Data
+        <span class="nav-label">Data</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="insights" aria-selected="false" aria-controls="view-insights" id="tab-insights" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 12l2-2 2 2 3-3"/></svg>
-        Insights
+        <span class="nav-label">Insights</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="log" aria-selected="false" aria-controls="view-log" id="tab-log" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
-        Log
+        <span class="nav-label">Log</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="sync" aria-selected="false" aria-controls="view-sync" id="tab-sync" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
-        Sync
+        <span class="nav-label">Sync</span>
       </button>
       <button class="nav-btn" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings" id="tab-settings" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
-        Settings
+        <span class="nav-label">Settings</span>
       </button>
     </div>
   </nav>
@@ -67,7 +67,7 @@
             <span class="local-dot"></span>
             <span>Saved on this phone</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.38.0
+          <span class="local-pill" id="appVersion" title="App version">v4.38.1
           </span>
         </div>
       </div>
@@ -779,7 +779,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.38.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.38.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

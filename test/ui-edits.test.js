@@ -53,10 +53,10 @@ test('edit 1/13: tab switch scrolls to top; bottom tab bar on phones, top nav on
   assert.match(ui, /history\.replaceState\(null, '', '#' \+ tab\);\n  window\.scrollTo\(0, 0\);/);
   assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*\.top-nav \{[^}]*position: fixed;[^}]*bottom: 0;/);
   assert.match(css, /padding-bottom: env\(safe-area-inset-bottom\)/);
-  assert.match(css, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 76px\); \}/);
+  assert.match(css, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 82px\); \}/);
   // Labels kept for all six tabs.
   for (const label of ['Calc', 'Data', 'Insights', 'Log', 'Sync', 'Settings']) {
-    assert.match(html, new RegExp(`>\\s*${label}\\s*</button>`));
+    assert.match(html, new RegExp(`<span class=\"nav-label\">${label}</span>`));
   }
 });
 
@@ -147,7 +147,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.38\.0/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.38\.1/);
   assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -220,8 +220,9 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.38.0');
-  assert.match(CHANGELOG[0].summary, /Sync fix/);
+  assert.equal(CHANGELOG[0].version, '4.38.1');
+  assert.match(CHANGELOG[0].summary, /Phone layout fix/);
+  assert.match(CHANGELOG[1].summary, /Sync fix/);
   assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
   assert.match(html, /id="updateWhatsNew"/);
   assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);
