@@ -349,7 +349,7 @@ test('cloud: offline queue and token expiry status', () => {
 
 test('cloud: Drive client auth/offline errors and request shape', async () => {
   const noToken = new DriveClient({ fetchImpl: async () => { throw new Error('x'); }, getToken: () => null });
-  await assert.rejects(() => noToken.getMeta('file_1_abcdefgh'), /Sign in again/);
+  await assert.rejects(() => noToken.getMeta('file_1_abcdefgh'), /sign in again/);
   const unauthorized = new DriveClient({
     fetchImpl: async () => ({ status: 401, ok: false }),
     getToken: () => 'tok'
@@ -364,20 +364,30 @@ test('cloud: Drive client auth/offline errors and request shape', async () => {
   });
   await assert.rejects(
     () => offline.getMeta('file_1_abcdefgh'),
-    (err) => err.code === 'offline'
+    (err) => err.code === 'offline' && /check file/.test(err.detail)
   );
-  let seen = null;
+  const calls = [];
   const okClient = new DriveClient({
     fetchImpl: async (url, options) => {
-      seen = { url, options };
+      calls.push({ url, options });
       return { status: 200, ok: true, json: async () => ({ id: 'file_9_abcdefgh', name: 'GlycoBalance family sync', headRevisionId: 'r1' }) };
     },
     getToken: () => 'tok'
   });
   const created = await okClient.createFile('GlycoBalance family sync', '{"ciphertext":"x"}');
   assert.equal(created.id, 'file_9_abcdefgh');
-  assert.match(seen.url, /uploadType=multipart/);
-  assert.equal(seen.options.headers.Authorization, 'Bearer tok');
+  // Two plain JSON requests, no multipart/related (v4.37.1).
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /drive\/v3\/files\?fields=/);
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(JSON.parse(calls[0].options.body).name, 'GlycoBalance family sync');
+  assert.match(calls[1].url, /upload\/drive\/v3\/files\/file_9_abcdefgh\?uploadType=media/);
+  assert.equal(calls[1].options.method, 'PATCH');
+  for (const call of calls) {
+    assert.equal(call.options.headers.Authorization, 'Bearer tok');
+    assert.equal(call.options.credentials, 'omit');
+    assert.equal(call.options.mode, 'cors');
+  }
 });
 
 test('cloud: scope is drive.file only and UI/privacy are wired', () => {
@@ -401,4 +411,82 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /cloudsync\.js/);
   assert.match(sw, /privacy\.html/);
+});
+
+test('cloud: Drive client retries a transient network failure once', async () => {
+  let attempts = 0;
+  const flaky = new DriveClient({
+    fetchImpl: async () => {
+      attempts++;
+      if (attempts === 1) throw new TypeError('Load failed');
+      return { status: 200, ok: true, json: async () => ({ id: 'file_1_abcdefgh', name: 'x', headRevisionId: 'r1' }) };
+    },
+    getToken: () => 'tok',
+    retryDelayMs: 0
+  });
+  const meta = await flaky.getMeta('file_1_abcdefgh');
+  assert.equal(meta.id, 'file_1_abcdefgh');
+  assert.equal(attempts, 2);
+});
+
+test('cloud: HTTP failure carries step and status diagnostic, no token', async () => {
+  const failing = new DriveClient({
+    fetchImpl: async () => ({
+      status: 500, ok: false,
+      clone() { return { json: async () => ({ error: { status: 'INTERNAL' } }) }; }
+    }),
+    getToken: () => 'secret-token-value',
+    retryDelayMs: 0
+  });
+  await assert.rejects(
+    () => failing.updateFile('file_1_abcdefgh', '{}'),
+    (err) => err.code === 'http' && /upload file: HTTP 500 INTERNAL/.test(err.detail) &&
+      !err.detail.includes('secret-token-value') && !err.message.includes('secret-token-value')
+  );
+});
+
+test('cloud: setup resumes into created files instead of duplicating', async () => {
+  const drive = new MockDrive();
+  drive.findFilesByName = async (name) =>
+    [...drive.files.values()].filter((f) => f.name === name)
+      .map((f) => ({ id: f.id, name: f.name, modifiedTime: '2026-12-15T19:00:00Z' }));
+  const local = makeLocal({ entries: [dose('dose_a1', NOW - 1000)] });
+  let progress = null;
+  const realCreate = drive.createFile.bind(drive);
+  let failMain = true;
+  drive.createFile = async (name, text) => {
+    if (failMain && name === 'GlycoBalance family sync') {
+      failMain = false;
+      const err = new Error('Could not reach Google Drive.');
+      err.code = 'offline';
+      throw err;
+    }
+    return realCreate(name, text);
+  };
+  await assert.rejects(
+    () => createCloudFiles({
+      drive, passphrase: PASS, local, now: NOW,
+      onProgress: (p) => { progress = p; }
+    }),
+    /Could not reach/
+  );
+  assert.ok(progress.glucoseFileId);
+  assert.equal(progress.mainFileId, null);
+  assert.equal(drive.files.size, 1);
+  // Retry with the saved progress: glucose file reused, main created.
+  const state = await createCloudFiles({
+    drive, passphrase: PASS, local, now: NOW + 1000,
+    resume: progress, onProgress: (p) => { progress = p; }
+  });
+  assert.equal(state.enabled, true);
+  assert.equal(state.glucoseFileId, progress.glucoseFileId);
+  assert.equal(drive.files.size, 2);
+  // A further resume adopts by name and still creates nothing new.
+  const again = await createCloudFiles({
+    drive, passphrase: PASS, local, now: NOW + 2000,
+    resume: { familySalt: progress.familySalt, glucoseFileId: null, mainFileId: null }
+  });
+  assert.equal(again.mainFileId, state.mainFileId);
+  assert.equal(again.glucoseFileId, state.glucoseFileId);
+  assert.equal(drive.files.size, 2);
 });

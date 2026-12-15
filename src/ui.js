@@ -249,6 +249,7 @@ let cloudState = loadCloudState();
 let cloudToken = new CloudToken();
 let cloudBusy = false;
 let cloudError = null;
+let cloudErrorDetail = null;
 let cloudJoinPreview = null;
 let cloudSyncTimer = null;
 let cloudSettingsRenderedHash = null;
@@ -668,6 +669,8 @@ function disconnectDexcom() {
   cloudState = clearCloudState();
   cloudToken.clear();
   cloudError = null;
+  cloudErrorDetail = null;
+  saveCloudSetupProgress(null);
   cloudJoinPreview = null;
   cloudSettingsRenderedHash = null;
   dexcomReading = null;
@@ -3314,6 +3317,12 @@ function renderCloudSync() {
   });
   status.textContent = view.text;
   status.className = `share-note cloud-tone-${view.tone}`;
+  const detail = $('cloudErrorDetail');
+  if (detail) {
+    detail.hidden = !cloudErrorDetail;
+    detail.textContent = cloudErrorDetail
+      ? `Diagnostic (safe to screenshot): ${cloudErrorDetail}` : '';
+  }
   const off = $('cloudOffPanel');
   const on = $('cloudOnPanel');
   if (off) off.hidden = cloudState.enabled;
@@ -3339,16 +3348,53 @@ function renderCloudSync() {
   renderCloudSettingsReview();
 }
 
+const CLOUD_SETUP_KEY = 'glycobalance_cloudsync_setup_v1';
+
+function cloudErrorInfo(error, fallback) {
+  return {
+    message: error && error.message ? error.message : fallback,
+    detail: error && error.detail
+      ? `${error.code || 'error'} · ${error.detail}`
+      : (error && error.code ? String(error.code) : null)
+  };
+}
+
+function loadCloudSetupProgress() {
+  try {
+    const raw = localStorage.getItem(CLOUD_SETUP_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch { return null; }
+}
+
+function saveCloudSetupProgress(progress) {
+  try {
+    if (progress) localStorage.setItem(CLOUD_SETUP_KEY, JSON.stringify(progress));
+    else localStorage.removeItem(CLOUD_SETUP_KEY);
+  } catch { /* setup still works without resume */ }
+}
+
 function loadGoogleScript(src) {
   if (!googleScriptPromises[src]) {
     googleScriptPromises[src] = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = src;
       script.async = true;
-      script.onload = resolve;
-      script.onerror = () => {
+      const timer = setTimeout(() => {
         delete googleScriptPromises[src];
-        reject(new Error('Could not load Google sign-in. Check the connection and try again.'));
+        const error = new Error('Google sign-in took too long to load. Check the connection and try again.');
+        error.code = 'signin-load';
+        error.detail = 'loading Google sign-in script timed out';
+        reject(error);
+      }, 15000);
+      script.onload = () => { clearTimeout(timer); resolve(); };
+      script.onerror = () => {
+        clearTimeout(timer);
+        delete googleScriptPromises[src];
+        const error = new Error('Could not load Google sign-in. Check the connection and try again.');
+        error.code = 'signin-load';
+        error.detail = 'loading Google sign-in script failed';
+        reject(error);
       };
       document.head.append(script);
     });
@@ -3361,7 +3407,10 @@ async function requestGoogleToken({ interactive = false } = {}) {
   if (existing) return existing;
   await loadGoogleScript('https://accounts.google.com/gsi/client');
   if (!window.google?.accounts?.oauth2) {
-    throw new Error('Google sign-in is not available in this browser.');
+    const error = new Error('Google sign-in is not available in this browser.');
+    error.code = 'signin';
+    error.detail = 'Google sign-in library unavailable';
+    throw error;
   }
   if (!googleTokenClient) {
     googleTokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -3375,13 +3424,25 @@ async function requestGoogleToken({ interactive = false } = {}) {
           cloudToken.set(response.access_token, Number(response.expires_in));
           done.resolve(cloudToken.get());
         } else {
-          done.reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+          const error = new Error('Google sign-in did not finish. Tap Sync now and sign in again.');
+          error.code = 'signin';
+          error.detail = `sign-in: ${(response && (response.error || response.error_description)) || 'no token returned'}`;
+          done.reject(error);
         }
       },
-      error_callback: () => {
+      error_callback: (err) => {
         const done = googleTokenResolver;
         googleTokenResolver = null;
-        if (done) done.reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+        if (!done) return;
+        const type = err && err.type ? String(err.type) : 'unknown';
+        const error = new Error(type === 'popup_failed_to_open'
+          ? 'Google sign-in window could not open. Allow pop-ups for this site, or open GlycoBalance in Safari and sign in there.'
+          : type === 'popup_closed'
+            ? 'Google sign-in window was closed before finishing. Tap Sync now and try again.'
+            : 'Google sign-in did not finish. Tap Sync now and sign in again.');
+        error.code = 'signin';
+        error.detail = `sign-in: ${type}`;
+        done.reject(error);
       }
     });
   }
@@ -3389,9 +3450,12 @@ async function requestGoogleToken({ interactive = false } = {}) {
     googleTokenResolver = { resolve, reject };
     try {
       googleTokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
-    } catch {
+    } catch (err) {
       googleTokenResolver = null;
-      reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+      const error = new Error('Google sign-in could not start. Tap Sync now and try again.');
+      error.code = 'signin';
+      error.detail = `sign-in: ${(err && err.name) || 'start failed'}`;
+      reject(error);
     }
   });
 }
@@ -3411,12 +3475,13 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
   }
   cloudBusy = true;
   cloudError = null;
+  cloudErrorDetail = null;
   renderCloudSync();
   try {
     try {
       await requestGoogleToken({ interactive: false });
-    } catch {
-      if (!interactive) throw new Error('Sign in again to sync. Your log on this phone is safe.');
+    } catch (silentError) {
+      if (!interactive) throw silentError;
       await requestGoogleToken({ interactive: true });
     }
     const summary = await syncCloudOnce({
@@ -3425,7 +3490,12 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
       getLocal: cloudLocalSnapshot,
       applyLocal: applyCloudLocal
     });
-    if (summary.glucoseError) cloudError = summary.glucoseError;
+    if (summary.glucoseError) {
+      cloudError = summary.glucoseError;
+      cloudErrorDetail = summary.glucoseErrorDetail || null;
+    } else {
+      cloudErrorDetail = null;
+    }
     persistCloud();
     if (announce && !summary.glucoseError) {
       toast(summary.viewOnly
@@ -3436,7 +3506,9 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
   } catch (error) {
     if (error && error.code === 'auth') cloudToken.clear();
     cloudState.pending = true;
-    cloudError = error && error.message ? error.message : 'Cloud sync failed. Changes stay queued on this phone.';
+    const info = cloudErrorInfo(error, 'Cloud sync failed. Changes stay queued on this phone.');
+    cloudError = info.message;
+    cloudErrorDetail = info.detail;
     persistCloud();
     if (announce) toast(cloudError, 'error');
     return false;
@@ -3462,7 +3534,11 @@ async function setupCloudSync() {
   try {
     await requestGoogleToken({ interactive: true });
   } catch (error) {
-    toast(error.message, 'error');
+    const info = cloudErrorInfo(error, 'Google sign-in did not finish.');
+    cloudError = info.message;
+    cloudErrorDetail = info.detail;
+    renderCloudSync();
+    toast(info.message, 'error');
     return;
   }
   const prompt = await promptPassphrase({
@@ -3482,20 +3558,27 @@ async function setupCloudSync() {
   if (prompt.action !== 'ok') return;
   cloudBusy = true;
   cloudError = null;
+  cloudErrorDetail = null;
   renderCloudSync();
   try {
     cloudState = await createCloudFiles({
       drive: cloudDrive(),
       passphrase: prompt.passphrase,
       local: cloudLocalSnapshot(),
-      includeDexcom: false
+      includeDexcom: false,
+      resume: loadCloudSetupProgress(),
+      onProgress: saveCloudSetupProgress
     });
+    saveCloudSetupProgress(null);
     persistCloud();
     toast('Cloud sync is on. Share both files in Drive with family, then they tap Join.');
     switchTab('sync');
   } catch (error) {
     if (error && error.code === 'auth') cloudToken.clear();
-    toast(error && error.message ? error.message : 'Cloud sync setup failed.', 'error');
+    const info = cloudErrorInfo(error, 'Cloud sync setup failed.');
+    cloudError = `${info.message} Tap Set up again to resume — files already created will be reused, not duplicated.`;
+    cloudErrorDetail = info.detail;
+    toast(info.message, 'error');
   } finally {
     cloudBusy = false;
     renderCloudSync();
@@ -3819,6 +3902,8 @@ async function disconnectCloudSync() {
   cloudState = clearCloudState();
   cloudToken.clear();
   cloudError = null;
+  cloudErrorDetail = null;
+  saveCloudSetupProgress(null);
   cloudJoinPreview = null;
   cloudSettingsRenderedHash = null;
   const panel = $('cloudJoinPreview');
@@ -3838,7 +3923,9 @@ function bindCloudSync() {
       renderCloudSync();
       runCloudSync({ announce: true });
     } catch (error) {
-      cloudError = error.message;
+      const info = cloudErrorInfo(error, 'Google sign-in did not finish.');
+      cloudError = info.message;
+      cloudErrorDetail = info.detail;
       renderCloudSync();
     }
   });
@@ -4282,6 +4369,8 @@ async function clearAll() {
   cloudState = clearCloudState();
   cloudToken.clear();
   cloudError = null;
+  cloudErrorDetail = null;
+  saveCloudSetupProgress(null);
   cloudJoinPreview = null;
   cloudSettingsRenderedHash = null;
   dexcomReading = null;

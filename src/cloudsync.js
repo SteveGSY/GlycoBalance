@@ -513,68 +513,112 @@ export function mergeCloudGlucose(local, incoming, now = Date.now()) {
 /* ------------------------------------------------------------ Drive client */
 
 export class CloudDriveError extends Error {
-  constructor(message, code) {
+  constructor(message, code, detail = null) {
     super(message);
     this.code = code;
+    // Small screenshot-safe diagnostic (step, HTTP status, browser
+    // error name). Never contains tokens, passphrase or file content.
+    this.detail = detail;
   }
 }
+
+const cleanDetail = (v) =>
+  typeof v === 'string' ? v.replace(/[^A-Za-z0-9 _.:/-]/g, '').slice(0, 120) : null;
 
 /**
  * Minimal Drive REST client (drive.file scope). fetch and the token
  * are injected so the whole sync engine is testable with a mock.
+ *
+ * Browser notes (v4.37.1): Google's Drive endpoints answer CORS
+ * preflights for this origin, including the upload host, so a thrown
+ * fetch is a network/browser failure, not a CORS refusal we can see.
+ * To keep every request as plain as possible, file creation is two
+ * ordinary JSON requests (create metadata, then media upload) rather
+ * than one multipart/related request, which is the most exotic
+ * request shape here and the hardest for mobile Safari to swallow.
+ * Network failures retry once; every failure carries a diagnostic
+ * detail naming the step so a screenshot pinpoints where it broke.
  */
 export class DriveClient {
-  constructor({ fetchImpl = globalThis.fetch, getToken }) {
+  constructor({ fetchImpl = globalThis.fetch, getToken, timeoutMs = 30000, retryDelayMs = 800 }) {
     this.fetchImpl = fetchImpl;
     this.getToken = getToken;
+    this.timeoutMs = timeoutMs;
+    this.retryDelayMs = retryDelayMs;
   }
 
-  async request(url, options = {}) {
+  async request(url, options = {}, step = 'drive') {
     const token = this.getToken ? this.getToken() : null;
     if (!token) {
-      throw new CloudDriveError('Sign in again to sync. Your log on this phone is safe.', 'auth');
-    }
-    let response;
-    try {
-      response = await this.fetchImpl(url, {
-        ...options,
-        headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
-      });
-    } catch {
       throw new CloudDriveError(
-        'Could not reach Google Drive. Changes stay queued on this phone.',
-        'offline'
-      );
+        'Google sign-in did not finish, so Drive was not contacted. Tap Sync now and sign in again.',
+        'auth', `${step}: no token`);
     }
-    if (response.status === 401) {
-      throw new CloudDriveError('Sign in again to sync. Your log on this phone is safe.', 'auth');
-    }
-    if (response.status === 404) {
-      throw new CloudDriveError(
-        'The family sync file was not found in Google Drive. It may have been deleted or unshared.',
-        'not-found'
-      );
-    }
-    if (response.status === 403) {
-      throw new CloudDriveError(
-        'Google Drive refused access to the family sync file. Check the file is still shared with this Google account.',
-        'forbidden'
-      );
-    }
-    if (!response.ok) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt && this.retryDelayMs) {
+        await new Promise((r) => setTimeout(r, this.retryDelayMs));
+      }
+      let response;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller && this.timeoutMs
+        ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
+      try {
+        response = await this.fetchImpl(url, {
+          ...options,
+          mode: 'cors',
+          credentials: 'omit',
+          cache: 'no-store',
+          ...(controller ? { signal: controller.signal } : {}),
+          headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+        });
+      } catch (error) {
+        lastError = error;
+        continue; // one retry for a transient network/browser failure
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (response.ok) return response;
+      let googleReason = '';
+      try {
+        const body = await response.clone().json();
+        googleReason = cleanDetail(body?.error?.status || body?.error?.errors?.[0]?.reason || '') || '';
+      } catch { /* body not JSON */ }
+      const detail = `${step}: HTTP ${response.status}${googleReason ? ` ${googleReason}` : ''}`;
+      if (response.status === 401) {
+        throw new CloudDriveError(
+          'Google sign-in expired. Tap Sync now and sign in again — your log on this phone is safe.',
+          'auth', detail);
+      }
+      if (response.status === 404) {
+        throw new CloudDriveError(
+          'The family sync file was not found in Google Drive. It may have been deleted or unshared.',
+          'not-found', detail);
+      }
+      if (response.status === 403) {
+        throw new CloudDriveError(
+          'Google Drive refused access to the family sync file. Check the file is still shared with this Google account.',
+          'forbidden', detail);
+      }
       throw new CloudDriveError(
         `Google Drive sync failed (HTTP ${response.status}). Changes stay queued on this phone.`,
-        'http'
-      );
+        'http', detail);
     }
-    return response;
+    const timedOut = lastError && lastError.name === 'AbortError';
+    throw new CloudDriveError(
+      timedOut
+        ? 'Google Drive took too long to answer. Changes stay queued on this phone — try again on a better connection.'
+        : 'Could not reach Google Drive. Changes stay queued on this phone. ' +
+          'If this keeps happening, check the connection, turn off any content blocker/VPN for this site, and try again.',
+      timedOut ? 'timeout' : 'offline',
+      `${step}: ${cleanDetail(lastError?.name || 'network error') || 'network error'} after 2 attempts`);
   }
 
   async getMeta(fileId) {
     const fields = encodeURIComponent('id,name,headRevisionId,modifiedTime,capabilities(canEdit)');
     const response = await this.request(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}`
-    );
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}`,
+      {}, 'check file');
     const meta = await response.json();
     return {
       id: meta.id,
@@ -587,27 +631,42 @@ export class DriveClient {
 
   async downloadText(fileId) {
     const response = await this.request(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`
-    );
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+      {}, 'download file');
     return response.text();
   }
 
-  async createFile(name, text) {
-    const boundary = `glycobalance-${Math.random().toString(36).slice(2)}`;
-    const body =
-      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
-      `${JSON.stringify({ name, mimeType: 'application/json' })}\r\n` +
-      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`;
+  /** App-created files with this exact name (setup resume/adoption). */
+  async findFilesByName(name) {
+    const q = encodeURIComponent(`name = '${String(name).replace(/'/g, "")}' and trashed = false`);
+    const fields = encodeURIComponent('files(id,name,modifiedTime)');
     const response = await this.request(
-      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,headRevisionId',
+      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&spaces=drive&pageSize=10`,
+      {}, 'find sync files');
+    const body = await response.json();
+    return (body.files || []).filter((f) => f && f.id);
+  }
+
+  async createFile(name, text) {
+    // Two plain requests instead of multipart/related (see class note).
+    const created = await this.request(
+      'https://www.googleapis.com/drive/v3/files?fields=id,name,headRevisionId',
       {
         method: 'POST',
-        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-        body
-      }
-    );
-    const meta = await response.json();
-    return { id: meta.id, name: meta.name || name, headRevisionId: meta.headRevisionId || null, canEdit: true };
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, mimeType: 'application/json' })
+      },
+      'create file');
+    const meta = await created.json();
+    try {
+      const uploaded = await this.updateFile(meta.id, text);
+      return { ...uploaded, name: uploaded.name || name };
+    } catch (error) {
+      // The empty file exists; hand its ID back so setup can resume
+      // into it instead of creating a duplicate on retry.
+      if (error && typeof error === 'object') error.fileId = meta.id;
+      throw error;
+    }
   }
 
   async updateFile(fileId, text) {
@@ -617,8 +676,8 @@ export class DriveClient {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: text
-      }
-    );
+      },
+      'upload file');
     const meta = await response.json();
     return { id: meta.id, name: meta.name || '', headRevisionId: meta.headRevisionId || null, canEdit: true };
   }
@@ -770,6 +829,7 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       await syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, masterSecret, now, cryptoImpl });
     } catch (error) {
       summary.glucoseError = error && error.message ? error.message : 'Glucose history sync failed.';
+      summary.glucoseErrorDetail = error && error.detail ? `${error.code || 'error'} · ${error.detail}` : null;
       cloudState.pending = true;
       cloudState.lastSyncedAt = now;
       return summary;
@@ -827,28 +887,81 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
  * Create the two encrypted files for a first phone. Returns the new
  * cloud state (caller persists it). The glucose file is created
  * first so the main file can carry its ID for joining phones.
+ *
+ * Idempotent setup (v4.37.1): `resume` carries progress from a
+ * previous attempt on this phone ({familySalt, glucoseFileId,
+ * mainFileId}) and `onProgress` is called as each piece lands, so a
+ * failure halfway resumes into the same files instead of orphaning
+ * or duplicating them. When resuming without a file ID (the create
+ * may have succeeded server-side while its response was lost), an
+ * existing app-created file with the sync name is adopted and
+ * overwritten. Adoption only happens on a resumed setup, never on a
+ * fresh one, so a family member tapping Set up cannot silently take
+ * over the family's files.
  */
-export async function createCloudFiles({ drive, passphrase, local, includeDexcom = false, now = Date.now(), cryptoImpl = globalThis.crypto }) {
+export async function createCloudFiles({
+  drive, passphrase, local, includeDexcom = false,
+  resume = null, onProgress = null,
+  now = Date.now(), cryptoImpl = globalThis.crypto
+}) {
   const strength = passphraseStrength(passphrase);
   if (!strength.ok) throw new Error(strength.label);
-  const familySalt = newFamilySalt(cryptoImpl);
-  const masterSecret = await deriveMasterSecret(passphrase, familySalt, cryptoImpl);
+  const progress = {
+    familySalt: resume && resume.familySalt ? resume.familySalt : newFamilySalt(cryptoImpl),
+    glucoseFileId: resume && cleanFileId(resume.glucoseFileId),
+    mainFileId: resume && cleanFileId(resume.mainFileId)
+  };
+  const report = () => { if (onProgress) onProgress({ ...progress }); };
+  report();
+  const masterSecret = await deriveMasterSecret(passphrase, progress.familySalt, cryptoImpl);
+
+  const putFile = async (name, text, key) => {
+    if (progress[key]) {
+      try {
+        return await drive.updateFile(progress[key], text);
+      } catch (error) {
+        if (!error || error.code !== 'not-found') throw error;
+        progress[key] = null; // file was deleted; recreate below
+      }
+    }
+    if (resume && typeof drive.findFilesByName === 'function') {
+      const found = await drive.findFilesByName(name);
+      if (found.length) {
+        const adopted = found.slice().sort((a, b) =>
+          String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')))[0];
+        progress[key] = adopted.id;
+        report();
+        return drive.updateFile(adopted.id, text);
+      }
+    }
+    try {
+      const created = await drive.createFile(name, text);
+      progress[key] = created.id;
+      report();
+      return created;
+    } catch (error) {
+      if (error && cleanFileId(error.fileId)) {
+        progress[key] = error.fileId;
+        report();
+      }
+      throw error;
+    }
+  };
+
   const glucoseEnvelope = await encryptCloudEnvelope(
     {
       kind: 'glucose',
       plaintext: buildCloudGlucosePlaintext(local.glucose, { now, deviceId: local.syncState.deviceId }),
       masterSecret,
-      familySalt,
+      familySalt: progress.familySalt,
       deviceId: local.syncState.deviceId,
       revision: 1,
       now
     },
     cryptoImpl
   );
-  const glucoseFile = await drive.createFile(
-    CLOUD_GLUCOSE_FILE_NAME,
-    JSON.stringify(glucoseEnvelope)
-  );
+  const glucoseFile = await putFile(
+    CLOUD_GLUCOSE_FILE_NAME, JSON.stringify(glucoseEnvelope), 'glucoseFileId');
   const built = buildCloudMainPlaintext(local, {
     now,
     dexcomLogin: includeDexcom ? local.dexcomLogin : null,
@@ -859,20 +972,21 @@ export async function createCloudFiles({ drive, passphrase, local, includeDexcom
       kind: 'main',
       plaintext: built.plaintext,
       masterSecret,
-      familySalt,
+      familySalt: progress.familySalt,
       deviceId: local.syncState.deviceId,
       revision: 1,
       now
     },
     cryptoImpl
   );
-  const mainFile = await drive.createFile(CLOUD_MAIN_FILE_NAME, JSON.stringify(mainEnvelope));
+  const mainFile = await putFile(
+    CLOUD_MAIN_FILE_NAME, JSON.stringify(mainEnvelope), 'mainFileId');
   return normalizeCloudState({
     enabled: true,
     role: 'owner',
     mainFileId: mainFile.id,
     glucoseFileId: glucoseFile.id,
-    familySalt,
+    familySalt: progress.familySalt,
     masterKey: b64urlEncode(masterSecret),
     includeDexcom: includeDexcom === true,
     canEdit: true,

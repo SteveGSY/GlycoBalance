@@ -64,7 +64,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.37.0
+          <span class="local-pill" id="appVersion" title="App version">v4.37.1
           </span>
         </div>
       </div>
@@ -380,6 +380,7 @@
           <span>Family cloud sync</span>
         </div>
         <p class="share-note" id="cloudStatus" role="status"></p>
+        <p class="note-text" id="cloudErrorDetail" hidden></p>
         <div id="cloudOffPanel">
           <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
           <button type="button" class="btn-primary" id="cloudSetupBtn">Set up cloud sync on this phone</button>
@@ -636,7 +637,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.37.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.37.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
