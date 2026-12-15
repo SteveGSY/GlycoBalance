@@ -521,6 +521,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.47.0',
+    summary:
+      'Optional biometric parent unlock: in Child mode Settings and Sync can unlock with Face ID or fingerprint where the phone supports it. The parent PIN always works as a fallback, and biometric data never leaves the phone.'
+  },
+  {
     version: '4.46.0',
     summary:
       'Clearer dose card: it now says Entered glucose and carbs and No dose yet, so the summary does not look like more boxes to fill in. Settings sections are grouped as Doses, Display, Sharing and data, and About. Insights headings use plainer words first.'

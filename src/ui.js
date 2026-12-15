@@ -229,6 +229,7 @@ import {
 } from './state.js';
 import { agePrompt, ageYears, applyWording, exampleConfirmLabel, loadAgeMode, loadAgePrefs, normalizeAgeMode, plainText, safetyLead, saveAgeMode, saveAgePrefs } from './wording.js';
 import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
+import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -260,7 +261,9 @@ function askParentPin(){
   return new Promise((resolve)=>{
     const d=$('pinDialog'); if(!d||typeof d.showModal!=='function'){resolve(false);return;}
     $('pinInput').value=''; setText('pinError',''); setText('pinForgot','');
-    const done=(v)=>{d.close();$('pinOk').onclick=null;$('pinCancel').onclick=null;resolve(v);};
+    const bioBtn=$('pinBiometricBtn'); if(bioBtn) bioBtn.hidden=!hasBiometric();
+    const done=(v)=>{d.close();$('pinOk').onclick=null;$('pinCancel').onclick=null;const b=$('pinBiometricBtn'); if(b)b.onclick=null;resolve(v);};
+    const bioBtn2=$('pinBiometricBtn'); if(bioBtn2) bioBtn2.onclick=async()=>{ if(await unlockWithBiometric()){parentUnlockedUntil=Date.now()+5*60*1000;done(true);} else setText('pinError','Biometric unlock did not work — enter the parent PIN.'); };
     $('pinCancel').onclick=()=>done(false);
     $('pinForgotBtn').onclick=()=>setText('pinForgot',FORGOT_PIN_TEXT);
     $('pinOk').onclick=async()=>{ if(await verifyPin($('pinInput').value)){parentUnlockedUntil=Date.now()+5*60*1000;done(true);} else setText('pinError','Wrong PIN — try again.'); };
@@ -277,7 +280,10 @@ function refreshWording() {
 function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); agePrefs=loadAgePrefs(); refreshWording(); }
 function renderAgeSettings(){ const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
   const age=ageYears(agePrefs.dob); setText('ageDobNote', age===null?'':`Age ${age}.`);
-  setText('parentPinStatus', hasPin()?'Parent PIN is set. Settings and Sync ask for it in Child mode.':'No parent PIN set yet.'); }
+  setText('parentPinStatus', hasPin()?'Parent PIN is set. Settings and Sync ask for it in Child mode.':'No parent PIN set yet.');
+  biometricAvailable().then((available)=>{ const b=$('parentBiometricBtn'); const n=$('parentBiometricNote');
+    if(b){ b.hidden=!available; b.textContent=hasBiometric()?'Biometric unlock is on — tap to set up again':'Use Face ID / fingerprint to unlock'; }
+    if(n) n.hidden=!available; }).catch(()=>{}); }
 async function maybeAgePrompt(){ const kind=agePrompt(agePrefs); if(!kind) return;
   const adult=await confirmAction({title:kind==='adult-18'?'Turn Child mode off?':'Try adult wording?',
    body:kind==='adult-18'?'You are 18 or over. Switch this phone to Adult wording? You can change back anytime in Settings, or keep simple wording.':'You are 13 or over. Adult wording is available. Switch now, or keep simple Child wording? You can change anytime in Settings.',
@@ -5951,6 +5957,12 @@ function bindSettings() {
     agePrefs=saveAgePrefs(agePrefs); renderAgeSettings(); maybeAgePrompt();
   });
   $('keepSimpleToggle')?.addEventListener('change',(e)=>{agePrefs.keepSimple=e.target.checked;agePrefs=saveAgePrefs(agePrefs);toast(e.target.checked?'Simple wording will stay at any age':'Age offers turned back on');});
+  $('parentBiometricBtn')?.addEventListener('click', async ()=>{
+    if(!hasPin()){toast('Set a parent PIN first — biometric is an extra, PIN is the fallback','error');return;}
+    if(Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
+    if(await enrolBiometric()){parentUnlockedUntil=Date.now()+5*60*1000;renderAgeSettings();toast('Biometric unlock is on');}
+    else toast('Biometric setup did not finish — parent PIN still works','error');
+  });
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
     const pin=$('parentPinInput').value;
     if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
