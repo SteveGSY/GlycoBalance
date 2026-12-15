@@ -529,7 +529,7 @@ const cleanDetail = (v) =>
  * Minimal Drive REST client (drive.file scope). fetch and the token
  * are injected so the whole sync engine is testable with a mock.
  *
- * Browser notes (v4.37.1): Google's Drive endpoints answer CORS
+ * Browser notes (v4.37.2): Google's Drive endpoints answer CORS
  * preflights for this origin, including the upload host, so a thrown
  * fetch is a network/browser failure, not a CORS refusal we can see.
  * To keep every request as plain as possible, file creation is two
@@ -888,7 +888,7 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
  * cloud state (caller persists it). The glucose file is created
  * first so the main file can carry its ID for joining phones.
  *
- * Idempotent setup (v4.37.1): `resume` carries progress from a
+ * Idempotent setup (v4.37.2): `resume` carries progress from a
  * previous attempt on this phone ({familySalt, glucoseFileId,
  * mainFileId}) and `onProgress` is called as each piece lands, so a
  * failure halfway resumes into the same files instead of orphaning
@@ -913,7 +913,57 @@ export async function createCloudFiles({
   };
   const report = () => { if (onProgress) onProgress({ ...progress }); };
   report();
-  const masterSecret = await deriveMasterSecret(passphrase, progress.familySalt, cryptoImpl);
+  let masterSecret = await deriveMasterSecret(passphrase, progress.familySalt, cryptoImpl);
+
+  // A previous setup attempt (e.g. v4.37.0, before progress was
+  // saved on the phone) may have created a file server-side even
+  // though the phone saw a network error. Before creating anything
+  // on a fresh setup, look for existing sync files: adopt ones the
+  // entered passphrase unlocks, and refuse to overwrite a main file
+  // it cannot unlock (that is a working family sync — join it, or
+  // use its original passphrase). A lone glucose file with no main
+  // file is not a working sync, so it is reused rather than leaving
+  // a same-named duplicate to confuse the Picker later.
+  if (!resume && typeof drive.findFilesByName === 'function') {
+    const tryUnlock = async (fileId, kind) => {
+      try {
+        const envelope = parseCloudEnvelopeText(await drive.downloadText(fileId), kind);
+        const candidate = await deriveMasterSecret(passphrase, envelope.familySalt, cryptoImpl);
+        await decryptCloudEnvelope(envelope, candidate, cryptoImpl);
+        return { envelope, masterSecret: candidate };
+      } catch { return null; }
+    };
+    const existingMain = await drive.findFilesByName(CLOUD_MAIN_FILE_NAME);
+    if (existingMain.length) {
+      const unlocked = await tryUnlock(existingMain[0].id, 'main');
+      if (!unlocked) {
+        throw new Error(
+          'Family sync files already exist in this Google Drive, but that passphrase ' +
+          'did not unlock them. Use Join family cloud sync instead, or set up with the ' +
+          'original family passphrase. Nothing was overwritten.');
+      }
+      progress.familySalt = unlocked.envelope.familySalt;
+      masterSecret = unlocked.masterSecret;
+      progress.mainFileId = existingMain[0].id;
+      report();
+    }
+    if (!progress.glucoseFileId) {
+      const existingGlucose = await drive.findFilesByName(CLOUD_GLUCOSE_FILE_NAME);
+      if (existingGlucose.length) {
+        const unlocked = await tryUnlock(existingGlucose[0].id, 'glucose');
+        if (unlocked && !progress.mainFileId) {
+          // Lone glucose file from a failed setup: adopt its salt so
+          // the pair shares one passphrase derivation.
+          progress.familySalt = unlocked.envelope.familySalt;
+          masterSecret = unlocked.masterSecret;
+        }
+        if (unlocked || !progress.mainFileId) {
+          progress.glucoseFileId = existingGlucose[0].id;
+          report();
+        }
+      }
+    }
+  }
 
   const putFile = async (name, text, key) => {
     if (progress[key]) {

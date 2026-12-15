@@ -376,7 +376,7 @@ test('cloud: Drive client auth/offline errors and request shape', async () => {
   });
   const created = await okClient.createFile('GlycoBalance family sync', '{"ciphertext":"x"}');
   assert.equal(created.id, 'file_9_abcdefgh');
-  // Two plain JSON requests, no multipart/related (v4.37.1).
+  // Two plain JSON requests, no multipart/related (v4.37.2).
   assert.equal(calls.length, 2);
   assert.match(calls[0].url, /drive\/v3\/files\?fields=/);
   assert.equal(calls[0].options.method, 'POST');
@@ -488,5 +488,60 @@ test('cloud: setup resumes into created files instead of duplicating', async () 
   });
   assert.equal(again.mainFileId, state.mainFileId);
   assert.equal(again.glucoseFileId, state.glucoseFileId);
+  assert.equal(drive.files.size, 2);
+});
+
+test('cloud: Android Chrome/PWA compatible — standard APIs, no platform sniffing', () => {
+  const cloud = readFileSync(new URL('../src/cloudsync.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  // Sync engine: no user-agent/platform branching at all.
+  assert.doesNotMatch(cloud, /userAgent|navigator\.platform|iPhone|Android/);
+  // GIS token client + Picker are the standard cross-platform web
+  // flows (Android Chrome popup/tab and iOS Safari alike); Picker
+  // gets an explicit origin, which embedded/Android contexts need.
+  assert.match(ui, /initTokenClient/);
+  assert.match(ui, /setOrigin\(window\.location\.origin\)/);
+  assert.match(ui, /MULTISELECT_ENABLED/);
+  // Drive calls are plain fetch with standard options only.
+  assert.match(cloud, /credentials: 'omit'/);
+  assert.doesNotMatch(cloud, /multipart\/related; boundary/);
+  // Cloud card buttons are full-width with 48px link targets, fine
+  // at Android widths (360px+) as well as iPhone widths.
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /#cloudSyncCard \.btn-primary,[\s\S]*?width: 100%/);
+  assert.match(css, /\.cloud-link-btn \{[\s\S]*?min-height: 48px/);
+});
+
+test('cloud: fresh setup adopts lone glucose file from a failed attempt', async () => {
+  const drive = new MockDrive();
+  drive.findFilesByName = async (name) =>
+    [...drive.files.values()].filter((f) => f.name === name)
+      .map((f) => ({ id: f.id, name: f.name, modifiedTime: '2026-12-15T19:00:00Z' }));
+  const local = makeLocal({ entries: [dose('dose_a1', NOW - 1000)] });
+  // Simulate v4.37.0 failure: glucose created server-side, main not,
+  // no progress saved on the phone.
+  const first = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW });
+  drive.files.delete(first.mainFileId);
+  assert.equal(drive.files.size, 1);
+  const retry = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW + 1000 });
+  assert.equal(retry.glucoseFileId, first.glucoseFileId);
+  assert.equal(drive.files.size, 2);
+});
+
+test('cloud: fresh setup refuses to overwrite existing family files', async () => {
+  const drive = new MockDrive();
+  drive.findFilesByName = async (name) =>
+    [...drive.files.values()].filter((f) => f.name === name)
+      .map((f) => ({ id: f.id, name: f.name, modifiedTime: '2026-12-15T19:00:00Z' }));
+  const local = makeLocal({});
+  await createCloudFiles({ drive, passphrase: PASS, local, now: NOW });
+  await assert.rejects(
+    () => createCloudFiles({ drive, passphrase: 'a different passphrase', local, now: NOW + 1000 }),
+    /already exist.*Nothing was overwritten/s
+  );
+  assert.equal(drive.files.size, 2);
+  // Same passphrase re-setup adopts and overwrites its own files.
+  const again = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW + 2000 });
+  assert.equal(again.enabled, true);
   assert.equal(drive.files.size, 2);
 });

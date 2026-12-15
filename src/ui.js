@@ -3604,6 +3604,7 @@ async function pickDriveFiles({ multi = true } = {}) {
     const builder = new window.google.picker.PickerBuilder()
       .addView(view)
       .setOAuthToken(token)
+      .setOrigin(window.location.origin)
       .setDeveloperKey(GOOGLE_API_KEY)
       .setAppId(GOOGLE_APP_ID)
       .setTitle(multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
