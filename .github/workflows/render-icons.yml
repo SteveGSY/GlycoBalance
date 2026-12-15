@@ -1,0 +1,51 @@
+name: Render app icons
+on:
+  push:
+    paths:
+      - "icons/icon.svg"
+      - ".github/workflows/render-icons.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow
+        run: python3 -m pip install --quiet pillow
+      - name: Render PNG icons
+        run: |
+          python3 - <<'EOF'
+          from PIL import Image, ImageDraw
+          INK = (11, 46, 42)
+          MINT = (25, 227, 162)
+          PALE = (234, 255, 248)
+          def render(size, path):
+              s = size / 512
+              im = Image.new("RGB", (size, size), INK)
+              d = ImageDraw.Draw(im, "RGBA")
+              def rr(x, y, w, h, r, fill):
+                  d.rounded_rectangle([x*s, y*s, (x+w)*s, (y+h)*s], radius=r*s, fill=fill)
+              rr(72, 150, 150, 18, 9, PALE + (217,))
+              rr(72, 344, 230, 18, 9, PALE + (115,))
+              rr(72, 244, 368, 24, 12, MINT + (255,))
+              cx, cy = 296*s, 256*s
+              d.ellipse([cx-63*s, cy-63*s, cx+63*s, cy+63*s], fill=INK + (255,))
+              d.ellipse([cx-41*s, cy-41*s, cx+41*s, cy+41*s], fill=MINT + (255,))
+              im.save(path)
+          render(512, "icons/icon-512.png")
+          render(192, "icons/icon-192.png")
+          print("icons rendered")
+          EOF
+      - name: Commit refreshed icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/icon-192.png icons/icon-512.png
+          if git diff --cached --quiet; then
+            echo "Icons already up to date"
+          else
+            git commit -m "Refresh home-screen PNG icons to balance-line identity"
+            git push
+          fi
