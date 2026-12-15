@@ -106,6 +106,7 @@ import {
 } from './install.js';
 import { APP_VERSION } from './version.js';
 import {
+  doseCardState,
   doseLogState,
   exampleChartSvg,
   familySyncStatusText,
@@ -2405,6 +2406,27 @@ function recalculate() {
   const hasGlucose = num($('bgInput')?.value) !== null;
   const hasCarbs = num($('carbsInput')?.value) !== null;
   const noInputs = !hasGlucose && !hasCarbs;
+  // Entered-so-far chips + hide breakdown/ratio clutter until
+  // glucose or carbs are entered (Stephen: dash rows looked like
+  // fields to fill in).
+  const cardState = doseCardState({
+    glucose: num($('bgInput')?.value),
+    carbs: num($('carbsInput')?.value)
+  });
+  const gChip = $('doseEnteredGlucose');
+  if (gChip) {
+    gChip.textContent = cardState.glucoseChip;
+    gChip.classList.toggle('is-missing', !cardState.hasGlucose);
+  }
+  const cChip = $('doseEnteredCarbs');
+  if (cChip) {
+    cChip.textContent = cardState.carbsChip;
+    cChip.classList.toggle('is-missing', !cardState.hasCarbs);
+  }
+  const breakdown = $('doseBreakdown');
+  if (breakdown) breakdown.hidden = !cardState.showBreakdown;
+  const detail = $('mealWindowDetail');
+  if (detail) detail.hidden = !cardState.showBreakdown;
   setText('mealUnitsCell', noInputs ? '—' : `${result.mealUnits.toFixed(2)} U`);
   setText(
     'correctionUnitsCell',

@@ -89,6 +89,32 @@ export function doseLogState({
   };
 }
 
+/**
+ * Dose-card presentation (Stephen): until glucose or carbs are
+ * entered, the breakdown/ratio clutter stays hidden and the card
+ * shows entered-so-far chips instead of dash rows that look like
+ * fields to fill in. Once anything is entered, the breakdown
+ * reveals and the chips state exactly what the dose is based on.
+ */
+export function doseCardState({ glucose = null, carbs = null } = {}) {
+  const g = finite(glucose);
+  const c = finite(carbs);
+  const hasGlucose = g !== null;
+  const hasCarbs = c !== null;
+  return {
+    hasGlucose,
+    hasCarbs,
+    showBreakdown: hasGlucose || hasCarbs,
+    glucoseChip: hasGlucose ? `Glucose ${g.toFixed(1)} mmol/L` : 'Glucose: not entered yet',
+    carbsChip: hasCarbs ? `Carbs ${Number.isInteger(c) ? c : c.toFixed(1)} g` : 'Carbs: not entered yet',
+    summary: hasGlucose || hasCarbs
+      ? [hasGlucose ? `Glucose ${g.toFixed(1)}` : null,
+         hasCarbs ? `Carbs ${Number.isInteger(c) ? c : c.toFixed(1)}g` : null]
+          .filter(Boolean).join(' · ')
+      : ''
+  };
+}
+
 /* ------------------------------------------------------------ syncing */
 
 /**
@@ -494,6 +520,14 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.42.4',
+    summary:
+      'Dose card is clearer: before you enter anything it shows ' +
+      'simple Glucose/Carbs chips instead of dash rows that looked ' +
+      'like fields to fill in. Once entered, the breakdown appears ' +
+      'and the card states exactly what the dose is based on.'
+  },
   {
     version: '4.42.3',
     summary:

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   CHANGELOG,
+  doseCardState,
   doseLogState,
   exampleChartSvg,
   filterLogEntries,
@@ -147,7 +148,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.42.3/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.42.4/);
   assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -220,18 +221,19 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.42.3');
-  assert.match(CHANGELOG[0].summary, /Invite instructions redesigned/);
-  assert.match(CHANGELOG[1].summary, /Subtle colour accents/);
-  assert.match(CHANGELOG[2].summary, /Change family passphrase/);
-  assert.match(CHANGELOG[3].summary, /every app open/);
-  assert.match(CHANGELOG[4].summary, /Double-tap zoom/);
-  assert.match(CHANGELOG[5].summary, /Update & sync/);
-  assert.match(CHANGELOG[6].summary, /Dark and light tidy-up/);
-  assert.match(CHANGELOG[7].summary, /Dark-mode tab bar halo/);
-  assert.match(CHANGELOG[8].summary, /Family invite/);
-  assert.match(CHANGELOG[9].summary, /Joining family sync/);
-  assert.match(CHANGELOG[10].summary, /Phone layout fix/);
+  assert.equal(CHANGELOG[0].version, '4.42.4');
+  assert.match(CHANGELOG[0].summary, /Dose card is clearer/);
+  assert.match(CHANGELOG[1].summary, /Invite instructions redesigned/);
+  assert.match(CHANGELOG[2].summary, /Subtle colour accents/);
+  assert.match(CHANGELOG[3].summary, /Change family passphrase/);
+  assert.match(CHANGELOG[4].summary, /every app open/);
+  assert.match(CHANGELOG[5].summary, /Double-tap zoom/);
+  assert.match(CHANGELOG[6].summary, /Update & sync/);
+  assert.match(CHANGELOG[7].summary, /Dark and light tidy-up/);
+  assert.match(CHANGELOG[8].summary, /Dark-mode tab bar halo/);
+  assert.match(CHANGELOG[9].summary, /Family invite/);
+  assert.match(CHANGELOG[10].summary, /Joining family sync/);
+  assert.match(CHANGELOG[11].summary, /Phone layout fix/);
   assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
   assert.match(html, /id="updateWhatsNew"/);
   assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);
@@ -287,4 +289,24 @@ test('no floating dose bar; dose-card Log dose always answers taps', () => {
   assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
   assert.match(css, /\.log-dose-btn \{ min-height: 56px;/);
   assert.match(css, /touch-action: manipulation/);
+});
+
+test('dose card entered chips + hidden breakdown until data (v4.42.4)', () => {
+  const empty = doseCardState({});
+  assert.equal(empty.showBreakdown, false);
+  assert.match(empty.glucoseChip, /not entered yet/);
+  assert.match(empty.carbsChip, /not entered yet/);
+  const partial = doseCardState({ glucose: 8.2 });
+  assert.equal(partial.showBreakdown, true);
+  assert.equal(partial.glucoseChip, 'Glucose 8.2 mmol/L');
+  assert.match(partial.carbsChip, /not entered yet/);
+  assert.equal(partial.summary, 'Glucose 8.2');
+  const full = doseCardState({ glucose: 8.2, carbs: 45 });
+  assert.equal(full.summary, 'Glucose 8.2 · Carbs 45g');
+  assert.equal(full.carbsChip, 'Carbs 45 g');
+  assert.match(html, /id="doseEnteredGlucose"/);
+  assert.match(html, /id="doseBreakdown" aria-label="Bolus breakdown" hidden/);
+  assert.match(html, /id="mealWindowDetail" hidden/);
+  assert.match(ui, /breakdown\.hidden = !cardState\.showBreakdown/);
+  assert.match(css, /\.dose-entered-chip\.is-missing/);
 });
