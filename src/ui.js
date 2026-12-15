@@ -3781,6 +3781,22 @@ function renderCloudSync() {
       ? 'Testing Google connection…' : 'Test Google connection';
   }
   renderCloudTestResults();
+  // Sync set up: action first — cloud card above the chooser, chooser
+  // hidden, status + Sign in & sync / Sync now at the very top.
+  const syncView = $('view-sync');
+  const chooser = $('syncChooserCard');
+  const cloudCard = $('cloudSyncCard');
+  if (syncView && chooser && cloudCard) {
+    if (cloudState.enabled) {
+      syncView.insertBefore(cloudCard, chooser);
+      chooser.hidden = true;
+    } else {
+      syncView.insertBefore(chooser, cloudCard);
+      chooser.hidden = false;
+    }
+  }
+  const topAction = $('cloudTopAction');
+  if (topAction) topAction.hidden = !cloudState.enabled;
   const off = $('cloudOffPanel');
   const on = $('cloudOnPanel');
   if (off) off.hidden = cloudState.enabled;

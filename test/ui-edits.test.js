@@ -147,7 +147,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.41\.1/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.41\.2/);
   assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -220,13 +220,14 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.41.1');
-  assert.match(CHANGELOG[0].summary, /Update & sync/);
-  assert.match(CHANGELOG[1].summary, /Dark and light tidy-up/);
-  assert.match(CHANGELOG[2].summary, /Dark-mode tab bar halo/);
-  assert.match(CHANGELOG[3].summary, /Family invite/);
-  assert.match(CHANGELOG[4].summary, /Joining family sync/);
-  assert.match(CHANGELOG[5].summary, /Phone layout fix/);
+  assert.equal(CHANGELOG[0].version, '4.41.2');
+  assert.match(CHANGELOG[0].summary, /Double-tap zoom/);
+  assert.match(CHANGELOG[1].summary, /Update & sync/);
+  assert.match(CHANGELOG[2].summary, /Dark and light tidy-up/);
+  assert.match(CHANGELOG[3].summary, /Dark-mode tab bar halo/);
+  assert.match(CHANGELOG[4].summary, /Family invite/);
+  assert.match(CHANGELOG[5].summary, /Joining family sync/);
+  assert.match(CHANGELOG[6].summary, /Phone layout fix/);
   assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
   assert.match(html, /id="updateWhatsNew"/);
   assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);

@@ -495,6 +495,14 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.41.2',
+    summary:
+      'Double-tap zoom is off, so tapping buttons quickly no longer ' +
+      'zooms the app in by accident. Pinch zoom still works if you ' +
+      'want a closer look at a chart. When family sync is set up, ' +
+      'Sync now sits at the top of the Sync page.'
+  },
+  {
     version: '4.41.1',
     summary:
       'Update & sync: when family sync is on, the update button signs ' +

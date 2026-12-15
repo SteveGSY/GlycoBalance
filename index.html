@@ -448,6 +448,12 @@
           <p><strong>Family sync is on.</strong> Google needs you to sign in again — your log is safe on this phone and will sync straight after.</p>
           <button type="button" class="btn-primary signin-sync-btn" id="cloudSignInSyncBtn">Sign in &amp; sync now</button>
         </div>
+        <div id="cloudTopAction" hidden>
+          <div class="grid-2">
+            <button type="button" class="btn-primary" id="cloudSyncNowBtn">Sync now</button>
+            <button type="button" class="btn-secondary" id="cloudSignInBtn">Sign in with Google</button>
+          </div>
+        </div>
         <div class="cloud-error-banner" id="cloudErrorBanner" role="alert" hidden>
           <p class="share-note" id="cloudErrorText"></p>
           <p class="note-text" id="cloudErrorDetail" hidden></p>
@@ -505,10 +511,6 @@
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
         <div id="cloudOnPanel" hidden>
-          <div class="grid-2">
-            <button type="button" class="btn-primary" id="cloudSyncNowBtn">Sync now</button>
-            <button type="button" class="btn-secondary" id="cloudSignInBtn">Sign in with Google</button>
-          </div>
           <div class="sync-preview" id="cloudSettingsReview" hidden>
             <div class="card-title card-title--spaced"><span>Settings changed on another phone</span></div>
             <p class="share-note">Log entries have merged automatically. These settings need your review — all ticked to start, so OK applies them together. Untick any you do not want.</p>
@@ -833,14 +835,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.41.1</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.41.2</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.41.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.41.2</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

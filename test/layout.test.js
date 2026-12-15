@@ -52,3 +52,17 @@ test('dark tab halo: selected pill has no inset highlight strip', () => {
   // (transparent when unselected), same fixed rows from the test above.
   assert.match(css, /\.nav-btn \{[^}]*border: 1px solid transparent;/s);
 });
+
+test('double-tap zoom off, pinch zoom kept (v4.41.2)', () => {
+  assert.match(css, /body, button, input, select, textarea, a, label, \[role="tab"\] \{\s*touch-action: manipulation;/);
+  assert.doesNotMatch(html, /user-scalable=no|maximum-scale/);
+});
+
+test('sync action at top of Sync page when set up (v4.41.2)', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(html, /id="cloudTopAction" hidden>[\s\S]*?id="cloudSyncNowBtn"/);
+  assert.ok(html.indexOf('cloudTopAction') < html.indexOf('cloudInvitePanel'));
+  assert.match(ui, /insertBefore\(cloudCard, chooser\)/);
+  assert.match(ui, /chooser\.hidden = true/);
+  assert.match(ui, /topAction\.hidden = !cloudState\.enabled/);
+});
