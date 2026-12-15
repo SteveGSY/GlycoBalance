@@ -1,4 +1,4 @@
-/* ==========================================================================
+/* ===================================================================.cloud-test-results{margin-top:8px}
    GlycoBalance — app styles
    Sections:
      1. Tokens (light + dark)
@@ -2214,3 +2214,237 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
 #cloudSyncCard .btn-secondary { width: 100%; }
 #cloudSyncCard .grid-2 .btn-primary,
 #cloudSyncCard .grid-2 .btn-secondary { width: auto; }
+
+/* 16. v4.38.0 review edits --------------------------------------------------
+   Bottom tab bar on phones, compressed header, tidy empty/example
+   states, sync chooser, settings sections, log search, larger text,
+   persistent error toast. Appended as one section so it is easy to
+   review; rules here intentionally override earlier ones. */
+
+/* Larger text: scale the root size; layout uses rem + wrapping grids,
+   and the guards below stop labels/values clipping at extra-large. */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="extra-large"] { font-size: 125%; }
+html[data-text-size="extra-large"] .nav-btn { white-space: normal; line-height: 1.1; }
+html[data-text-size="extra-large"] .sticky-dose { flex-wrap: wrap; }
+html[data-text-size="extra-large"] .sticky-log-btn { flex: 1 1 100%; }
+html[data-text-size="extra-large"] .grid-calc-inputs,
+html[data-text-size="extra-large"] .grid-2 { grid-template-columns: minmax(0, 1fr); }
+html[data-text-size="extra-large"] .stat-row,
+html[data-text-size="extra-large"] .data-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-text-size="extra-large"] .stat-value,
+html[data-text-size="extra-large"] .data-stat-value { white-space: normal; overflow-wrap: break-word; }
+
+/* Selected tab is unmistakable (filled pill + bar + bold); keyboard
+   focus is a different signal (double outline, offset). */
+.nav-btn[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 850;
+  box-shadow: inset 0 3px 0 var(--accent-ink);
+}
+.nav-btn:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent);
+}
+.seg-btn[aria-pressed="true"] { font-weight: 850; }
+.seg-btn:focus-visible, .chip:focus-visible, .sync-choice:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent);
+}
+.segmented-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Persistent error toast with a real dismiss target. */
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast:not(.show) { pointer-events: none; }
+.toast.persistent { pointer-events: auto; border-radius: 16px; text-align: left; }
+.toast-dismiss {
+  appearance: none; flex: 0 0 auto; min-height: 44px; padding: 8px 14px;
+  border-radius: 11px; border: 1px solid var(--border-strong);
+  background: var(--surface-2); color: var(--text); font: inherit; font-weight: 750; cursor: pointer;
+}
+.toast-dismiss[hidden] { display: none; }
+
+/* Example-settings banner (yellow, readable in both themes). */
+.example-settings-banner {
+  background: #fef3c7; color: #451a03; border: 2px solid #b45309;
+  border-radius: 14px; padding: 12px 14px; margin-bottom: var(--space-4);
+  font-size: 0.88rem; line-height: 1.5;
+}
+.example-settings-banner p { margin: 0 0 10px; }
+.example-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.example-settings-actions .btn-mini { background: #fffbeb; color: #451a03; border-color: #b45309; }
+.example-tag {
+  font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #92400e; background: #fef3c7; border: 1px solid #f59e0b;
+  border-radius: 999px; padding: 1px 7px; white-space: nowrap;
+}
+.setup-progress { font-weight: 800; color: var(--accent); margin: 0 0 8px; font-size: 0.92rem; }
+
+/* Safety/yellow note dark contrast: deep amber ground, pale ink. */
+:root[data-theme="dark"] .safety-note,
+:root:not([data-theme="light"]) .safety-note {
+  background: #451a03; border-color: #b45309; color: #fef3c7;
+}
+:root[data-theme="dark"] .safety-note strong,
+:root:not([data-theme="light"]) .safety-note strong { color: #ffffff; }
+:root[data-theme="dark"] .safety-note svg,
+:root:not([data-theme="light"]) .safety-note svg { color: #fbbf24; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .safety-note { background: #fffbeb; border-color: #fcd34d; color: #334155; }
+  :root:not([data-theme="dark"]) .safety-note strong { color: #0b1220; }
+  :root:not([data-theme="dark"]) .safety-note svg { color: #b45309; }
+}
+
+/* Dose hero / sticky empty state + log reasons. */
+.dose-hero-value.is-empty { font-size: 1.45rem; line-height: 1.25; text-align: center; }
+.sticky-dose-value.is-empty { font-size: 1.02rem; white-space: normal; line-height: 1.25; }
+.log-dose-reason { font-size: 0.84rem; color: var(--muted); margin: 8px 2px 0; line-height: 1.45; }
+.log-dose-reason:empty { display: none; }
+.sticky-log-reason { display: block; font-size: 0.72rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.sticky-log-reason[hidden] { display: none; }
+.slot-flat-note {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 48px; padding: 6px 6px 6px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--surface-2);
+  font-weight: 700; font-size: 0.9rem;
+}
+.slot-flat-note[hidden] { display: none; }
+.quick-carbs-help { font-size: 0.8rem; color: var(--muted); margin: 10px 0 0; font-weight: 650; }
+
+/* Empty states + labelled example previews. */
+.empty-card { text-align: center; padding: 8px 0 4px; }
+.empty-card .btn-primary, .empty-card .btn-secondary { margin-top: 10px; }
+.example-preview {
+  border: 2px dashed var(--border-strong); border-radius: 14px;
+  padding: 10px; margin: 12px 0; background: var(--surface-2);
+}
+.example-preview svg { display: block; width: 100%; height: auto; }
+.example-band { fill: color-mix(in srgb, var(--green) 16%, transparent); }
+.example-hypo { stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.example-line { fill: none; stroke: var(--muted); stroke-width: 2.6; stroke-dasharray: 7 5; stroke-linecap: round; }
+.example-label { fill: var(--amber); font-size: 17px; font-weight: 900; letter-spacing: 0.14em; }
+.example-sub { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.example-axis { fill: var(--muted); font-size: 10px; font-weight: 650; }
+.observations-note { font-size: 0.9rem; line-height: 1.55; color: var(--text-secondary); margin: 0 0 12px; }
+.observations-note strong { color: var(--text); }
+
+/* Sync chooser, explainers, timestamps, privacy row. */
+.sync-chooser { display: grid; gap: 10px; margin: 10px 0; }
+.sync-choice {
+  appearance: none; text-align: left; font: inherit; cursor: pointer;
+  border: 2px solid var(--border); border-radius: 14px; background: var(--surface-2);
+  color: var(--text); padding: 14px; min-height: 56px; width: 100%;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sync-choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.sync-choice-title { font-weight: 850; font-size: 1rem; }
+.sync-choice-sub { color: var(--text-secondary); font-size: 0.86rem; line-height: 1.45; }
+.sync-explainer { margin: 8px 0; }
+.sync-explainer summary {
+  cursor: pointer; font-weight: 750; color: var(--accent);
+  min-height: 44px; display: flex; align-items: center;
+}
+.sync-phone-label { font-weight: 800; margin: 16px 0 6px; font-size: 0.95rem; }
+.sync-times { font-size: 0.84rem; font-weight: 700; color: var(--text-secondary); margin: 8px 0; line-height: 1.5; }
+.sync-times:empty { display: none; }
+.privacy-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 52px; padding: 12px 14px; margin-top: 12px;
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  background: var(--surface-2); color: var(--accent);
+  font-weight: 750; text-decoration: none; box-sizing: border-box;
+}
+.privacy-row:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 5px var(--accent); }
+.privacy-title { margin: 0 0 4px; font-size: 1.25rem; }
+.privacy-updated { font-weight: 700; }
+.card h3 { margin: 18px 0 6px; font-size: 1rem; }
+.privacy-back { margin: 0 0 14px; }
+.privacy-back .privacy-row { margin-top: 0; }
+
+/* Settings jump links, danger zone, preset remove, Dexcom warning. */
+.settings-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--space-4); }
+.settings-jump .chip { min-height: 44px; }
+.chip-danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.danger-zone { border: 2px solid color-mix(in srgb, var(--red) 55%, transparent); }
+.danger-zone .card-title { color: var(--red); }
+.preset-remove { width: 100%; min-height: 52px; margin-top: 10px; font-size: 0.92rem; }
+.dexcom-publisher-warning {
+  background: #fef3c7; color: #451a03; border: 2px solid #b45309;
+  border-radius: 12px; padding: 11px 13px; font-size: 0.88rem; line-height: 1.5; margin: 0 0 14px;
+}
+.update-bar-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.update-whats-new { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.45; }
+.update-whats-new:empty { display: none; }
+
+/* Log search. */
+.log-search { margin: 14px 0 6px; }
+.log-search[hidden] { display: none; }
+.log-search .field { margin-bottom: 10px; }
+#logStats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#logStats[hidden] { display: none; }
+.log-sync-reminder[hidden] { display: none; }
+
+/* Phones: bottom tab bar (labels kept, six across 360–430px),
+   compressed header so the calculator is visible straight away,
+   sticky dose bar sitting above the tab bar with safe-area room. */
+@media (max-width: 700px) {
+  .top-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 1600;
+    padding-top: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-bottom: none; border-top: 1px solid var(--border);
+  }
+  .nav-inner { padding: 6px 6px; gap: 2px; }
+  .nav-btn { min-height: 54px; font-size: 0.64rem; padding: 6px 1px 5px; gap: 2px; }
+  .nav-btn svg { width: 19px; height: 19px; }
+  .container { padding: 12px 14px calc(96px + env(safe-area-inset-bottom)); }
+  #view-calc { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .app-header { margin-bottom: 10px; align-items: center; }
+  .brand h1 { font-size: 1.08rem; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+  .brand-mark { width: 26px; height: 26px; font-size: 0.8rem; border-radius: 8px; }
+  .badge-uk { font-size: 0.6rem; padding: 1px 6px; }
+  .status-line { margin-top: 3px; font-size: 0.7rem; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+  .local-pill { padding: 1px 7px; white-space: nowrap; }
+  .safety-note { padding: 9px 11px; font-size: 0.74rem; margin-bottom: 10px; }
+  .alert-banner { padding: 12px 14px; margin-bottom: 10px; }
+  .card { padding: 14px; margin-bottom: 12px; }
+  .sticky-dose { bottom: calc(env(safe-area-inset-bottom) + 76px); }
+  .undo-bar { bottom: calc(env(safe-area-inset-bottom) + 168px); }
+  .share-reminder { bottom: calc(env(safe-area-inset-bottom) + 240px); }
+  .toast { top: calc(env(safe-area-inset-top) + 10px); }
+  .settings-jump { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .settings-jump .chip { flex: 0 0 auto; }
+}
+@media (max-width: 380px) {
+  .nav-btn { font-size: 0.6rem; }
+  .brand h1 { font-size: 1rem; }
+}
+@media print {
+  .top-nav, .sticky-dose, .toast { display: none !important; }
+}
+.toast { visibility: hidden; }
+.toast.show { visibility: visible; }
+html[data-text-size="extra-large"] .status-line { flex-wrap: wrap; overflow: visible; }
+html[data-text-size="extra-large"] .brand h1 { flex-wrap: wrap; white-space: normal; }
+.cloud-test-results{margin-top:8px}
+.cloud-error-banner {
+  border: 2px solid var(--status-hypo-text);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 0 0 12px;
+}
+.cloud-error-banner .btn-secondary { margin-top: 8px; }
+#cloudTestBtn { margin: 4px 0 8px; }
+.cloud-test-step { margin: 0 0 6px; overflow-wrap: anywhere; }
+.cloud-test-ok { color: var(--status-in-range-text); }
+.cloud-test-fail { color: var(--status-hypo-text); font-weight: 600; }
+.cloud-test-skip, .cloud-test-running { opacity: 0.85; }
+#cloudTestClearBtn { margin-top: 8px; }

@@ -82,7 +82,7 @@ test('settings validation rejects out-of-range clinical values with ranges', () 
   assert.match(bad[0].message, /Target glucose must be between 4 and 10 mmol\/L/);
   assert.match(bad[1].message, /Insulin action must be between 2 and 8 hours/);
   assert.match(bad[2].message, /Breakfast carb ratio \(ICR\) must be between 1 and 50/);
-  assert.match(bad[3].message, /Breakfast correction factor \(ISF\) must be between 0\.2 and 15/);
+  assert.match(bad[3].message, /Breakfast correction ratio \(ISF\) must be between 0\.2 and 15/);
 });
 
 test('settings validation checks flat ratios only in 24-hour mode', () => {

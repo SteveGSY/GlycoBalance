@@ -176,7 +176,7 @@ export function mealWindowDisplay(result) {
   const isf = formatRatio(result && result.isf);
   const target = num(result && result.targetBg);
   const ratios =
-    `Carb ratio 1 U per ${icr} g · Correction 1 U per ${isf} mmol/L` +
+    `Carb ratio (ICR) 1 U per ${icr} g · Correction ratio (ISF) 1 U per ${isf} mmol/L` +
     (target === null ? '' : ` · Target ${target.toFixed(1)} mmol/L`);
   const name = String(slot.name || 'Meal time').trim() || 'Meal time';
   const range =
@@ -604,12 +604,12 @@ export function validateClinicalSettings(input) {
   }
   if (s.scheduleMode === '24h') {
     check('flatIcr', 'Carb ratio (ICR)', s.flatIcr, LIMITS.icr, 'g per unit');
-    check('flatIsf', 'Correction factor (ISF)', s.flatIsf, LIMITS.isf, 'mmol/L per unit');
+    check('flatIsf', 'Correction ratio (ISF)', s.flatIsf, LIMITS.isf, 'mmol/L per unit');
   } else {
     (Array.isArray(s.slots) ? s.slots : []).forEach((slot, i) => {
       const name = (slot && slot.name) || `Slot ${i + 1}`;
       check(`slot-${i}-icr`, `${name} carb ratio (ICR)`, slot && slot.icr, LIMITS.icr, 'g per unit');
-      check(`slot-${i}-isf`, `${name} correction factor (ISF)`, slot && slot.isf, LIMITS.isf, 'mmol/L per unit');
+      check(`slot-${i}-isf`, `${name} correction ratio (ISF)`, slot && slot.isf, LIMITS.isf, 'mmol/L per unit');
     });
   }
   return errors;

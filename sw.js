@@ -1,6 +1,6 @@
 /* GlycoBalance service worker.
  *
- * Update strategy (v4.37.2): app code must never lag a deploy.
+ * Update strategy (v4.38.0): app code must never lag a deploy.
  * HTML, JS, CSS and the manifest are NETWORK-FIRST with cache fallback,
  * so an online load always runs the newest code as one consistent set,
  * and the cache only serves when offline. Icons are cache-first with a
@@ -13,13 +13,14 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.37.2';
+const VERSION = 'glycobalance-v4.38.0';
 const SHELL = [
   './',
   './index.html',
   './privacy.html',
   './css/app.css',
   './src/ui.js',
+  './src/ui-helpers.js',
   './src/calc.js',
   './src/alert.js',
   './src/ketone.js',

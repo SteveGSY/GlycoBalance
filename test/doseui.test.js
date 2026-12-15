@@ -38,7 +38,7 @@ test('mealWindowDisplay splits range and ratios for the card head/foot', () => {
   });
   assert.equal(lunch.title, 'Lunch');
   assert.equal(lunch.range, '11:00–16:00');
-  assert.match(lunch.ratios, /Carb ratio 1 U per 8 g · Correction 1 U per 2 mmol\/L · Target 5\.5 mmol\/L/);
+  assert.match(lunch.ratios, /Carb ratio \(ICR\) 1 U per 8 g · Correction ratio \(ISF\) 1 U per 2 mmol\/L · Target 5\.5 mmol\/L/);
   assert.doesNotMatch(lunch.ratios, /11:00/);
 
   const allDay = mealWindowDisplay({

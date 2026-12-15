@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GlycoBalance — UK insulin bolus calculator</title>
-  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this device unless optional encrypted family sync is switched on." />
+  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#070c16" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -48,7 +48,10 @@
     </div>
   </nav>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" class="toast-dismiss" id="toastDismissBtn" aria-label="Dismiss message" hidden>Dismiss</button>
+  </div>
 
   <main class="container" id="main">
     <header class="app-header">
@@ -62,9 +65,9 @@
           <span id="liveClock">--:--</span>
           <span class="local-pill">
             <span class="local-dot"></span>
-            <span>Saved on this device</span>
+            <span>Saved on this phone</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.37.2
+          <span class="local-pill" id="appVersion" title="App version">v4.38.0
           </span>
         </div>
       </div>
@@ -78,6 +81,7 @@
     <div class="install-bar" id="installBar" hidden>
       <span id="installBarText">GlycoBalance works best installed as an app — full-screen and offline, with its own Home Screen icon.</span>
       <span class="install-bar-actions">
+        <button type="button" class="btn-mini install-bar-show" id="installNowBtn" hidden>Install GlycoBalance</button>
         <button type="button" class="btn-mini install-bar-show" id="installShowBtn">Show install instructions</button>
         <button type="button" class="btn-mini" id="installDismissBtn">Not now</button>
       </span>
@@ -86,7 +90,8 @@
     <!-- Version update banner: shown when version.json on the same
          origin reports a newer version. Dismissing snoozes it a day. -->
     <div class="install-bar update-bar" id="updateBar" role="status" hidden>
-      <span id="updateBarText">A new version of GlycoBalance is available.</span>
+      <span class="update-bar-main"><span id="updateBarText">A new version of GlycoBalance is available.</span>
+      <span class="update-whats-new" id="updateWhatsNew"></span></span>
       <span class="install-bar-actions">
         <button type="button" class="btn-mini install-bar-show" id="updateNowBtn">Update now</button>
         <button type="button" class="btn-mini" id="updateDismissBtn">Not now</button>
@@ -95,6 +100,13 @@
 
     <!-- Calculator ------------------------------------------------------- -->
     <section id="view-calc" class="view" role="tabpanel" aria-labelledby="tab-calc" tabindex="0">
+      <div class="example-settings-banner" id="exampleSettingsBanner" hidden>
+        <p><strong>Example settings.</strong> The ratios, target and insulin action time still match the app's example values. Check they are your own, agreed with your diabetes team, before relying on a dose.</p>
+        <div class="example-settings-actions">
+          <button type="button" class="btn-mini" id="exampleSettingsCheckBtn">Check in Settings</button>
+          <button type="button" class="btn-mini" id="exampleSettingsConfirmBtn">These are my settings</button>
+        </div>
+      </div>
       <div class="safety-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
         <div><strong>Check every dose.</strong> This is an arithmetic helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
@@ -162,13 +174,17 @@
           <div class="field">
             <label for="slotSelect">Dose window</label>
             <select id="slotSelect"></select>
+            <div class="slot-flat-note" id="slotFlatNote" hidden>
+              <span>All day (same ratios)</span>
+              <button type="button" class="btn-mini" id="slotFlatSettingsBtn">Settings</button>
+            </div>
           </div>
         </div>
 
         <!-- Optional Dexcom Share pre-fill: online only, one tap, one
              attempt. Manual entry above always works offline. -->
         <div class="dexcom-row">
-          <button type="button" class="btn-secondary dexcom-fetch-btn" id="dexcomFetchBtn">Get from Dexcom</button>
+          <button type="button" class="btn-secondary dexcom-fetch-btn" id="dexcomFetchBtn">Connect Dexcom in Settings</button>
           <p class="share-note dexcom-status" id="dexcomStatus" role="status" hidden></p>
         </div>
 
@@ -180,6 +196,7 @@
             <button type="button" class="stepper-btn" id="carbsStepUp" aria-label="Increase carbs by 5 grams">+</button>
           </div>
           <span class="field-error" id="carbsError" role="alert"></span>
+          <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
         </div>
 
@@ -193,20 +210,20 @@
           </div>
           <div class="dose-hero-centre">
             <span class="dose-hero-label">Recommended dose</span>
-            <span class="dose-hero-value" id="totalCell">0.00 U</span>
+            <span class="dose-hero-value is-empty" id="totalCell">Enter glucose and carbs</span>
           </div>
           <dl class="dose-breakdown" aria-label="Bolus breakdown">
             <div class="dose-breakdown-row">
               <dt>Meal insulin</dt>
-              <dd id="mealUnitsCell">0.00 U</dd>
+              <dd id="mealUnitsCell">—</dd>
             </div>
             <div class="dose-breakdown-row">
               <dt>Correction</dt>
-              <dd id="correctionUnitsCell">0.00 U</dd>
+              <dd id="correctionUnitsCell">—</dd>
             </div>
             <div class="dose-breakdown-row">
               <dt>Less insulin on board <span class="dose-breakdown-note" id="iobTimingCell"></span></dt>
-              <dd id="iobCell">0.00 U</dd>
+              <dd id="iobCell">—</dd>
             </div>
           </dl>
           <p class="meal-window-detail" id="mealWindowDetail">—</p>
@@ -220,8 +237,9 @@
             <input type="number" id="actualDoseInput" inputmode="decimal" step="0.05" min="0" max="50" placeholder="0.00" autocomplete="off" aria-describedby="doseError" />
             <span class="field-error" id="doseError" role="alert"></span>
           </div>
-          <button type="button" class="btn-primary" id="logDoseBtn">Log dose</button>
+          <button type="button" class="btn-primary" id="logDoseBtn" disabled aria-describedby="logDoseReason">Log dose</button>
         </div>
+        <p class="log-dose-reason" id="logDoseReason" role="status">Enter glucose and carbs to calculate a dose, then logging will be enabled.</p>
       </div>
 
       <button type="button" class="disclaimer-footer" id="disclaimerFooterBtn">
@@ -236,8 +254,11 @@
         <div class="card-title"><span>Glucose data</span></div>
         <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
         <div id="dataConnectPrompt" hidden>
-          <p class="share-note">Connect Dexcom in Settings to see your glucose chart and statistics here. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
+          <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
+          <div class="example-preview" id="dataExamplePreview"></div>
           <button type="button" class="btn-primary" id="dataConnectBtn">Connect Dexcom in Settings</button>
+          <button type="button" class="btn-secondary" id="dataEmptyRefreshBtn" hidden>Refresh from Dexcom</button>
+          <button type="button" class="btn-secondary" id="dataEmptyImportBtn">Import Glooko data</button>
         </div>
         <div id="dataMain">
           <div class="segmented segmented-4" role="group" aria-label="Chart time range">
@@ -258,28 +279,28 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="dataStatsCard">
         <div class="card-title"><span>Statistics</span></div>
-        <div class="segmented segmented-4" role="group" aria-label="Statistics period">
+        <div class="segmented segmented-4" id="dataStatsControls" role="group" aria-label="Statistics period">
           <button type="button" class="seg-btn" data-stats-days="1" aria-pressed="true">24h</button>
           <button type="button" class="seg-btn" data-stats-days="7" aria-pressed="false">7 days</button>
           <button type="button" class="seg-btn" data-stats-days="14" aria-pressed="false">14 days</button>
           <button type="button" class="seg-btn" data-stats-days="30" aria-pressed="false">30 days</button>
         </div>
         <p class="share-note" id="dataStatsCoverage" role="status"></p>
-        <div class="data-stats" id="dataStats"></div>
-        <p class="share-note">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated HbA1c (GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
-        <div id="dataInsights"></div>
-        <details class="data-help">
+                <details class="data-help" id="dataStatsHelp">
           <summary>What do these mean?</summary>
           <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets. Check yours with your diabetes team.</p>
           <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated HbA1c (GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor active at least 70% of the time.</p>
           <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period actually has readings; low coverage makes every other statistic less reliable.</p>
           <p><strong>Hypo episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
         </details>
+        <div class="data-stats" id="dataStats"></div>
+        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated HbA1c (GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
+        <div id="dataInsights"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
         <p class="share-note">Populate your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export to CSV</strong>, pick 90 days, download the zip, then pick it here. You can also unzip it and select the CSV files. CGM readings join your chart history; insulin and carbs become chart markers only — they are never added to your dose logbook, so active insulin cannot double-count. Everything stays on this phone.</p>
         <button type="button" class="btn-secondary" id="glookoImportBtn">Import Glooko export</button>
@@ -293,7 +314,7 @@
     <section id="view-insights" class="view" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
       <div class="card">
         <div class="card-title"><span>Glucose insights</span></div>
-        <p class="share-note">Patterns from your saved Dexcom and imported Glooko readings, on this phone only. Insights describe what the data shows — they are not medical advice and never change dose calculations. Discuss patterns with your diabetes team.</p>
+        <p class="observations-note"><strong>Observations, not advice.</strong> Patterns from your saved Dexcom and imported Glooko readings, on this phone only. Insights describe what the data shows — they are not medical advice and never change dose calculations. Discuss patterns with your diabetes team.</p>
         <div class="segmented segmented-4" role="group" aria-label="Insights period">
           <button type="button" class="seg-btn" data-insights-days="7" aria-pressed="false">7 days</button>
           <button type="button" class="seg-btn" data-insights-days="14" aria-pressed="true">14 days</button>
@@ -301,11 +322,15 @@
           <button type="button" class="seg-btn" data-insights-days="90" aria-pressed="false">90 days</button>
         </div>
         <p class="share-note" id="insightsCoverage" role="status"></p>
+        <div id="insightsEmpty" hidden>
+          <div class="example-preview" id="insightsExamplePreview"></div>
+          <button type="button" class="btn-primary" id="insightsEmptyBtn">Go to the Data tab</button>
+        </div>
         <div class="data-stats" id="insightsHeadline"></div>
         <div id="insightsPatterns"></div>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsAgpCard">
         <div class="card-title"><span>Daily profile (AGP)</span></div>
         <p class="share-note">How to read this: the dark line is your typical (median) glucose at each time of day. The inner band is where the middle half of readings fell; the outer band covers most readings. The green band is the 3.9–10.0 mmol/L target range. A wide band means that time of day varies a lot.</p>
         <div class="data-chart" id="insightsAgp" role="img" aria-label="Ambulatory glucose profile chart"></div>
@@ -314,7 +339,7 @@
           <span class="legend-swatch legend-outer"></span> Most readings (10–90%)</p>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsDayCard">
         <div class="card-title"><span>Day by day</span></div>
         <p class="share-note">Each bar is one day: red below 3.9, green in range 3.9–10.0, blue above 10.0 mmol/L. Tap or hover a bar for its date and time in range.</p>
         <div class="data-chart" id="insightsDayBars" role="img" aria-label="Day by day time in range chart"></div>
@@ -322,25 +347,25 @@
         <div class="data-chart" id="insightsOverlay" role="img" aria-label="Daily glucose overlay chart"></div>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsPatternsCard">
         <div class="card-title"><span>Patterns by time</span></div>
         <div id="insightsBlocks"></div>
         <p class="share-note">Heatmap: average glucose by weekday and hour. Greener is closer to target, red is low, blue is high; blank means not enough data. Hours run midnight to 11pm across the top.</p>
         <div class="insights-heatmap-wrap" id="insightsHeatmap"></div>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsHyposCard">
         <div class="card-title"><span>Hypo episodes</span></div>
         <p class="share-note">An episode is a run below 3.9 mmol/L; a brief recovery under 15 minutes still counts as the same episode. Duration runs from the first low reading to 5 minutes after the last.</p>
         <div id="insightsHypos"></div>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsWeeklyCard">
         <div class="card-title"><span>Weekly trend</span></div>
         <div id="insightsWeekly"></div>
       </div>
 
-      <div class="card">
+      <div class="card insights-detail-card" id="insightsInsulinCard">
         <div class="card-title"><span>Insulin and carbs</span></div>
         <div id="insightsInsulinCarbs"></div>
         <details class="data-help">
@@ -359,7 +384,7 @@
       <!-- Quick sync reminder: one slim line at the top of the logbook.
            Tapping it opens the Sync tab. Text/count are set by
            renderSyncStatus via logbookSyncReminder(). -->
-      <button type="button" class="log-sync-reminder" id="logSyncReminder">
+      <button type="button" class="log-sync-reminder" id="logSyncReminder" hidden>
         <span id="logSyncReminderText">Remember to sync</span>
         <span class="log-sync-reminder-chevron" aria-hidden="true">›</span>
       </button>
@@ -368,25 +393,89 @@
         <div class="card-title">
           <span>Logbook</span>
         </div>
+        <p class="sync-times" id="logSyncTimes"></p>
         <div class="stat-row" id="logStats"></div>
+        <div class="log-search" id="logSearchControls">
+          <div class="field">
+            <label for="logSearchText">Search log</label>
+            <input type="search" id="logSearchText" placeholder="e.g. Breakfast, ketones, 6.5" autocomplete="off" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="logSearchDate">Date</label>
+              <input type="date" id="logSearchDate" />
+            </div>
+            <div class="field">
+              <label for="logSearchDose">Dose</label>
+              <select id="logSearchDose">
+                <option value="any">Any dose</option>
+                <option value="under1">Under 1 U</option>
+                <option value="1to5">1–5 U</option>
+                <option value="5to10">Over 5–10 U</option>
+                <option value="over10">Over 10 U</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" id="logSearchClearBtn">Clear search</button>
+          <p class="share-note" id="logSearchStatus" role="status"></p>
+        </div>
         <div id="historyList"></div>
       </div>
     </section>
 
     <!-- Sync ------------------------------------------------------------- -->
     <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
+      <div class="card" id="syncChooserCard">
+        <div class="card-title"><span>Choose how to share</span></div>
+        <p class="share-note">Your log is saved on this phone first. Sharing with family is optional — pick one way, or use both.</p>
+        <div class="sync-chooser">
+          <button type="button" class="sync-choice" id="syncChoiceCloud" aria-pressed="false">
+            <span class="sync-choice-title">Automatic — Google Drive</span>
+            <span class="sync-choice-sub">Family phones sync by themselves through encrypted files. Best for ongoing sharing.</span>
+          </button>
+          <button type="button" class="sync-choice" id="syncChoiceMessage" aria-pressed="false">
+            <span class="sync-choice-title">Manual message — WhatsApp</span>
+            <span class="sync-choice-sub">You send an update message when you choose; family paste it in and merge. No Google account needed.</span>
+          </button>
+        </div>
+        <p class="sync-times" id="syncTimestamps"></p>
+        <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what sharing sends</span><span aria-hidden="true">›</span></a>
+      </div>
+
       <div class="card" id="cloudSyncCard">
         <div class="card-title">
-          <span>Family cloud sync</span>
+          <span>Automatic sync — Google Drive</span>
         </div>
         <p class="share-note" id="cloudStatus" role="status"></p>
-        <p class="note-text" id="cloudErrorDetail" hidden></p>
+        <div class="cloud-error-banner" id="cloudErrorBanner" role="alert" hidden>
+          <p class="share-note" id="cloudErrorText"></p>
+          <p class="note-text" id="cloudErrorDetail" hidden></p>
+          <button type="button" class="btn-secondary" id="cloudErrorDismissBtn">Dismiss</button>
+        </div>
+        <p class="share-note" id="cloudProgress" role="status" hidden></p>
+        <button type="button" class="btn-secondary" id="cloudTestBtn">Test Google connection</button>
+        <p class="share-note">Checks Google sign-in and Drive step by step on this phone and shows exactly which step works or fails. No passphrase needed; it creates a tiny test file in Drive and deletes it again. Results stay on screen until you clear them.</p>
+        <div id="cloudTestResults" hidden></div>
+        <button type="button" class="btn-secondary" id="cloudTestClearBtn" hidden>Clear test results</button>
+        <p class="sync-times" id="cloudLastSynced"></p>
         <div id="cloudOffPanel">
-          <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
-          <button type="button" class="btn-primary" id="cloudSetupBtn">Set up cloud sync on this phone</button>
-          <p class="share-note">First phone: sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
-          <button type="button" class="btn-secondary" id="cloudJoinBtn">Join family cloud sync</button>
-          <p class="share-note">Other phones: sign in with your own Google account, pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges. <a href="privacy.html">Privacy</a></p>
+          <details class="sync-explainer">
+            <summary>How automatic sync works</summary>
+            <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
+          </details>
+          <p class="sync-phone-label">First phone — the one that creates the family sync files</p>
+          <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up cloud sync</button>
+          <details class="sync-explainer">
+            <summary>First phone details</summary>
+            <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
+          </details>
+          <p class="sync-phone-label">Another phone — joining a family sync that already exists</p>
+          <button type="button" class="btn-secondary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
+          <details class="sync-explainer">
+            <summary>Another phone details</summary>
+            <p class="share-note">Sign in with your own Google account, pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges.</p>
+          </details>
+          <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
         <div id="cloudOnPanel" hidden>
           <div class="grid-2">
@@ -418,7 +507,8 @@
             <button type="button" class="btn-secondary" id="cloudChangePassBtn">Change family passphrase</button>
             <button type="button" class="btn-secondary text-danger" id="cloudDisconnectBtn">Disconnect cloud sync</button>
           </div>
-          <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here. <a href="privacy.html">Privacy</a></p>
+          <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here.</p>
+          <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
         <div class="sync-preview" id="cloudJoinPreview" hidden>
           <div class="card-title card-title--spaced"><span id="cloudJoinTitle" tabindex="-1">Join preview</span></div>
@@ -435,20 +525,29 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="messageSyncCard">
         <div class="card-title">
-          <span>Family sync by message</span>
+          <span>Manual message sync — WhatsApp</span>
         </div>
         <p class="share-note" id="syncStatus" role="status"></p>
+        <p class="sync-times" id="messageLastShared"></p>
         <div class="share-log">
           <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
+          <details class="sync-explainer"><summary>How sharing an update works</summary>
           <p class="share-note">Sends only entries not yet shared (plus deletions/updates and any settings changes), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. All settings travel too — family review each change in the preview, all ticked to start, and OK imports entries and settings together. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
+          </details>
           <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
+          <details class="sync-explainer"><summary>When to share the full log</summary>
           <p class="share-note">Sends the whole history and all settings in one message — use for a first sync or if family may be missing earlier entries. If the log is too large for one message, the app will say so and point you to the backup file instead of truncating sync data.</p>
+          </details>
           <button type="button" class="btn-secondary" id="shareSummaryBtn">Share readable summary only</button>
+          <details class="sync-explainer"><summary>About the readable summary</summary>
           <p class="share-note">A readable text summary of the last 7 days, with no sync data. It does not import automatically anywhere.</p>
+          </details>
           <button type="button" class="btn-secondary" id="shareBackupBtn">Share backup file</button>
+          <details class="sync-explainer"><summary>About the backup file</summary>
           <p class="share-note">A backup file only imports if someone manually imports it in GlycoBalance — sending it on WhatsApp does not import it automatically.</p>
+          </details>
           <p class="share-note">Sharing sends your health data to whoever you pick — check the recipient before sending.</p>
         </div>
         <div class="field shared-import">
@@ -460,7 +559,9 @@
           <button type="button" class="btn-primary" id="pasteClipboardBtn">Paste from clipboard</button>
           <button type="button" class="btn-secondary" id="importSharedBtn">Check shared message</button>
         </div>
-        <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open GlycoBalance, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed GlycoBalance app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
+        <details class="sync-explainer"><summary>How importing a message works</summary>
+          <p class="share-note">Fastest on iPhone: copy the whole WhatsApp message, open GlycoBalance, then tap Paste from clipboard — the preview opens straight away. On Android you can also share the message to the installed GlycoBalance app. The app only reads your clipboard when you tap that button, never automatically. Checking shows a preview first — nothing merges until you tap Merge. Entries already in your log are recognised by ID and never duplicated.</p>
+          </details>
 
         <div class="sync-preview" id="syncPreview" hidden>
           <div class="card-title card-title--spaced"><span id="syncPreviewTitle" tabindex="-1">Merge preview</span></div>
@@ -492,7 +593,19 @@
     <!-- Settings --------------------------------------------------------- -->
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
       <p class="settings-error" id="settingsError" role="alert"></p>
-      <div class="card">
+      <nav class="settings-jump" aria-label="Settings sections">
+        <button type="button" class="chip" data-settings-jump="settings-clinical">Clinical</button>
+        <button type="button" class="chip" data-settings-jump="settings-ratios">Ratios</button>
+        <button type="button" class="chip" data-settings-jump="settings-presets">Presets</button>
+        <button type="button" class="chip" data-settings-jump="settings-appearance">Appearance</button>
+        <button type="button" class="chip" data-settings-jump="settings-dexcom">Dexcom</button>
+        <button type="button" class="chip" data-settings-jump="settings-data">Data</button>
+        <button type="button" class="chip" data-settings-jump="settings-install">Install</button>
+        <button type="button" class="chip" data-settings-jump="settings-about">About</button>
+        <button type="button" class="chip" data-settings-jump="settings-updates">Updates</button>
+        <button type="button" class="chip chip-danger" data-settings-jump="settings-danger">Danger zone</button>
+      </nav>
+      <div class="card" id="settings-clinical">
         <div class="card-title"><span>Clinical targets &amp; rounding</span></div>
 
         <div class="grid-3 targets-grid">
@@ -541,7 +654,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-ratios">
         <div class="card-title"><span>Insulin ratios</span></div>
         <div class="segmented" role="group" aria-label="Ratio schedule">
           <button type="button" class="seg-btn" id="modeBtnSlots" aria-pressed="true">Time of day</button>
@@ -552,12 +665,18 @@
           <div class="slot-box">
             <div class="grid-2">
               <div class="field">
-                <label for="flatIcr">ICR — 1 U per … g carbs</label>
-                <input type="number" id="flatIcr" inputmode="decimal" step="0.5" min="1" max="50" />
+                <label for="flatIcr">Carb ratio (ICR) — 1 U per … g carbs</label>
+                <div class="input-unit">
+                  <input type="number" id="flatIcr" inputmode="decimal" step="0.5" min="1" max="50" />
+                  <span class="unit" aria-hidden="true">g</span>
+                </div>
               </div>
               <div class="field">
-                <label for="flatIsf">ISF — 1 U lowers … mmol/L</label>
-                <input type="number" id="flatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" />
+                <label for="flatIsf">Correction ratio (ISF) — 1 U lowers … mmol/L</label>
+                <div class="input-unit">
+                  <input type="number" id="flatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" />
+                  <span class="unit" aria-hidden="true">mmol/L</span>
+                </div>
               </div>
             </div>
           </div>
@@ -570,17 +689,40 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-presets">
         <div class="card-title">
           <span>Quick carb presets</span>
-          <button type="button" class="btn-mini" id="resetCarbsBtn">Reset</button>
         </div>
+        <button type="button" class="btn-secondary" id="resetCarbsBtn">Reset presets to defaults</button>
         <div id="quickCarbsEditor"></div>
         <button type="button" class="btn-secondary" id="addCarbsBtn">+ Add preset</button>
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-appearance">
+        <div class="card-title"><span>Appearance</span></div>
+        <div class="field">
+          <label id="themePrefLabel">Theme</label>
+          <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
+            <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match system</button>
+            <button type="button" class="seg-btn" data-theme-pref="light" aria-pressed="false">Light</button>
+            <button type="button" class="seg-btn" data-theme-pref="dark" aria-pressed="false">Dark</button>
+          </div>
+          <p class="share-note">Match system follows your phone's light/dark setting. Light or Dark stays as you choose it on this phone.</p>
+        </div>
+        <div class="field">
+          <label id="textSizeLabel">Text size</label>
+          <div class="segmented segmented-3" role="group" aria-labelledby="textSizeLabel">
+            <button type="button" class="seg-btn" data-text-size="standard" aria-pressed="true">Standard</button>
+            <button type="button" class="seg-btn" data-text-size="large" aria-pressed="false">Large</button>
+            <button type="button" class="seg-btn" data-text-size="extra-large" aria-pressed="false">Extra large</button>
+          </div>
+          <p class="share-note">Larger text scales the whole app on this phone and is remembered here.</p>
+        </div>
+      </div>
+
+      <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
+        <p class="dexcom-publisher-warning"><strong>Publisher account warning:</strong> use the Dexcom publisher account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
         <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the publisher account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. The login is remembered on this phone only — backups and exports never include it, family shares only carry it encrypted if you switch that on below, and Disconnect wipes it. Glucose readings for the Data tab are also saved on this phone only and kept for 90 days; Disconnect keeps the readings, Clear all data wipes them. Manual glucose entry keeps working offline.</p>
         <div class="field">
           <label for="dexcomRegion">Region</label>
@@ -600,33 +742,33 @@
         <button type="button" class="btn-primary" id="dexcomConnectBtn">Connect Dexcom</button>
         <button type="button" class="btn-secondary" id="dexcomDisconnectBtn" hidden>Disconnect and forget login</button>
         <label class="sync-setting-change dexcom-share-toggle">
-          <input type="checkbox" id="dexcomShareToggle" />
+          <input type="checkbox" id="dexcomShareToggle" aria-describedby="dexcomShareReason" />
           <span>Include Dexcom login in family shares (encrypted)</span>
         </label>
+        <p class="share-note" id="dexcomShareReason">Connect Dexcom first — this can only be switched on once a Dexcom login is saved on this phone.</p>
         <p class="share-note">Off unless you switch it on. When sharing, you will be asked for a family passphrase (at least 10 characters) and the login travels encrypted with it. The passphrase is never stored — family must know it, shared separately from the message. Anyone with the message and the passphrase gets the full Dexcom account login. Backups and exports never include the login.</p>
         <p class="share-note" id="dexcomSettingsStatus" role="status"></p>
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-data">
         <div class="card-title"><span>Data</span></div>
-        <p class="muted note-text">Everything is stored on this device. Export a backup before clearing your browser data.</p>
+        <p class="muted note-text">Everything is stored on this phone. Export a backup before clearing your browser data.</p>
         <button type="button" class="btn-secondary" id="exportBtn">Export data (JSON)</button>
         <button type="button" class="btn-secondary" id="importBtn">Import data…</button>
-        <input type="file" id="importFile" accept="application/json,.json" class="sr-only" />
-        <button type="button" class="btn-secondary text-danger" id="clearBtn">Clear all data…</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-install">
         <div class="card-title"><span>Install as an app</span></div>
         <div class="pwa-box" id="settingsInstallBox">
-          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device unless you switch on optional encrypted family cloud sync — there is no GlycoBalance account and no GlycoBalance server.</p>
+          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this phone unless you switch on optional encrypted family cloud sync — there is no GlycoBalance account and no GlycoBalance server.</p>
           <ol class="install-steps" id="settingsInstallSteps"></ol>
           <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install GlycoBalance</button>
           <p class="share-note" id="settingsInstallNote"></p>
         </div>
       </div>
 
-      <div class="card" id="aboutDisclaimerCard">
+      <div class="card" id="settings-about"><span id="aboutDisclaimerCard" hidden></span>
         <div class="card-title"><span>About &amp; disclaimer</span></div>
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
@@ -634,15 +776,22 @@
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
-      <div class="card">
+      <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.37.2</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.38.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
-          <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
+          <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
+          <p class="share-note" id="settingsWhatsNew"></p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
           <button type="button" class="btn-secondary" id="settingsUpdateNowBtn" hidden>Update now</button>
         </div>
+      </div>
+
+      <div class="card danger-zone" id="settings-danger">
+        <div class="card-title"><span>Danger zone</span></div>
+        <p class="muted note-text">Clearing deletes everything GlycoBalance holds on this phone. Export a backup first if you might want it back.</p>
+        <button type="button" class="btn-secondary text-danger" id="clearBtn">Clear all data…</button>
       </div>
     </section>
 
@@ -667,9 +816,10 @@
   <div class="sticky-dose" id="stickyDoseBar">
     <div class="sticky-dose-main">
       <span class="sticky-dose-label"><span id="stickyWindow">—</span> · Recommended dose</span>
-      <span class="sticky-dose-value" id="stickyDose" aria-live="polite" aria-atomic="true">0.00 U</span>
+      <span class="sticky-dose-value is-empty" id="stickyDose" aria-live="polite" aria-atomic="true">Enter glucose and carbs</span>
+      <span class="sticky-log-reason" id="stickyLogReason">Enter glucose and carbs to enable logging</span>
     </div>
-    <button type="button" class="btn-primary sticky-log-btn" id="stickyLogBtn">Log dose</button>
+    <button type="button" class="btn-primary sticky-log-btn" id="stickyLogBtn" disabled aria-describedby="stickyLogReason">Log dose</button>
   </div>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">
@@ -797,6 +947,7 @@
     <div class="install-card setup-card">
       <p class="install-eyebrow">Welcome to GlycoBalance</p>
       <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
+      <p class="setup-progress" id="setupProgress" role="status"></p>
       <p class="install-intro" id="setupIntro">Before your first calculation, enter the insulin ratios agreed with your diabetes team. The values shown are examples to replace with your own. You can change everything later in Settings.</p>
 
       <fieldset class="setup-choice">
@@ -804,24 +955,24 @@
         <label class="setup-choice-option">
           <input type="radio" name="setupMode" id="setupModeAllDay" value="all-day" checked />
           <span><strong>All day — same ratios all day</strong><br />
-          <span class="muted">One carb ratio and one correction factor. No meal times to set up.</span></span>
+          <span class="muted">One carb ratio (ICR) and one correction ratio (ISF). No meal times to set up.</span></span>
         </label>
         <label class="setup-choice-option">
           <input type="radio" name="setupMode" id="setupModeMealTimes" value="meal-times" />
           <span><strong>Meal times — different ratios through the day</strong><br />
-          <span class="muted">Separate carb ratio and correction factor for each meal time.</span></span>
+          <span class="muted">Separate carb ratio (ICR) and correction ratio (ISF) for each meal time.</span></span>
         </label>
       </fieldset>
 
       <div id="setupAllDayPanel">
         <div class="grid-2">
           <div class="field">
-            <label for="setupFlatIcr">Carb ratio (ICR) — 1 unit per … g of carbs</label>
-            <input type="number" id="setupFlatIcr" inputmode="decimal" step="0.5" min="1" max="50" value="10" />
+            <label for="setupFlatIcr">Carb ratio (ICR) — 1 unit per … g of carbs <span class="example-tag">example value</span></label>
+            <div class="input-unit"><input type="number" id="setupFlatIcr" inputmode="decimal" step="0.5" min="1" max="50" value="10" /><span class="unit" aria-hidden="true">g</span></div>
           </div>
           <div class="field">
-            <label for="setupFlatIsf">Correction factor (ISF) — 1 unit lowers glucose by … mmol/L</label>
-            <input type="number" id="setupFlatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" value="2.5" />
+            <label for="setupFlatIsf">Correction ratio (ISF) — 1 unit lowers glucose by … mmol/L <span class="example-tag">example value</span></label>
+            <div class="input-unit"><input type="number" id="setupFlatIsf" inputmode="decimal" step="0.1" min="0.2" max="15" value="2.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
           </div>
         </div>
       </div>
@@ -845,12 +996,12 @@
 
       <div class="grid-2">
         <div class="field">
-          <label for="setupTargetBg">Target glucose (mmol/L)</label>
-          <input type="number" id="setupTargetBg" inputmode="decimal" step="0.1" min="4" max="10" value="5.5" />
+          <label for="setupTargetBg">Target glucose (mmol/L) <span class="example-tag">example value</span></label>
+          <div class="input-unit"><input type="number" id="setupTargetBg" inputmode="decimal" step="0.1" min="4" max="10" value="5.5" /><span class="unit" aria-hidden="true">mmol/L</span></div>
         </div>
         <div class="field">
-          <label for="setupDia">Insulin action time (hours)</label>
-          <input type="number" id="setupDia" inputmode="decimal" step="0.5" min="2" max="8" value="4" />
+          <label for="setupDia">Insulin action time (hours) <span class="example-tag">example value</span></label>
+          <div class="input-unit"><input type="number" id="setupDia" inputmode="decimal" step="0.5" min="2" max="8" value="4" /><span class="unit" aria-hidden="true">h</span></div>
         </div>
       </div>
       <p class="setup-help">Insulin action time is how long a dose keeps working — it is used to work out insulin still on board.</p>
@@ -876,7 +1027,7 @@
         <button type="button" class="btn-primary" id="setupFinishBtn">Finish setup</button>
         <button type="button" class="btn-secondary" id="setupImportBtn">I’m importing a family share instead</button>
       </div>
-      <p class="install-note">Importing a family share brings the settings with it, so you can skip this setup. Nothing is sent anywhere — your settings and log stay on this device, and the app works offline.</p>
+      <p class="install-note">Importing a family share brings the settings with it, so you can skip this setup. Nothing is sent anywhere — your settings and log stay on this phone, and the app works offline.</p>
     </div>
   </div>
 
@@ -911,7 +1062,7 @@
     <div class="install-card">
       <p class="install-eyebrow">Welcome to GlycoBalance</p>
       <h2 class="install-title" id="installTitle" tabindex="-1">Install GlycoBalance as an app</h2>
-      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this device unless you switch on optional encrypted family cloud sync. There is no GlycoBalance account, no GlycoBalance server and nothing to pay for.</p>
+      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this phone unless you switch on optional encrypted family cloud sync. There is no GlycoBalance account, no GlycoBalance server and nothing to pay for.</p>
       <ol class="install-steps" id="installSteps"></ol>
       <p class="install-note" id="installNote"></p>
       <div class="install-actions">

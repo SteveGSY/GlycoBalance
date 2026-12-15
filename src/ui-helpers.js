@@ -1,0 +1,424 @@
+/**
+ * Pure UI helpers for the v4.38.0 review edits: dose-log availability,
+ * sync reminder/timestamp wording, log search + today summary, theme
+ * and text-size preferences, install-button state, Google sign-in
+ * wording, example (not your data) preview charts, example-settings
+ * detection and the What's-new changelog.
+ *
+ * No DOM and no dose maths here — calculateBolus in calc.js remains
+ * the only place a dose is worked out. These helpers only decide how
+ * an already-calculated result is presented.
+ */
+
+const finite = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+/* ------------------------------------------------------- dose logging */
+
+/**
+ * Whether the Log dose buttons may be used, and what the hero/sticky
+ * dose areas should say. A blank calculator must never show a fake
+ * "0.00 U" dose: it says what to enter instead, and logging stays
+ * disabled until there is a valid dose (the calculated suggestion, or
+ * a dose-actually-taken the user typed themselves).
+ */
+export function doseLogState({
+  status = 'neutral',
+  total = 0,
+  actualUnits = null,
+  hasGlucose = false,
+  hasCarbs = false,
+  maxUnits = 50
+} = {}) {
+  const actual = finite(actualUnits);
+  const calculated = finite(total) ?? 0;
+  const noInputs = !hasGlucose && !hasCarbs;
+
+  if (status === 'hypo') {
+    return {
+      canLog: false,
+      heroText: 'Treat the low first',
+      stickyText: 'Treat the low first',
+      reason: 'Logging is disabled while glucose is low — treat the hypo first.',
+      empty: true
+    };
+  }
+  if (status === 'blocked') {
+    return {
+      canLog: false,
+      heroText: 'Check your inputs',
+      stickyText: 'Check your inputs',
+      reason: 'Logging is disabled until the highlighted inputs are fixed.',
+      empty: true
+    };
+  }
+  if (actual !== null && actual > 0 && actual <= maxUnits) {
+    const text = `${calculated > 0 ? calculated.toFixed(2) : actual.toFixed(2)} U`;
+    return { canLog: true, heroText: text, stickyText: text, reason: '', empty: false };
+  }
+  if (calculated > 0) {
+    // A calculated dose exists but the dose-taken field was cleared or
+    // typed over with something unusable.
+    const text = `${calculated.toFixed(2)} U`;
+    return {
+      canLog: false,
+      heroText: text,
+      stickyText: text,
+      reason: 'Enter the dose actually taken (U) to enable logging.',
+      empty: false
+    };
+  }
+  if (noInputs) {
+    return {
+      canLog: false,
+      heroText: 'Enter glucose and carbs',
+      stickyText: 'Enter glucose and carbs',
+      reason: 'Enter glucose and carbs to calculate a dose, then logging will be enabled.',
+      empty: true
+    };
+  }
+  return {
+    canLog: false,
+    heroText: 'No dose to log',
+    stickyText: 'No dose to log',
+    reason: 'No dose is calculated from these inputs. Check glucose and carbs, or enter the dose actually taken.',
+    empty: true
+  };
+}
+
+/* ------------------------------------------------------------ syncing */
+
+/**
+ * Sharing counts as "in use" only once cloud sync is on or a share /
+ * merge has actually happened. Before that, "Remember to sync"
+ * reminders stay hidden — there is nobody to sync with yet.
+ */
+export function sharingInUse({
+  cloudEnabled = false,
+  lastShareAt = null,
+  lastSyncAt = null,
+  sharedCount = 0
+} = {}) {
+  return Boolean(
+    cloudEnabled ||
+    finite(lastShareAt) > 0 ||
+    finite(lastSyncAt) > 0 ||
+    (finite(sharedCount) ?? 0) > 0
+  );
+}
+
+/**
+ * Logbook reminder wording. Saved-here and not-shared-yet are kept
+ * distinct: the log is always saved on this phone first; sharing is
+ * the separate step that may still be owed.
+ */
+export function syncReminderText({
+  pending = 0,
+  settingsPending = false,
+  cloudEnabled = false,
+  lastActivityLabel = null
+} = {}) {
+  const count = Math.max(0, Math.floor(finite(pending) ?? 0));
+  if (cloudEnabled) {
+    return count > 0 || settingsPending
+      ? {
+          tone: 'pending',
+          text: 'Saved on this phone · automatic sync is on — changes upload when connected'
+        }
+      : {
+          tone: 'synced',
+          text: `Saved on this phone and synced${lastActivityLabel ? ` · ${lastActivityLabel}` : ''}`
+        };
+  }
+  if (count > 0) {
+    return {
+      tone: 'pending',
+      text:
+        `Saved on this phone · not shared yet — ${count} ` +
+        `${count === 1 ? 'entry' : 'entries'} to share` +
+        (settingsPending ? ', settings changed' : '')
+    };
+  }
+  if (settingsPending) {
+    return {
+      tone: 'pending',
+      text: 'Saved on this phone · settings changed, not shared yet'
+    };
+  }
+  return {
+    tone: 'synced',
+    text: `Saved on this phone and shared${lastActivityLabel ? ` · ${lastActivityLabel}` : ''}`
+  };
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "15 Dec, 19:49" in local time, or null for no/invalid timestamp. */
+export function formatSyncTimestamp(timestamp) {
+  const at = finite(timestamp);
+  if (at === null || at <= 0) return null;
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return null;
+  const hh = String(when.getHours()).padStart(2, '0');
+  const mm = String(when.getMinutes()).padStart(2, '0');
+  return `${when.getDate()} ${MONTHS[when.getMonth()]}, ${hh}:${mm}`;
+}
+
+/** Plain "never" wording — no blank or dash where a time is expected. */
+export function lastSyncLine(label, timestamp) {
+  const formatted = formatSyncTimestamp(timestamp);
+  return formatted ? `${label}: ${formatted}` : `${label}: never`;
+}
+
+/* ---------------------------------------------------------- log search */
+
+function entrySearchText(entry) {
+  const when = new Date(entry.timestamp);
+  const bits = [
+    entry.type || 'dose',
+    entry.window || '',
+    entry.deleted ? 'deleted' : '',
+    entry.type === 'ketone' ? `ketones ${entry.ketones}` : '',
+    entry.type === 'ketone-declined' ? 'ketone check declined' : '',
+    finite(entry.units) !== null ? `${Number(entry.units).toFixed(2)} u units dose` : '',
+    finite(entry.bg) !== null ? `bg glucose ${Number(entry.bg).toFixed(1)} mmol/l` : '',
+    finite(entry.carbs) ? `${entry.carbs} g carbs` : '',
+    Number.isNaN(when.getTime())
+      ? ''
+      : `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')} ` +
+        `${when.getDate()} ${MONTHS[when.getMonth()]} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`
+  ];
+  return bits.join(' ').toLowerCase();
+}
+
+const DOSE_BANDS = {
+  any: () => true,
+  under1: (units) => units < 1,
+  '1to5': (units) => units >= 1 && units <= 5,
+  '5to10': (units) => units > 5 && units <= 10,
+  over10: (units) => units > 10
+};
+
+/**
+ * Filter logbook entries by free text, one calendar date
+ * (YYYY-MM-DD, local) and/or dose band. Pure: input order preserved,
+ * input array untouched.
+ */
+export function filterLogEntries(history, { query = '', date = '', doseBand = 'any' } = {}) {
+  const rows = Array.isArray(history) ? history : [];
+  const needle = String(query || '').trim().toLowerCase();
+  const day = String(date || '').trim();
+  const band = DOSE_BANDS[doseBand] || DOSE_BANDS.any;
+  return rows.filter((entry) => {
+    if (!entry || finite(entry.timestamp) === null) return false;
+    if (needle && !entrySearchText(entry).includes(needle)) return false;
+    if (day) {
+      const when = new Date(entry.timestamp);
+      const key =
+        `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-` +
+        `${String(when.getDate()).padStart(2, '0')}`;
+      if (key !== day) return false;
+    }
+    if (doseBand && doseBand !== 'any') {
+      const units = finite(entry.units);
+      if (units === null || entry.type === 'ketone' || entry.type === 'ketone-declined') return false;
+      if (!band(units)) return false;
+    }
+    return true;
+  });
+}
+
+/** Today's doses, total units and carbs (deleted entries excluded). */
+export function logTodaySummary(history, now = Date.now()) {
+  const at = new Date(now);
+  const start = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+  const end = start + 24 * 60 * 60 * 1000;
+  let doses = 0;
+  let units = 0;
+  let carbs = 0;
+  for (const entry of Array.isArray(history) ? history : []) {
+    if (!entry || entry.deleted === true) continue;
+    const ts = finite(entry.timestamp);
+    if (ts === null || ts < start || ts >= end) continue;
+    if (entry.type === 'ketone' || entry.type === 'ketone-declined') continue;
+    doses += 1;
+    units += finite(entry.units) ?? 0;
+    carbs += finite(entry.carbs) ?? 0;
+  }
+  return {
+    doses,
+    units: Number(units.toFixed(2)),
+    carbs: Math.round(carbs)
+  };
+}
+
+/* -------------------------------------------------- theme / text size */
+
+export const THEME_PREFS = ['system', 'light', 'dark'];
+export const TEXT_SIZES = ['standard', 'large', 'extra-large'];
+export const TEXT_SIZE_KEY = 'glycobalance_text_size';
+export const SETTINGS_CONFIRMED_KEY = 'glycobalance_settings_confirmed';
+
+/** Stored theme: 'light'/'dark' pin it; anything else = match system. */
+export function normalizeThemePref(value) {
+  return value === 'light' || value === 'dark' ? value : 'system';
+}
+
+export function normalizeTextSize(value) {
+  return TEXT_SIZES.includes(value) ? value : 'standard';
+}
+
+export function loadTextSize(storage = globalThis.localStorage) {
+  try {
+    return normalizeTextSize(storage && storage.getItem(TEXT_SIZE_KEY));
+  } catch {
+    return 'standard';
+  }
+}
+
+export function saveTextSize(size, storage = globalThis.localStorage) {
+  try {
+    const normalized = normalizeTextSize(size);
+    if (normalized === 'standard') storage.removeItem(TEXT_SIZE_KEY);
+    else storage.setItem(TEXT_SIZE_KEY, normalized);
+    return normalized;
+  } catch {
+    return normalizeTextSize(size);
+  }
+}
+
+export function loadSettingsConfirmed(storage = globalThis.localStorage) {
+  try {
+    return Boolean(storage && storage.getItem(SETTINGS_CONFIRMED_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function saveSettingsConfirmed(storage = globalThis.localStorage) {
+  try {
+    storage.setItem(SETTINGS_CONFIRMED_KEY, '1');
+  } catch {
+    /* the banner may show again; nothing else depends on it */
+  }
+}
+
+/**
+ * True while the clinical settings are still exactly the shipped
+ * example values, so the calculator can warn that they may not be
+ * the user's own until they are confirmed or edited.
+ */
+export function settingsLookLikeExamples(settings, defaultSlots = []) {
+  if (!settings) return false;
+  if (finite(settings.targetBg) !== 5.5 || finite(settings.dia) !== 4) return false;
+  if (settings.scheduleMode === '24h') {
+    return finite(settings.flatIcr) === 10 && finite(settings.flatIsf) === 2.5;
+  }
+  const slots = Array.isArray(settings.slots) ? settings.slots : [];
+  if (!defaultSlots.length || slots.length !== defaultSlots.length) return false;
+  return slots.every((slot, i) => {
+    const example = defaultSlots[i];
+    return (
+      slot.name === example.name &&
+      slot.start === example.start &&
+      slot.end === example.end &&
+      finite(slot.icr) === example.icr &&
+      finite(slot.isf) === example.isf
+    );
+  });
+}
+
+/* ------------------------------------------------------------- install */
+
+/**
+ * One-tap Install is offered only when the browser actually gave us
+ * a beforeinstallprompt event and the app is not already installed.
+ * iOS never fires that event, so it always gets instructions instead.
+ */
+export function installButtonState({ canPrompt = false, standalone = false, platform = 'desktop' } = {}) {
+  if (standalone) return { showInstallButton: false, showInstructions: false, reason: 'installed' };
+  if (canPrompt && platform !== 'ios') {
+    return { showInstallButton: true, showInstructions: false, reason: 'prompt' };
+  }
+  return { showInstallButton: false, showInstructions: true, reason: 'instructions' };
+}
+
+/* ------------------------------------------------------ Google sign-in */
+
+/**
+ * Cancelled sign-in is not an expired session, and the wording must
+ * say so plainly. Nothing here tells the user to change phone,
+ * browser or network privacy settings — retrying is the only step.
+ */
+export function googleSignInMessage(kind) {
+  switch (kind) {
+    case 'popup_closed':
+    case 'access_denied':
+    case 'cancelled':
+      return 'Google sign-in was cancelled, so nothing was changed. Tap Sync now and sign in when you are ready.';
+    case 'expired':
+    case 'invalid_grant':
+      return 'Your Google sign-in session has expired. Tap Sync now and sign in again — your log on this phone is safe.';
+    case 'popup_failed_to_open':
+      return 'The Google sign-in window could not open. Tap Sync now to try again.';
+    default:
+      return 'Google sign-in did not finish. Tap Sync now and try again — your log on this phone is safe.';
+  }
+}
+
+/* ----------------------------------------------------- example previews */
+
+/**
+ * Static sample chart for empty Data/Insights states. It is labelled
+ * EXAMPLE in the drawing itself so it can never be mistaken for the
+ * user's own readings, and it uses no stored data at all.
+ */
+export function exampleChartSvg(kind = 'data') {
+  const title = kind === 'insights' ? 'Example daily profile' : 'Example glucose chart';
+  return (
+    `<svg viewBox="0 0 320 170" role="img" aria-label="${title} — example only, not your data">` +
+    '<rect x="34" y="34" width="272" height="72" class="example-band"></rect>' +
+    '<line x1="34" x2="306" y1="106" y2="106" class="example-hypo"></line>' +
+    '<path d="M34 96 C70 60 96 118 128 78 C160 40 188 92 220 66 C252 42 282 74 306 58" class="example-line"></path>' +
+    '<text x="30" y="24" class="example-label">EXAMPLE</text>' +
+    '<text x="306" y="24" text-anchor="end" class="example-sub">not your data</text>' +
+    '<text x="30" y="52" class="example-axis">10.0</text>' +
+    '<text x="30" y="110" class="example-axis">3.9</text>' +
+    '<text x="34" y="150" class="example-axis">00:00</text>' +
+    '<text x="170" y="150" text-anchor="middle" class="example-axis">12:00</text>' +
+    '<text x="306" y="150" text-anchor="end" class="example-axis">24:00</text>' +
+    '</svg>'
+  );
+}
+
+/* ------------------------------------------------------------ changelog */
+
+/** What's-new entries, newest first. The update banner shows the
+ * entry matching the version on offer (or the newest older entry). */
+export const CHANGELOG = [
+  {
+    version: '4.38.0',
+    summary:
+      'Sync fix, clearer sync choices and timestamps, bottom tab bar on phones, ' +
+      'larger-text and theme options, log search with a today summary, tidy empty ' +
+      'states with labelled example charts, and persistent error messages.'
+  }
+];
+
+export function changelogEntryFor(version, changelog = CHANGELOG) {
+  const wanted = String(version || '').replace(/^v/, '');
+  return (
+    changelog.find((entry) => entry.version === wanted) ||
+    changelog[0] ||
+    null
+  );
+}
+
+export function whatsNewText(version, changelog = CHANGELOG) {
+  const entry = changelogEntryFor(version, changelog);
+  if (!entry) return '';
+  return `What's new in v${entry.version}: ${entry.summary}`;
+}

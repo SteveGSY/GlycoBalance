@@ -73,7 +73,7 @@ test('placements: setup, one-time upgrade overlay, Settings, calculator footer',
   // First use: full text in setup, single combined tick.
   assert.match(html, /id="setupOverlay"[\s\S]*js-disclaimer-text[\s\S]*id="setupConfirm"/);
   assert.match(html, /I understand and accept the disclaimer above/);
-  assert.match(ui, /markDisclaimerAcknowledged\(\);\n  state\.settings = settings;/);
+  assert.match(ui, /markDisclaimerAcknowledged\(\);\n  saveSettingsConfirmed\(\);\n  state\.settings = settings;/);
   // Existing users: overlay with tick-gated I understand button.
   assert.match(html, /id="disclaimerOverlay"/);
   assert.match(html, /id="disclaimerAcceptBtn" disabled>I understand</);

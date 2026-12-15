@@ -126,7 +126,7 @@ test('each meal is validated individually before moving on', () => {
   assert.deepEqual(validateSetupMeal(DEFAULT_SLOTS[0], 0), []);
   assert.match(validateSetupMeal({ ...DEFAULT_SLOTS[0], icr: 0 }, 0).join(' '), /carb ratio/);
   assert.match(validateSetupMeal({ ...DEFAULT_SLOTS[0], icr: 99 }, 0).join(' '), /carb ratio/);
-  assert.match(validateSetupMeal({ ...DEFAULT_SLOTS[0], isf: 0 }, 0).join(' '), /correction factor/);
+  assert.match(validateSetupMeal({ ...DEFAULT_SLOTS[0], isf: 0 }, 0).join(' '), /correction ratio/);
   assert.match(validateSetupMeal({ ...DEFAULT_SLOTS[0], start: '25:00' }, 0).join(' '), /valid start and end/);
   assert.match(
     validateSetupMeal({ ...DEFAULT_SLOTS[0], start: '08:00', end: '08:00' }, 0).join(' '),

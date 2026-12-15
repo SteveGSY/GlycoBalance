@@ -14,6 +14,7 @@ import {
   decideCloudSettings,
   decryptCloudEnvelope,
   deriveMasterSecret,
+  googleSignInErrorInfo,
   encryptCloudEnvelope,
   joinedCloudState,
   loadCloudState,
@@ -22,8 +23,10 @@ import {
   parseCloudEnvelopeText,
   passphraseStrength,
   previewCloudJoin,
+  runGoogleConnectionTest,
   saveCloudState,
   syncCloudOnce,
+  tokenResponseGrantsDriveScope,
   validateCloudMainPlaintext
 } from '../src/cloudsync.js';
 import { defaultState, defaultSyncState } from '../src/state.js';
@@ -349,18 +352,22 @@ test('cloud: offline queue and token expiry status', () => {
 
 test('cloud: Drive client auth/offline errors and request shape', async () => {
   const noToken = new DriveClient({ fetchImpl: async () => { throw new Error('x'); }, getToken: () => null });
-  await assert.rejects(() => noToken.getMeta('file_1_abcdefgh'), /sign in again/);
+  await assert.rejects(
+    () => noToken.getMeta('file_1_abcdefgh'),
+    (err) => err.code === 'auth-missing' && /not signed in/.test(err.message) && !/token/i.test(err.message)
+  );
   const unauthorized = new DriveClient({
     fetchImpl: async () => ({ status: 401, ok: false }),
     getToken: () => 'tok'
   });
   await assert.rejects(
     () => unauthorized.downloadText('file_1_abcdefgh'),
-    (err) => err.code === 'auth'
+    (err) => err.code === 'auth-expired' && /expired/.test(err.message)
   );
   const offline = new DriveClient({
     fetchImpl: async () => { throw new Error('down'); },
-    getToken: () => 'tok'
+    getToken: () => 'tok',
+    retryDelayMs: 0
   });
   await assert.rejects(
     () => offline.getMeta('file_1_abcdefgh'),
@@ -385,8 +392,12 @@ test('cloud: Drive client auth/offline errors and request shape', async () => {
   assert.equal(calls[1].options.method, 'PATCH');
   for (const call of calls) {
     assert.equal(call.options.headers.Authorization, 'Bearer tok');
-    assert.equal(call.options.credentials, 'omit');
-    assert.equal(call.options.mode, 'cors');
+    // Plainest possible request shape (like the working Dexcom
+    // fetch): no explicit mode/credentials/cache for Safari.
+    assert.equal('credentials' in call.options, false);
+    assert.equal('mode' in call.options, false);
+    assert.equal('cache' in call.options, false);
+    assert.equal(call.url.includes('key='), false, 'API key never sent to Drive');
   }
 });
 
@@ -396,7 +407,9 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   for (const id of [
     'cloudSyncCard', 'cloudStatus', 'cloudSetupBtn', 'cloudJoinBtn',
     'cloudSyncNowBtn', 'cloudSignInBtn', 'cloudDexcomToggle',
-    'cloudSettingsReview', 'cloudJoinPreview', 'cloudDisconnectBtn'
+    'cloudSettingsReview', 'cloudJoinPreview', 'cloudDisconnectBtn',
+    'cloudErrorBanner', 'cloudErrorText', 'cloudErrorDismissBtn',
+    'cloudTestBtn', 'cloudTestResults', 'cloudTestClearBtn', 'cloudProgress'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
@@ -406,7 +419,9 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   assert.match(privacy, /no analytics/i);
   assert.match(privacy, /not a medical device/);
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /prompt: interactive \? '' : 'none'/);
+  assert.match(ui, /interactive \? '' : 'none'/);
+  assert.match(ui, /preloadGoogleSignIn\(\)/);
+  assert.match(privacy, /Test Google connection/);
   assert.match(ui, /window\.addEventListener\('online'/);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /cloudsync\.js/);
@@ -502,8 +517,9 @@ test('cloud: Android Chrome/PWA compatible — standard APIs, no platform sniffi
   assert.match(ui, /initTokenClient/);
   assert.match(ui, /setOrigin\(window\.location\.origin\)/);
   assert.match(ui, /MULTISELECT_ENABLED/);
-  // Drive calls are plain fetch with standard options only.
-  assert.match(cloud, /credentials: 'omit'/);
+  // Drive calls are plain fetch/XHR with standard options only.
+  assert.match(cloud, /XMLHttpRequest/);
+  assert.doesNotMatch(cloud, /cache: 'no-store'/);
   assert.doesNotMatch(cloud, /multipart\/related; boundary/);
   // Cloud card buttons are full-width with 48px link targets, fine
   // at Android widths (360px+) as well as iPhone widths.
@@ -544,4 +560,256 @@ test('cloud: fresh setup refuses to overwrite existing family files', async () =
   const again = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW + 2000 });
   assert.equal(again.enabled, true);
   assert.equal(drive.files.size, 2);
+});
+
+test('cloud: sign-in failures are distinct, plain, one next tap, no settings advice', () => {
+  const cancelled = googleSignInErrorInfo('popup_closed', { interactive: true });
+  const needed = googleSignInErrorInfo('popup_closed', { interactive: false });
+  const blocked = googleSignInErrorInfo('popup_failed_to_open');
+  const denied = googleSignInErrorInfo('access_denied');
+  const scope = googleSignInErrorInfo('scope_missing');
+  const load = googleSignInErrorInfo('script_load');
+  assert.equal(cancelled.code, 'signin-cancelled');
+  assert.match(cancelled.message, /closed before it finished.*nothing changed.*Tap/s);
+  assert.equal(needed.code, 'signin-needed');
+  assert.equal(blocked.code, 'signin-popup-blocked');
+  assert.equal(denied.code, 'signin-denied');
+  assert.equal(scope.code, 'signin-scope');
+  assert.match(scope.message, /Drive permission was not granted.*Tap/s);
+  assert.equal(load.code, 'signin-load');
+  assert.match(load.message, /Test Google connection/);
+  const codes = new Set([cancelled, needed, blocked, denied, scope, load].map((i) => i.code));
+  assert.equal(codes.size, 6);
+  for (const info of [cancelled, needed, blocked, denied, scope, load]) {
+    assert.doesNotMatch(info.message, /token|scope|diagnostic|content blocker|VPN|pop-ups|turn off|disable/i);
+  }
+  // No user-facing settings-change advice anywhere in sync code/UI.
+  for (const file of ['../src/cloudsync.js', '../src/ui.js', '../index.html']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /content blocker|turn off any|Allow pop-ups|disable.*Private Relay/i, file);
+  }
+  // Scope grant check: present-without-drive.file fails, absent is unknown.
+  assert.equal(tokenResponseGrantsDriveScope({ scope: GOOGLE_SCOPE }), true);
+  assert.equal(tokenResponseGrantsDriveScope({ scope: 'openid email' }), false);
+  assert.equal(tokenResponseGrantsDriveScope({}), true);
+  assert.equal(tokenResponseGrantsDriveScope(null), true);
+});
+
+test('cloud: Drive fetch failure falls back to XHR; both failing is plain offline', async () => {
+  const xhrCalls = [];
+  const makeXhr = (status, body) => () => ({
+    headers: {},
+    open(method, url) { this.method = method; this.url = url; },
+    setRequestHeader(name, value) { this.headers[name] = value; },
+    send(sentBody) {
+      xhrCalls.push({ method: this.method, url: this.url, headers: this.headers, body: sentBody });
+      this.status = status;
+      this.responseText = body;
+      this.onload();
+    }
+  });
+  const client = new DriveClient({
+    fetchImpl: async () => { throw new TypeError('Load failed'); },
+    xhrImpl: makeXhr(200, JSON.stringify({ id: 'file_1_abcdefgh', name: 'x', headRevisionId: 'r1' })),
+    getToken: () => 'tok',
+    retryDelayMs: 0
+  });
+  const meta = await client.getMeta('file_1_abcdefgh');
+  assert.equal(meta.id, 'file_1_abcdefgh');
+  assert.equal(client.lastTransport, 'xhr');
+  assert.equal(xhrCalls[0].headers.Authorization, 'Bearer tok');
+
+  const dead = new DriveClient({
+    fetchImpl: async () => { throw new TypeError('Load failed'); },
+    xhrImpl: () => ({
+      open() {}, setRequestHeader() {},
+      send() { this.onerror(); }
+    }),
+    getToken: () => 'tok',
+    retryDelayMs: 0
+  });
+  await assert.rejects(
+    () => dead.findFilesByName('GlycoBalance family sync'),
+    (err) => err.code === 'offline' &&
+      /Could not reach Google Drive/.test(err.message) &&
+      /nothing was lost/.test(err.message) &&
+      /Test Google connection/.test(err.message) &&
+      !/blocker|VPN/i.test(err.message) &&
+      /find sync files: TypeError via fetch\+xhr/.test(err.detail)
+  );
+});
+
+test('cloud: Drive HTTP errors map distinctly; transient 503 retries automatically', async () => {
+  const httpClient = (status, reason) => new DriveClient({
+    fetchImpl: async () => ({
+      status, ok: false,
+      clone() { return { json: async () => ({ error: { errors: [{ reason }] } }) }; }
+    }),
+    getToken: () => 'tok',
+    retryDelayMs: 0
+  });
+  await assert.rejects(() => httpClient(403, 'insufficientPermissions').listTiny(),
+    (err) => err.code === 'scope' && /Drive permission was not granted/.test(err.message));
+  await assert.rejects(() => httpClient(403, 'accessNotConfigured').listTiny(),
+    (err) => err.code === 'api-disabled' && /not on this phone/.test(err.message));
+  await assert.rejects(() => httpClient(403, 'storageQuotaExceeded').listTiny(),
+    (err) => err.code === 'quota' && /Drive is full/.test(err.message));
+  await assert.rejects(() => httpClient(403, 'userRateLimitExceeded').listTiny(),
+    (err) => err.code === 'rate-limit');
+  await assert.rejects(() => httpClient(404, 'notFound').getMeta('file_1_abcdefgh'),
+    (err) => err.code === 'not-found');
+
+  let attempts = 0;
+  const flaky = new DriveClient({
+    fetchImpl: async () => {
+      attempts++;
+      if (attempts === 1) {
+        return { status: 503, ok: false, clone() { return { json: async () => ({}) }; } };
+      }
+      return { status: 200, ok: true, json: async () => ({ files: [] }) };
+    },
+    getToken: () => 'tok',
+    retryDelayMs: 0
+  });
+  assert.equal(await flaky.listTiny(), 0);
+  assert.equal(attempts, 2);
+});
+
+function mockTestDrive(overrides = {}) {
+  const drive = {
+    lastTransport: 'fetch',
+    deleted: [],
+    createdText: null,
+    async listTiny() { return 2; },
+    async getAbout() { return { usagePercent: 41 }; },
+    async createFile(name, text) {
+      this.createdText = text;
+      return { id: 'testfile_abcdefgh', name };
+    },
+    async downloadText() { return this.createdText; },
+    async deleteFile(id) { this.deleted.push(id); return true; },
+    ...overrides
+  };
+  return drive;
+}
+
+test('cloud: connection test steps all pass and clean up the test file', async () => {
+  const drive = mockTestDrive();
+  const seen = [];
+  const result = await runGoogleConnectionTest({
+    loadGis: async () => {},
+    requestToken: async () => 'tok',
+    drive,
+    onStep: (steps) => seen.push(steps.length),
+    now: NOW
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.steps.map((s) => s.id),
+    ['gis', 'token', 'list', 'about', 'create', 'download', 'delete']);
+  assert.ok(result.steps.every((s) => s.status === 'ok'));
+  assert.deepEqual(drive.deleted, ['testfile_abcdefgh']);
+  assert.ok(seen.length >= 7, 'progress reported per step');
+  for (const step of result.steps) {
+    assert.doesNotMatch(step.detail, /tok|testfile_abcdefgh|@/);
+  }
+});
+
+test('cloud: connection test identifies GIS-blocked vs denied vs Drive-down, always cleans up', async () => {
+  // GIS script blocked: token and Drive steps skip, nothing created.
+  const gisFail = await runGoogleConnectionTest({
+    loadGis: async () => {
+      const info = googleSignInErrorInfo('script_load');
+      const e = new Error(info.message); e.code = info.code; e.detail = info.detail; throw e;
+    },
+    requestToken: async () => 'tok',
+    drive: mockTestDrive()
+  });
+  assert.equal(gisFail.ok, false);
+  assert.equal(gisFail.steps[0].status, 'fail');
+  assert.match(gisFail.steps[0].detail, /could not load/);
+  assert.ok(gisFail.steps.slice(1).every((s) => s.status === 'skip'));
+
+  // Sign-in denied: Drive steps skip with the denied message shown.
+  const denied = await runGoogleConnectionTest({
+    loadGis: async () => {},
+    requestToken: async () => {
+      const info = googleSignInErrorInfo('access_denied');
+      const e = new Error(info.message); e.code = info.code; e.detail = info.detail; throw e;
+    },
+    drive: mockTestDrive()
+  });
+  assert.match(denied.steps[1].detail, /permission was not granted/);
+  assert.equal(denied.steps[2].status, 'skip');
+
+  // Download fails after create: delete still runs.
+  const drive = mockTestDrive({
+    async downloadText() {
+      const e = new Error('Could not reach Google Drive from this phone.');
+      e.code = 'offline'; e.detail = 'download file: TypeError via fetch+xhr';
+      throw e;
+    }
+  });
+  const downFail = await runGoogleConnectionTest({
+    loadGis: async () => {}, requestToken: async () => 'tok', drive
+  });
+  assert.equal(downFail.steps.find((s) => s.id === 'download').status, 'fail');
+  assert.equal(downFail.steps.find((s) => s.id === 'delete').status, 'ok');
+  assert.deepEqual(drive.deleted, ['testfile_abcdefgh']);
+
+  // Create fails halfway with a file ID: cleanup still deletes it.
+  const partial = mockTestDrive({
+    async createFile() {
+      const e = new Error('Could not reach Google Drive from this phone.');
+      e.code = 'offline'; e.fileId = 'partial_abcdefgh';
+      throw e;
+    }
+  });
+  const partialResult = await runGoogleConnectionTest({
+    loadGis: async () => {}, requestToken: async () => 'tok', drive: partial
+  });
+  assert.equal(partialResult.steps.find((s) => s.id === 'create').status, 'fail');
+  assert.deepEqual(partial.deleted, ['partial_abcdefgh']);
+
+  // Delete fails: plain message naming the file, safe to delete.
+  const stuck = mockTestDrive({
+    async deleteFile() { throw new Error('Could not reach Google Drive from this phone.'); }
+  });
+  const stuckResult = await runGoogleConnectionTest({
+    loadGis: async () => {}, requestToken: async () => 'tok', drive: stuck
+  });
+  const deleteStep = stuckResult.steps.find((s) => s.id === 'delete');
+  assert.equal(deleteStep.status, 'fail');
+  assert.match(deleteStep.detail, /safe to delete/);
+});
+
+test('cloud: persistent banner, preload, synchronous token, setup avoids Picker', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  // Banner + dismiss + test button wired; errors go through setCloudError.
+  assert.match(html, /id="cloudErrorBanner"[^>]*role="alert"/);
+  assert.match(ui, /cloudErrorDismissBtn/);
+  assert.match(ui, /function setCloudError/);
+  assert.doesNotMatch(ui, /toast\(cloudError/);
+  assert.doesNotMatch(ui, /toast\(info\.message/);
+  // GIS preloads on Sync tab; token request is not async so the
+  // popup starts synchronously inside the tap gesture.
+  assert.match(ui, /tab === 'sync'.*preloadGoogleSignIn\(\)/s);
+  assert.match(ui, /^function requestGoogleToken/m);
+  assert.doesNotMatch(ui, /async function requestGoogleToken/);
+  // GIS script load retries and is not cached on failure.
+  assert.match(ui, /attempt < 3/);
+  assert.match(ui, /delete googleScriptPromises\[src\]/);
+  // Owner setup never touches the Picker / api.js (Join only).
+  const setup = ui.slice(ui.indexOf('async function setupCloudSync'),
+    ui.indexOf('async function pickDriveFiles'));
+  assert.doesNotMatch(setup, /pickDriveFiles\(|apis\.google\.com/);
+  assert.match(ui, /apis\.google\.com\/js\/api\.js/);
+  // Guided progress for setup and join.
+  assert.match(ui, /step 1 of 3: sign in with Google/);
+  assert.match(ui, /step 3 of 3: creating your encrypted files/);
+  assert.match(ui, /step 1 of 3: sign in and pick/);
+  // Dexcom disconnect only wipes the Dexcom login.
+  const disconnect = ui.slice(ui.indexOf('function disconnectDexcom'),
+    ui.indexOf('function onDexcomShareToggle'));
+  assert.doesNotMatch(disconnect, /clearCloudState|clearGlucoseHistory/);
 });

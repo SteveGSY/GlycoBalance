@@ -169,7 +169,7 @@ export function validateSetupMeal(slot, index = 0) {
   const isf = num(slot && slot.isf);
   if (isf === null || isf < LIMITS.isf.min || isf > LIMITS.isf.max) {
     errors.push(
-      `${label} correction factor (ISF) must be between ${LIMITS.isf.min} and ${LIMITS.isf.max} mmol/L per unit.`
+      `${label} correction ratio (ISF) must be between ${LIMITS.isf.min} and ${LIMITS.isf.max} mmol/L per unit.`
     );
   }
   return errors;

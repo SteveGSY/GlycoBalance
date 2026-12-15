@@ -141,7 +141,8 @@ test('dexcom: a refused login fails once, without echoing credentials', async ()
   await assert.rejects(
     () => fetchLatestGlucose(LOGIN, fetchImpl),
     (error) => {
-      assert.match(error.message, /HTTP 500/);
+      assert.match(error.message, /Dexcom had a problem at its end/);
+      assert.match(error.message, /Enter glucose manually/);
       assert.doesNotMatch(error.message, /dexcom-secret-pw|steve@example\.com/);
       return true;
     }
@@ -197,7 +198,8 @@ test('dexcom: UI is wired — calculator button, settings card, manual override'
   ]) {
     assert.ok(html.includes(`id="${id}"`), `index.html missing #${id}`);
   }
-  assert.match(html, /Get from Dexcom/);
+  assert.match(html, /Connect Dexcom in Settings/);
+  assert.match(ui, /dexcomLogin \? 'Get from Dexcom' : 'Connect Dexcom in Settings'/);
   assert.match(html, /remembered on this phone only/);
   assert.match(html, /backups and exports never include it/);
   // Manual glucose entry and steppers clear the Dexcom badge.

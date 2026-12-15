@@ -235,7 +235,7 @@ function validateSharedSettings(raw, payloadVersion = 3) {
   if (!ROUND_STEPS.includes(roundStep)) failSettings('dose step');
   if (mode !== 0 && mode !== 1) failSettings('schedule mode');
   if (!inRange(flatIcr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('flat carb ratio');
-  if (!inRange(flatIsf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('flat correction factor');
+  if (!inRange(flatIsf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('flat correction ratio');
   // -1 = Off, 0 = Always, otherwise threshold units in range.
   let stackingWarnIobU;
   if (payloadVersion >= 3) {
@@ -255,7 +255,7 @@ function validateSharedSettings(raw, payloadVersion = 3) {
     if (typeof name !== 'string' || !name.trim() || name.length > 40) failSettings('slot name');
     if (!TIME_RE.test(start) || !TIME_RE.test(end)) failSettings('slot times');
     if (!inRange(icr, LIMITS.icr.min, LIMITS.icr.max)) failSettings('slot carb ratio');
-    if (!inRange(isf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('slot correction factor');
+    if (!inRange(isf, LIMITS.isf.min, LIMITS.isf.max)) failSettings('slot correction ratio');
     return { id, name: name.trim(), start, end, icr: round(icr, 3), isf: round(isf, 3) };
   });
   if (!Array.isArray(quickCarbs) || !quickCarbs.length || quickCarbs.length > MAX_SHARED_QUICK_CARBS) {
@@ -312,7 +312,7 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
     (v) => (v === '24h' ? '24-hour flat' : 'Time-of-day slots')
   );
   compare('flatIcr', '24-hour carb ratio (ICR, g per unit)', current.flatIcr, next.flatIcr);
-  compare('flatIsf', '24-hour correction factor (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
+  compare('flatIsf', '24-hour correction ratio (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
   // Absent on v2 shares: skip entirely rather than invent a change.
   if (next.stackingWarnIobU !== undefined) {
     compare(
@@ -358,7 +358,7 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
     compare(`slot:${slot.id}:icr`, `${mine.name} carb ratio (ICR, g per unit)`, mine.icr, slot.icr);
     compare(
       `slot:${slot.id}:isf`,
-      `${mine.name} correction factor (ISF, mmol/L per unit)`,
+      `${mine.name} correction ratio (ISF, mmol/L per unit)`,
       mine.isf,
       slot.isf
     );

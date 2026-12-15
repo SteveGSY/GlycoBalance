@@ -4,6 +4,7 @@
  */
 
 import {
+  DEFAULT_SLOTS,
   LIMITS,
   calculateBolus,
   findOverlappingSlots,
@@ -43,7 +44,6 @@ import {
   clipboardImportAction,
   diffSharedSettings,
   extractShareTargetText,
-  logbookSyncReminder,
   parseSyncShareMessage,
   settingsSharePending,
   sharedSettingsHash,
@@ -73,14 +73,17 @@ import {
   deriveMasterSecret,
   driveFileLink,
   encryptCloudEnvelope,
+  googleSignInErrorInfo,
   joinedCloudState,
   loadCloudState,
   newFamilySalt,
   parseCloudEnvelopeText,
   passphraseStrength,
   previewCloudJoin,
+  runGoogleConnectionTest,
   saveCloudState,
   syncCloudOnce,
+  tokenResponseGrantsDriveScope,
   validateCloudGlucosePlaintext
 } from './cloudsync.js';
 import {
@@ -96,6 +99,25 @@ import {
   updateBannerDecision
 } from './install.js';
 import { APP_VERSION } from './version.js';
+import {
+  doseLogState,
+  exampleChartSvg,
+  filterLogEntries,
+  googleSignInMessage,
+  installButtonState,
+  lastSyncLine,
+  loadSettingsConfirmed,
+  loadTextSize,
+  logTodaySummary,
+  normalizeTextSize,
+  normalizeThemePref,
+  saveSettingsConfirmed,
+  saveTextSize,
+  settingsLookLikeExamples,
+  sharingInUse,
+  syncReminderText,
+  whatsNewText
+} from './ui-helpers.js';
 import {
   DISCLAIMER_PARAGRAPHS,
   needsDisclaimerAcknowledgement
@@ -239,6 +261,8 @@ let dexcomBusy = false;
 // markers on this device only, under their own storage key — never
 // in state, family shares, backups or exports.
 let glucoseHistory = loadGlucoseHistory();
+let logSearch = { query: '', date: '', doseBand: 'any' };
+let installBarDismissedThisSession = false;
 let dataChartHours = 24;
 let dataStatsDays = 1;
 let insightsDays = 14;
@@ -255,6 +279,9 @@ let cloudSyncTimer = null;
 let cloudSettingsRenderedHash = null;
 let googleTokenClient = null;
 let googleTokenResolver = null;
+let googleForceConsentNext = false;
+let cloudTestRunning = false;
+let cloudTestSteps = null;
 const googleScriptPromises = {};
 // First-use setup: pending only on a genuinely new device; deferred
 // while the user imports a family share instead (settings arrive
@@ -288,12 +315,29 @@ function toast(message, kind = 'info') {
   const node = $('toast');
   if (!node) return;
   lastToast = { message, kind };
-  node.textContent = message;
-  node.className = 'toast show' + (kind === 'error' ? ' error' : '');
+  const text = $('toastText');
+  if (text) text.textContent = message;
+  else node.textContent = message;
+  const dismiss = $('toastDismissBtn');
+  // Error messages stay until dismissed, so they can be read and
+  // screenshotted; success/info messages still fade by themselves.
+  const persistent = kind === 'error';
+  if (dismiss) dismiss.hidden = !persistent;
+  node.setAttribute('role', persistent ? 'alert' : 'status');
+  node.setAttribute('aria-live', persistent ? 'assertive' : 'polite');
+  node.className = 'toast show' + (persistent ? ' error persistent' : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    node.className = 'toast';
-  }, 3000);
+  if (!persistent) {
+    toastTimer = setTimeout(hideToast, 3000);
+  }
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  const node = $('toast');
+  if (node) node.className = 'toast';
+  const dismiss = $('toastDismissBtn');
+  if (dismiss) dismiss.hidden = true;
 }
 
 /** Re-show the most recent message (used after the toast has faded). */
@@ -345,6 +389,14 @@ function queueShareReminder(entry) {
     scheduleCloudSync();
     return;
   }
+  // No reminder until sharing is actually in use (a previous share,
+  // merge or cloud sync). The log is saved on this phone either way.
+  if (!sharingInUse({
+    cloudEnabled: cloudState.enabled,
+    lastShareAt: syncState.lastShareAt,
+    lastSyncAt: syncState.lastSync ? syncState.lastSync.at : null,
+    sharedCount: Object.keys(syncState.shared || {}).length
+  })) return;
   const action = shareReminderAction({
     entryType: entry.type,
     guidanceOpen: guidanceIsOpen(),
@@ -394,26 +446,62 @@ function cancelShareReminderForEntry(entryId) {
 
 /* ----------------------------------------------------------------- theme */
 
+/** theme: 'light'/'dark' pin it; null/'system' matches the phone. */
 function applyTheme(theme) {
-  if (theme) document.documentElement.dataset.theme = theme;
-  else delete document.documentElement.dataset.theme;
+  const pref = normalizeThemePref(theme);
+  if (pref === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = pref;
+  const dark = pref === 'system'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : pref === 'dark';
   const btn = $('themeToggle');
   if (btn) {
-    const dark = theme
-      ? theme === 'dark'
-      : window.matchMedia('(prefers-color-scheme: dark)').matches;
-    btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.setAttribute(
+      'aria-label',
+      pref === 'system'
+        ? `Theme matches system (${dark ? 'dark' : 'light'}) — switch to ${dark ? 'light' : 'dark'} theme`
+        : dark ? 'Switch to light theme' : 'Switch to dark theme'
+    );
+    btn.title = pref === 'system' ? 'Theme: match system' : `Theme: ${pref}`;
   }
+  document.querySelectorAll('[data-theme-pref]').forEach((node) => {
+    node.setAttribute('aria-pressed', String(node.dataset.themePref === pref));
+  });
+}
+
+function setThemePref(pref) {
+  const normalized = normalizeThemePref(pref);
+  applyTheme(normalized);
+  saveTheme(normalized === 'system' ? null : normalized);
 }
 
 function cycleTheme() {
-  const current = document.documentElement.dataset.theme || null;
-  const isDark = current
-    ? current === 'dark'
-    : window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const next = isDark ? 'light' : 'dark';
-  applyTheme(next);
-  saveTheme(next);
+  const current = normalizeThemePref(document.documentElement.dataset.theme);
+  const isDark = current === 'system'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : current === 'dark';
+  setThemePref(isDark ? 'light' : 'dark');
+}
+
+function applyTextSize(size) {
+  const normalized = normalizeTextSize(size);
+  if (normalized === 'standard') delete document.documentElement.dataset.textSize;
+  else document.documentElement.dataset.textSize = normalized;
+  document.querySelectorAll('[data-text-size]').forEach((node) => {
+    node.setAttribute('aria-pressed', String(node.dataset.textSize === normalized));
+  });
+  return normalized;
+}
+
+function setTextSize(size) {
+  applyTextSize(saveTextSize(size));
+}
+
+/** Jump to a Settings section (buttons, so the tab hash is untouched). */
+function jumpToSettingsSection(id) {
+  if (currentTab !== 'settings') switchTab('settings');
+  const node = $(id);
+  if (node) node.scrollIntoView({ block: 'start' });
 }
 
 /* ------------------------------------------------------------------- tabs */
@@ -453,6 +541,7 @@ function switchTab(tab) {
     }
   }
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+  window.scrollTo(0, 0);
 
   if (tab === 'calc') recalculate();
   if (tab === 'data') {
@@ -466,7 +555,7 @@ function switchTab(tab) {
     renderSyncStatus();
     renderHistory();
   }
-  if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); }
+  if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); preloadGoogleSignIn(); }
   if (tab === 'settings') renderSettings();
 }
 
@@ -520,11 +609,19 @@ function renderSlotOptions() {
   const previous = sel.value || 'auto';
   sel.replaceChildren();
 
+  const flatNote = $('slotFlatNote');
   if (state.settings.scheduleMode === '24h') {
-    sel.append(el('option', { value: '24h', textContent: '24-hour flat' }));
+    sel.append(el('option', { value: '24h', textContent: 'All day (same ratios)' }));
+    sel.value = '24h';
+    // Not a greyed-out mystery control: the select is replaced by
+    // plain words plus a way into Settings.
+    sel.hidden = true;
     sel.disabled = true;
+    if (flatNote) flatNote.hidden = false;
     return;
   }
+  sel.hidden = false;
+  if (flatNote) flatNote.hidden = true;
   sel.disabled = false;
   sel.append(el('option', { value: 'auto', textContent: 'Auto' }));
   for (const slot of state.settings.slots) {
@@ -598,6 +695,12 @@ function renderDexcomSettings(statusMessage = null) {
     shareToggle.checked = Boolean(dexcomLogin && dexcomLogin.shareLogin);
     shareToggle.disabled = !dexcomLogin;
   }
+  const shareReason = $('dexcomShareReason');
+  if (shareReason) shareReason.hidden = Boolean(dexcomLogin);
+  const fetchBtn = $('dexcomFetchBtn');
+  if (fetchBtn && !dexcomBusy) {
+    fetchBtn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings';
+  }
   if (statusMessage !== null) setText('dexcomSettingsStatus', statusMessage);
   else if (dexcomLogin) {
     setText(
@@ -648,7 +751,12 @@ async function connectDexcom() {
     renderDexcomStatus();
     toast('Dexcom connected');
   } catch (error) {
-    setText('dexcomSettingsStatus', error && error.message ? error.message : 'Dexcom connection failed.');
+    setText(
+      'dexcomSettingsStatus',
+      `${error && error.message ? error.message : 'Dexcom connection failed.'} ` +
+        'Nothing was saved and manual glucose entry still works. Next tap: check the details above, then tap Connect Dexcom once.'
+    );
+    toast('Dexcom did not connect — nothing was saved. See Settings for the next step.', 'error');
   } finally {
     dexcomBusy = false;
     if (btn) btn.disabled = false;
@@ -663,20 +771,11 @@ function renderDexcomSettingsKeepStatus() {
 }
 
 function disconnectDexcom() {
+  // Only the Dexcom login goes. Cloud sync, the logbook and saved
+  // glucose history are untouched.
   clearDexcomLogin();
   dexcomLogin = null;
-  clearTimeout(cloudSyncTimer);
-  cloudState = clearCloudState();
-  cloudToken.clear();
-  cloudError = null;
-  cloudErrorDetail = null;
-  saveCloudSetupProgress(null);
-  cloudJoinPreview = null;
-  cloudSettingsRenderedHash = null;
   dexcomReading = null;
-  clearGlucoseHistory();
-  glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
-  pendingGlookoImport = null;
   renderDexcomStatus();
   renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone. Saved glucose history stays on the Data tab; Clear all data wipes it.');
   toast('Dexcom disconnected');
@@ -773,6 +872,7 @@ async function fetchDexcomGlucose() {
   if (dexcomBusy) return;
   if (!dexcomLogin) {
     switchTab('settings');
+    jumpToSettingsSection('settings-dexcom');
     setText(
       'dexcomSettingsStatus',
       'Connect Dexcom here first, then use Get from Dexcom on the Calculator.'
@@ -793,10 +893,13 @@ async function fetchDexcomGlucose() {
     recalculate();
     if (reading.stale) toast('Dexcom reading is over 15 minutes old — check before using', 'warn');
   } catch (error) {
-    renderDexcomStatus(error && error.message ? error.message : 'Dexcom fetch failed.');
+    renderDexcomStatus(
+      `${error && error.message ? error.message : 'Dexcom fetch failed.'} ` +
+        'Your log is safe. Next tap: enter glucose manually above, or tap Get from Dexcom once more.'
+    );
   } finally {
     dexcomBusy = false;
-    if (btn) { btn.disabled = false; btn.textContent = 'Get from Dexcom'; }
+    if (btn) { btn.disabled = false; btn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings'; }
   }
 }
 
@@ -985,7 +1088,12 @@ function renderDataStats() {
   const stats = glucoseStats(rows, { start, end: now });
   grid.replaceChildren();
   insights.replaceChildren();
-  if (!stats || stats.count < 12) {
+  const enoughStats = Boolean(stats && stats.count >= 12);
+  for (const id of ['dataStatsControls', 'dataStatsHelp', 'dataStatsNote']) {
+    const node = $(id);
+    if (node) node.hidden = !enoughStats;
+  }
+  if (!enoughStats) {
     coverage.textContent = stats
       ? `Only ${stats.count} reading${stats.count === 1 ? '' : 's'} in this period — not enough for statistics yet. History builds as you use it, or import a Glooko export below.`
       : 'Not enough data yet — history builds as you use it, or import a Glooko export below to populate it straight away.';
@@ -1049,11 +1157,30 @@ function renderDataTab() {
   const prompt = $('dataConnectPrompt');
   const main = $('dataMain');
   const hasData = glucoseHistory.readings.length > 0;
-  if (prompt) prompt.hidden = Boolean(dexcomLogin) || hasData;
-  if (main) main.hidden = !dexcomLogin && !hasData;
+  // One tidy empty card with a labelled example and a next step;
+  // placeholder charts, legends and statistics stay hidden until
+  // there are readings to show.
+  if (prompt) prompt.hidden = hasData;
+  if (main) main.hidden = !hasData;
+  const statsCard = $('dataStatsCard');
+  if (statsCard) statsCard.hidden = !hasData;
+  const example = $('dataExamplePreview');
+  if (example && !hasData) example.innerHTML = exampleChartSvg('data');
+  const connectBtn = $('dataConnectBtn');
+  if (connectBtn) connectBtn.hidden = Boolean(dexcomLogin);
+  const emptyRefresh = $('dataEmptyRefreshBtn');
+  if (emptyRefresh) emptyRefresh.hidden = !dexcomLogin;
+  const emptyText = $('dataEmptyText');
+  if (emptyText) {
+    emptyText.textContent = dexcomLogin
+      ? 'No glucose readings saved yet. Refresh from Dexcom, or import a Glooko export below. The chart below is an example only. Readings are saved on this phone only.'
+      : 'No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. The chart below is an example only. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.';
+  }
   renderDataCurrent();
-  renderDataChart();
-  renderDataStats();
+  if (hasData) {
+    renderDataChart();
+    renderDataStats();
+  }
   const status = $('dataStatus');
   if (status && !status.textContent && glucoseHistory.lastFetch) {
     status.textContent = `Last refreshed ${fmtDateTime(glucoseHistory.lastFetch)}. History is saved on this phone only (90 days).`;
@@ -1081,7 +1208,11 @@ async function refreshDataTab() {
       `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. History is saved on this phone only (90 days).`
     );
   } catch (error) {
-    setText('dataStatus', error && error.message ? error.message : 'Dexcom refresh failed.');
+    setText(
+      'dataStatus',
+      `${error && error.message ? error.message : 'Dexcom refresh failed.'} ` +
+        'Saved readings on this phone are unchanged. Next tap: Refresh from Dexcom once more, or carry on — manual entry still works.'
+    );
     renderDataCurrent();
     renderDataChart();
     renderDataStats();
@@ -1167,7 +1298,7 @@ function confirmGlookoImport() {
     'glookoImportStatus',
     saved.ok
       ? 'Glooko data imported — chart and statistics now include it. It stays on this phone only.'
-      : 'Imported for this session, but this phone would not save the full history (storage full).'
+      : 'Imported for this session, but this phone could not save the full history because storage is full. Your dose log is safe. Next tap: export a backup in Settings, then free some space on this phone.'
   );
   toast('Glooko data imported');
 }
@@ -1197,14 +1328,26 @@ async function handleGlookoFiles(fileList) {
   } catch (error) {
     pendingGlookoImport = null;
     renderGlookoPreview(null);
-    setText('glookoImportStatus', error && error.message ? error.message : 'That import could not be read.');
+    setText(
+      'glookoImportStatus',
+      `${error && error.message ? error.message : 'That import could not be read.'} ` +
+        'Nothing was imported and your saved data on this phone is safe. ' +
+        'Next tap: Import Glooko export, and choose the zip from Glooko Export to CSV.'
+    );
+    toast('Glooko import did not work — nothing was imported. See the Data tab for the next step.', 'error');
   }
 }
 
 function bindDataTab() {
   $('dataRefreshBtn')?.addEventListener('click', refreshDataTab);
+  $('dataEmptyRefreshBtn')?.addEventListener('click', refreshDataTab);
+  $('dataEmptyImportBtn')?.addEventListener('click', () => {
+    $('glookoCard')?.scrollIntoView({ block: 'start' });
+    $('glookoImportBtn')?.focus({ preventScroll: true });
+  });
   $('dataConnectBtn')?.addEventListener('click', () => {
     switchTab('settings');
+    jumpToSettingsSection('settings-dexcom');
     $('dexcomAccount')?.focus({ preventScroll: true });
   });
   document.querySelectorAll('[data-data-hours]').forEach((btn) => {
@@ -1452,19 +1595,24 @@ function renderInsightsTab() {
   const stats = glucoseStats(rows, { start, end });
   headline.replaceChildren();
   patterns.replaceChildren();
+  const empty = $('insightsEmpty');
+  const detailCards = document.querySelectorAll('.insights-detail-card');
   if (!stats || stats.count < 72) {
     coverage.textContent = stats
-      ? `Only ${stats.count} readings in the last ${insightsDays} days — patterns need more history. Refresh Dexcom on the Data tab, or import a Glooko export there to populate it straight away.`
-      : 'No readings in this period yet. Connect Dexcom or import a Glooko export on the Data tab.';
-    for (const id of ['insightsAgp', 'insightsDayBars', 'insightsOverlay', 'insightsBlocks',
-      'insightsHeatmap', 'insightsHypos', 'insightsWeekly', 'insightsInsulinCarbs']) {
-      const node = $(id);
-      if (node) node.replaceChildren(el('p', {
-        className: 'data-empty', textContent: 'Not enough data yet.'
-      }));
+      ? `Only ${stats.count} readings in the last ${insightsDays} days — patterns need more history. Refresh Dexcom on the Data tab, or import a Glooko export there to populate it straight away. The chart below is an example only.`
+      : 'No readings in this period yet. Connect Dexcom or import a Glooko export on the Data tab. The chart below is an example only.';
+    // One empty card with a labelled example; every placeholder
+    // chart, legend and statistic card stays hidden until data.
+    if (empty) {
+      empty.hidden = false;
+      const example = $('insightsExamplePreview');
+      if (example) example.innerHTML = exampleChartSvg('insights');
     }
+    detailCards.forEach((card) => { card.hidden = true; });
     return;
   }
+  if (empty) empty.hidden = true;
+  detailCards.forEach((card) => { card.hidden = false; });
   const coveredDays = Math.max(0, (stats.lastAt - stats.firstAt) / 86400000);
   coverage.textContent =
     `${stats.count} readings · ${fmtDateTime(stats.firstAt)} to ${fmtDateTime(stats.lastAt)} · ` +
@@ -1673,6 +1821,7 @@ function renderInsightsTab() {
 }
 
 function bindInsightsTab() {
+  $('insightsEmptyBtn')?.addEventListener('click', () => switchTab('data'));
   document.querySelectorAll('[data-insights-days]').forEach((btn) => {
     btn.addEventListener('click', () => {
       insightsDays = Number(btn.dataset.insightsDays) || 14;
@@ -1706,6 +1855,7 @@ function renderQuickCarbs() {
   for (const preset of state.quickCarbs) {
     const btn = el('button', { type: 'button', className: 'chip' });
     btn.textContent = `+ ${preset.label} (${preset.carbs} g)`;
+    btn.setAttribute('aria-label', `Add ${preset.carbs} grams of carbs (${preset.label}) to carbs above`);
     btn.addEventListener('click', () => {
       const input = $('carbsInput');
       const current = num(input.value) ?? 0;
@@ -2110,6 +2260,15 @@ function logKetone(fromPrompt = false) {
   recalculate();
 }
 
+function renderExampleSettingsBanner() {
+  const banner = $('exampleSettingsBanner');
+  if (!banner) return;
+  banner.hidden = !(
+    !loadSettingsConfirmed() &&
+    settingsLookLikeExamples(state.settings, DEFAULT_SLOTS)
+  );
+}
+
 function recalculate() {
   const result = calculateBolus(
     {
@@ -2138,11 +2297,15 @@ function recalculate() {
   if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
     hero.setAttribute('aria-label', mealWindow.ariaLabel);
   }
-  setText('mealUnitsCell', `${result.mealUnits.toFixed(2)} U`);
-  setText('correctionUnitsCell', `${result.correctionUnits > 0 ? '+' : ''}${result.correctionUnits.toFixed(2)} U`);
-  setText('iobCell', `−${result.iob.toFixed(2)} U`);
-  setText('totalCell', `${result.total.toFixed(2)} U`);
-  setText('stickyDose', `${result.total.toFixed(2)} U`);
+  const hasGlucose = num($('bgInput')?.value) !== null;
+  const hasCarbs = num($('carbsInput')?.value) !== null;
+  const noInputs = !hasGlucose && !hasCarbs;
+  setText('mealUnitsCell', noInputs ? '—' : `${result.mealUnits.toFixed(2)} U`);
+  setText(
+    'correctionUnitsCell',
+    noInputs ? '—' : `${result.correctionUnits > 0 ? '+' : ''}${result.correctionUnits.toFixed(2)} U`
+  );
+  setText('iobCell', noInputs ? '—' : `−${result.iob.toFixed(2)} U`);
 
   showFieldError('bgError', result.errors.bg);
   showFieldError('carbsError', result.errors.carbs);
@@ -2159,6 +2322,34 @@ function recalculate() {
     actual.value = suggestion;
     lastSuggestion = suggestion;
   }
+  // No fake 0.00 U dose, and Log stays disabled (inline and sticky)
+  // until there is a valid dose, with the reason beside both.
+  const logState = doseLogState({
+    status: result.status,
+    total: result.total,
+    actualUnits: actual ? num(actual.value) : null,
+    hasGlucose,
+    hasCarbs,
+    maxUnits: LIMITS.units.max
+  });
+  setText('totalCell', logState.heroText);
+  setText('stickyDose', logState.stickyText);
+  $('totalCell')?.classList.toggle('is-empty', logState.empty);
+  $('stickyDose')?.classList.toggle('is-empty', logState.empty);
+  const guardActive = Date.now() < logGuardUntil;
+  for (const id of ['logDoseBtn', 'stickyLogBtn']) {
+    const btn = $(id);
+    if (btn) btn.disabled = guardActive || !logState.canLog;
+  }
+  setText('logDoseReason', logState.reason);
+  const stickyReason = $('stickyLogReason');
+  if (stickyReason) {
+    stickyReason.textContent = logState.reason
+      ? logState.reason
+      : '';
+    stickyReason.hidden = !logState.reason;
+  }
+  renderExampleSettingsBanner();
   updateIOBDisplay();
   return result;
 }
@@ -2474,7 +2665,7 @@ function logDose({ stackingAcknowledged = false } = {}) {
   persistSync();
   logGuardUntil = now + 2500;
   setLogButtonsDisabled(true);
-  setTimeout(() => setLogButtonsDisabled(false), 2500);
+  setTimeout(() => recalculate(), 2500);
 
   state.history.unshift(entry);
   persist();
@@ -2588,19 +2779,34 @@ function restoreEntry(id) {
 
 /* ---------------------------------------------------------------- logbook */
 
+function clearLogSearch() {
+  logSearch = { query: '', date: '', doseBand: 'any' };
+  const text = $('logSearchText');
+  const date = $('logSearchDate');
+  const dose = $('logSearchDose');
+  if (text) text.value = '';
+  if (date) date.value = '';
+  if (dose) dose.value = 'any';
+  renderHistory();
+}
+
 function renderHistory() {
   const list = $('historyList');
   if (!list) return;
   list.replaceChildren();
 
   const stats = summarize(state.history);
+  const today = logTodaySummary(state.history);
   const statsRow = $('logStats');
   if (statsRow) {
     statsRow.replaceChildren();
+    statsRow.hidden = !state.history.length;
     for (const [label, value] of [
-      ['Today', `${stats.today.toFixed(2)} U`],
+      ['Doses today', String(today.doses)],
+      ['Units today', `${today.units.toFixed(2)} U`],
+      ['Carbs today', `${today.carbs} g`],
       ['7 days', `${stats.week.toFixed(2)} U`],
-      ['Doses', String(stats.count)]
+      ['All doses', String(stats.count)]
     ]) {
       statsRow.append(
         el('div', { className: 'stat' }, [
@@ -2610,9 +2816,40 @@ function renderHistory() {
       );
     }
   }
+  const searchControls = $('logSearchControls');
+  if (searchControls) searchControls.hidden = !state.history.length;
 
   if (!state.history.length) {
-    list.append(el('p', { className: 'empty-state', textContent: 'Nothing logged yet.' }));
+    const empty = el('div', { className: 'empty-card' }, [
+      el('p', { className: 'empty-state', textContent: 'Nothing logged yet. Your first dose will appear here, saved on this phone.' })
+    ]);
+    const goCalc = el('button', {
+      type: 'button', className: 'btn-primary', textContent: 'Go to the calculator'
+    });
+    goCalc.addEventListener('click', () => switchTab('calc'));
+    empty.append(goCalc);
+    list.append(empty);
+    return;
+  }
+
+  const visibleHistory = filterLogEntries(state.history, logSearch);
+  const searchStatus = $('logSearchStatus');
+  const searching = Boolean(logSearch.query || logSearch.date || logSearch.doseBand !== 'any');
+  if (searchStatus) {
+    searchStatus.textContent = searching
+      ? `${visibleHistory.length} ${visibleHistory.length === 1 ? 'entry' : 'entries'} match your search.`
+      : '';
+  }
+  if (!visibleHistory.length) {
+    const empty = el('div', { className: 'empty-card' }, [
+      el('p', { className: 'empty-state', textContent: 'No entries match your search.' })
+    ]);
+    const clear = el('button', {
+      type: 'button', className: 'btn-secondary', textContent: 'Clear search'
+    });
+    clear.addEventListener('click', clearLogSearch);
+    empty.append(clear);
+    list.append(empty);
     return;
   }
 
@@ -2626,7 +2863,7 @@ function renderHistory() {
     );
   }
 
-  for (const item of state.history) {
+  for (const item of visibleHistory) {
     const when = new Date(item.timestamp);
     const details = [
       when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
@@ -2785,6 +3022,14 @@ function readSlotsFromInputs() {
   }));
 }
 
+/** Input with its unit printed beside the number, inside the field. */
+function unitWrap(input, unit) {
+  return el('div', { className: 'input-unit' }, [
+    input,
+    el('span', { className: 'unit', textContent: unit })
+  ]);
+}
+
 function renderSlotsEditor() {
   const container = $('slotsEditorList');
   if (!container) return;
@@ -2829,8 +3074,8 @@ function renderSlotsEditor() {
         field('End', timeInput('js-slot-end', slot.end, `Slot ${i + 1} end time`))
       ]),
       el('div', { className: 'grid-2' }, [
-        field('ICR (g per unit)', numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio`)),
-        field('ISF (mmol/L per unit)', numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction factor`))
+        field('Carb ratio (ICR) — g per unit', unitWrap(numberInput('js-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `Slot ${i + 1} carb ratio (ICR)`), 'g')),
+        field('Correction ratio (ISF) — mmol/L per unit', unitWrap(numberInput('js-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `Slot ${i + 1} correction ratio (ISF)`), 'mmol/L'))
       ])
     ]);
     // Object.assign cannot set data-* attributes, so set the id properly:
@@ -2912,9 +3157,22 @@ function renderCarbsEditor() {
     label.setAttribute('aria-label', `Preset ${i + 1} label`);
     const value = el('input', { type: 'number', className: 'js-carb-value', value: String(preset.carbs), step: '1', min: '1', max: '300', inputmode: 'numeric' });
     value.setAttribute('aria-label', `Preset ${i + 1} grams of carbs`);
-    const remove = el('button', { type: 'button', className: 'btn-danger', textContent: 'Remove' });
-    remove.addEventListener('click', () => {
+    const remove = el('button', {
+      type: 'button', className: 'btn-danger preset-remove', textContent: 'Remove preset'
+    });
+    remove.setAttribute('aria-label', `Remove preset ${preset.label}`);
+    remove.addEventListener('click', async () => {
       readCarbsFromInputs();
+      const name = draftCarbs[i] ? draftCarbs[i].label : preset.label;
+      const lastOne = draftCarbs.length <= 1;
+      const ok = await confirmAction({
+        title: 'Remove this preset?',
+        body: lastOne
+          ? `"${name}" is the only preset, so the default presets will be restored instead.`
+          : `"${name}" will be removed from the quick carb presets.`,
+        okLabel: 'Remove preset'
+      });
+      if (!ok) return;
       draftCarbs.splice(i, 1);
       if (!draftCarbs.length) draftCarbs = DEFAULT_QUICK_CARBS.map((q) => ({ ...q }));
       renderCarbsEditor();
@@ -2926,9 +3184,10 @@ function renderCarbsEditor() {
           el('div', { className: 'field' }, [el('label', { textContent: 'Label' }), label]),
           el('div', { className: 'field' }, [
             el('label', { textContent: 'Carbs (g)' }),
-            el('div', { style: 'display:flex;gap:6px;align-items:center;' }, [value, remove])
+            unitWrap(value, 'g')
           ])
-        ])
+        ]),
+        remove
       ])
     );
   });
@@ -2973,6 +3232,7 @@ function saveSettings() {
   };
   state.quickCarbs = normalizeQuickCarbs(draftCarbs);
 
+  saveSettingsConfirmed();
   persist();
   renderSlotOptions();
   renderQuickCarbs();
@@ -3005,59 +3265,80 @@ function renderSyncStatus() {
   const pending =
     unsyncedEntries(state.history, syncState).length + unsyncedTombstones(syncState).length;
   const settingsPending = settingsSharePending(state.settings, state.quickCarbs, syncState);
+  const inUse = sharingInUse({
+    cloudEnabled: cloudState.enabled,
+    lastShareAt: syncState.lastShareAt,
+    lastSyncAt: syncState.lastSync ? syncState.lastSync.at : null,
+    sharedCount: Object.keys(syncState.shared || {}).length
+  });
   const parts = [];
   if (syncState.lastSync) {
     const when = new Date(syncState.lastSync.at);
     parts.push(
-      `Last synced ${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ` +
+      `Last message merged ${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ` +
         `${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} — ` +
         `${syncState.lastSync.added} added, ${syncState.lastSync.updated} updated, ` +
         `${syncState.lastSync.duplicates} already present.`
     );
-  } else {
-    parts.push('Not synced yet on this device.');
-  }
-  if (syncState.lastShareAt) {
-    const when = new Date(syncState.lastShareAt);
-    parts.push(
-      `Last share sent ${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ` +
-        `${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
-    );
   }
   parts.push(
     pending
-      ? `${pending} ${pending === 1 ? 'entry' : 'entries'} not yet shared from this device.`
+      ? `${pending} ${pending === 1 ? 'entry is' : 'entries are'} saved on this phone, not shared yet.`
       : settingsPending
-        ? 'Settings have changed since the last share and are not yet shared.'
-        : 'Everything in this log and all settings have been shared from this device.'
+        ? 'Settings have changed since the last share. They are saved on this phone, not shared yet.'
+        : inUse
+          ? 'Everything in this log and all settings has been shared from this phone.'
+          : 'Everything is saved on this phone. Nothing has been shared yet — sharing is optional.'
   );
   if (pending && settingsPending) {
     parts.push('Settings have also changed since the last share.');
   }
   if (node) node.textContent = parts.join(' ');
+
+  // Plain timestamps, "never" when there is nothing to show yet.
+  const cloudLine = lastSyncLine('Last synced (cloud)', cloudState.lastSyncedAt);
+  const messageLine = lastSyncLine('Last shared (message)', syncState.lastShareAt);
+  setText('syncTimestamps', `${cloudLine} · ${messageLine}`);
+  setText('logSyncTimes', inUse ? `${cloudLine} · ${messageLine}` : '');
+  setText('cloudLastSynced', cloudState.enabled ? cloudLine : 'Last synced (cloud): never — automatic sync is off');
+  setText('messageLastShared', messageLine);
+
+  // Chooser reflects the way in use; tapping either scrolls to it.
+  const cloudChoice = $('syncChoiceCloud');
+  const messageChoice = $('syncChoiceMessage');
+  if (cloudChoice) cloudChoice.setAttribute('aria-pressed', String(cloudState.enabled));
+  if (messageChoice) {
+    messageChoice.setAttribute('aria-pressed', String(!cloudState.enabled && inUse));
+  }
+
   renderCloudSync();
 
-  // Slim reminder at the top of the Logbook tab: unsynced count when
-  // anything is waiting, calm synced state otherwise. Tapping it
-  // opens the Sync tab (bound in bindSettings).
+  // Slim reminder at the top of the Logbook tab — hidden entirely
+  // until sharing/cloud is actually in use. Saved-here and
+  // not-shared-yet are worded as the two separate facts they are.
   const reminderBar = $('logSyncReminder');
   const reminderText = $('logSyncReminderText');
   if (reminderBar && reminderText) {
-    const lastActivity = Math.max(
-      syncState.lastSync ? syncState.lastSync.at : 0,
-      syncState.lastShareAt || 0
-    );
-    const reminder = logbookSyncReminder({
-      pending,
-      settingsPending,
-      lastActivityLabel: lastActivity
-        ? `last synced/shared ${new Date(lastActivity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${new Date(lastActivity).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-        : null
-    });
-    reminderText.textContent = reminder.text;
-    reminderBar.classList.toggle('is-pending', reminder.tone === 'pending');
-    reminderBar.classList.toggle('is-synced', reminder.tone === 'synced');
-    reminderBar.setAttribute('aria-label', `${reminder.text}. Open the Sync tab.`);
+    reminderBar.hidden = !inUse;
+    if (inUse) {
+      const lastActivity = Math.max(
+        syncState.lastSync ? syncState.lastSync.at : 0,
+        syncState.lastShareAt || 0,
+        cloudState.lastSyncedAt || 0
+      );
+      const reminder = syncReminderText({
+        pending,
+        settingsPending,
+        cloudEnabled: cloudState.enabled,
+        lastActivityLabel: lastActivity
+          ? `last synced/shared ${new Date(lastActivity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${new Date(lastActivity).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+          : null
+      });
+      reminderText.textContent = reminder.text;
+      reminderBar.classList.toggle('is-pending', reminder.tone === 'pending');
+      reminderBar.classList.toggle('is-synced', reminder.tone === 'synced');
+      reminderBar.setAttribute('aria-label', `${reminder.text}. Open the Sync tab.`);
+    }
   }
 }
 
@@ -3309,6 +3590,12 @@ function renderCloudSettingsReview() {
 function renderCloudSync() {
   const status = $('cloudStatus');
   if (!status) return;
+  setText(
+    'cloudLastSynced',
+    cloudState.enabled
+      ? lastSyncLine('Last synced (cloud)', cloudState.lastSyncedAt)
+      : 'Last synced (cloud): never — automatic sync is off'
+  );
   const view = cloudStatusText(cloudState, {
     online: navigator.onLine !== false,
     signedIn: Boolean(cloudToken.get()),
@@ -3317,12 +3604,31 @@ function renderCloudSync() {
   });
   status.textContent = view.text;
   status.className = `share-note cloud-tone-${view.tone}`;
-  const detail = $('cloudErrorDetail');
-  if (detail) {
-    detail.hidden = !cloudErrorDetail;
-    detail.textContent = cloudErrorDetail
-      ? `Diagnostic (safe to screenshot): ${cloudErrorDetail}` : '';
+  // Sync errors persist in this banner until dismissed or the next
+  // action — never only in a toast that fades before it can be read
+  // or screenshotted.
+  const banner = $('cloudErrorBanner');
+  if (banner) {
+    banner.hidden = !cloudError;
+    setText('cloudErrorText', cloudError || '');
+    const detail = $('cloudErrorDetail');
+    if (detail) {
+      detail.hidden = !cloudErrorDetail;
+      detail.textContent = cloudErrorDetail
+        ? `Details (safe to screenshot): ${cloudErrorDetail}` : '';
+    }
   }
+  for (const id of ['cloudSetupBtn', 'cloudJoinBtn']) {
+    const btn = $(id);
+    if (btn) btn.disabled = cloudBusy || cloudTestRunning;
+  }
+  const testBtn = $('cloudTestBtn');
+  if (testBtn) {
+    testBtn.disabled = cloudTestRunning || cloudBusy;
+    testBtn.textContent = cloudTestRunning
+      ? 'Testing Google connection…' : 'Test Google connection';
+  }
+  renderCloudTestResults();
   const off = $('cloudOffPanel');
   const on = $('cloudOnPanel');
   if (off) off.hidden = cloudState.enabled;
@@ -3359,6 +3665,44 @@ function cloudErrorInfo(error, fallback) {
   };
 }
 
+function setCloudError(error, fallback, { suffix = '' } = {}) {
+  const info = cloudErrorInfo(error, fallback);
+  cloudError = info.message + suffix;
+  cloudErrorDetail = info.detail;
+  renderCloudSync();
+  // Bring the persistent banner into view; it stays until dismissed.
+  $('cloudErrorBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  return info;
+}
+
+function setCloudProgress(text) {
+  const node = $('cloudProgress');
+  if (!node) return;
+  node.hidden = !text;
+  node.textContent = text || '';
+}
+
+function clearCloudError() {
+  cloudError = null;
+  cloudErrorDetail = null;
+}
+
+function renderCloudTestResults() {
+  const box = $('cloudTestResults');
+  if (!box) return;
+  box.hidden = !cloudTestSteps;
+  if (!cloudTestSteps) return;
+  box.replaceChildren();
+  for (const step of cloudTestSteps) {
+    const mark = step.status === 'ok' ? '✓' : step.status === 'fail' ? '✗'
+      : step.status === 'running' ? '…' : '–';
+    box.append(el('p', {
+      className: `share-note cloud-test-step cloud-test-${step.status}`,
+      textContent: `${mark} ${step.label}${step.detail ? ` — ${step.detail}` : ''}`
+    }));
+  }
+}
+
 function loadCloudSetupProgress() {
   try {
     const raw = localStorage.getItem(CLOUD_SETUP_KEY);
@@ -3374,44 +3718,70 @@ function saveCloudSetupProgress(progress) {
   } catch { /* setup still works without resume */ }
 }
 
+const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
+
+function loadGoogleScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    const timer = setTimeout(() => {
+      script.remove();
+      const error = new Error('Google sign-in took too long to load.');
+      error.code = 'signin-load';
+      error.detail = 'loading Google sign-in script timed out';
+      reject(error);
+    }, 15000);
+    script.onload = () => { clearTimeout(timer); resolve(); };
+    script.onerror = () => {
+      clearTimeout(timer);
+      script.remove();
+      const error = new Error('Google sign-in could not load.');
+      error.code = 'signin-load';
+      error.detail = 'loading Google sign-in script failed';
+      reject(error);
+    };
+    document.head.append(script);
+  });
+}
+
+/**
+ * Load a Google script with retries. A single failed load (a
+ * transient Private Relay/network hiccup, or a blocker) must not
+ * strand sync until the app is reopened: failures are not cached,
+ * and each attempt is a fresh script element. The final failure is
+ * reported distinctly as a sign-in load problem, in plain words,
+ * with no advice to change phone settings.
+ */
 function loadGoogleScript(src) {
   if (!googleScriptPromises[src]) {
-    googleScriptPromises[src] = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = src;
-      script.async = true;
-      const timer = setTimeout(() => {
-        delete googleScriptPromises[src];
-        const error = new Error('Google sign-in took too long to load. Check the connection and try again.');
-        error.code = 'signin-load';
-        error.detail = 'loading Google sign-in script timed out';
-        reject(error);
-      }, 15000);
-      script.onload = () => { clearTimeout(timer); resolve(); };
-      script.onerror = () => {
-        clearTimeout(timer);
-        delete googleScriptPromises[src];
-        const error = new Error('Could not load Google sign-in. Check the connection and try again.');
-        error.code = 'signin-load';
-        error.detail = 'loading Google sign-in script failed';
-        reject(error);
-      };
-      document.head.append(script);
-    });
+    googleScriptPromises[src] = (async () => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, attempt * 700));
+        try {
+          await loadGoogleScriptOnce(src);
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      delete googleScriptPromises[src];
+      if (src === GOOGLE_GSI_SRC) {
+        const info = googleSignInErrorInfo('script_load');
+        const error = new Error(info.message);
+        error.code = info.code;
+        error.detail = `${info.detail} after 3 attempts`;
+        throw error;
+      }
+      throw lastError;
+    })();
   }
   return googleScriptPromises[src];
 }
 
-async function requestGoogleToken({ interactive = false } = {}) {
-  const existing = cloudToken.get();
-  if (existing) return existing;
-  await loadGoogleScript('https://accounts.google.com/gsi/client');
-  if (!window.google?.accounts?.oauth2) {
-    const error = new Error('Google sign-in is not available in this browser.');
-    error.code = 'signin';
-    error.detail = 'Google sign-in library unavailable';
-    throw error;
-  }
+function ensureGoogleTokenClient() {
+  if (!window.google?.accounts?.oauth2) return null;
   if (!googleTokenClient) {
     googleTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
@@ -3421,12 +3791,25 @@ async function requestGoogleToken({ interactive = false } = {}) {
         googleTokenResolver = null;
         if (!done) return;
         if (response && response.access_token) {
+          if (!tokenResponseGrantsDriveScope(response)) {
+            cloudToken.clear();
+            googleForceConsentNext = true;
+            const info = googleSignInErrorInfo('scope_missing', { interactive: done.interactive });
+            const error = new Error(info.message);
+            error.code = info.code;
+            error.detail = info.detail;
+            done.reject(error);
+            return;
+          }
           cloudToken.set(response.access_token, Number(response.expires_in));
           done.resolve(cloudToken.get());
         } else {
-          const error = new Error('Google sign-in did not finish. Tap Sync now and sign in again.');
-          error.code = 'signin';
-          error.detail = `sign-in: ${(response && (response.error || response.error_description)) || 'no token returned'}`;
+          const info = googleSignInErrorInfo(
+            (response && response.error) || 'no_token',
+            { interactive: done.interactive });
+          const error = new Error(info.message);
+          error.code = info.code;
+          error.detail = info.detail;
           done.reject(error);
         }
       },
@@ -3434,30 +3817,78 @@ async function requestGoogleToken({ interactive = false } = {}) {
         const done = googleTokenResolver;
         googleTokenResolver = null;
         if (!done) return;
-        const type = err && err.type ? String(err.type) : 'unknown';
-        const error = new Error(type === 'popup_failed_to_open'
-          ? 'Google sign-in window could not open. Allow pop-ups for this site, or open GlycoBalance in Safari and sign in there.'
-          : type === 'popup_closed'
-            ? 'Google sign-in window was closed before finishing. Tap Sync now and try again.'
-            : 'Google sign-in did not finish. Tap Sync now and sign in again.');
-        error.code = 'signin';
-        error.detail = `sign-in: ${type}`;
+        const info = googleSignInErrorInfo(
+          err && err.type ? String(err.type) : 'unknown',
+          { interactive: done.interactive });
+        const error = new Error(info.message);
+        error.code = info.code;
+        error.detail = info.detail;
         done.reject(error);
       }
     });
   }
-  return new Promise((resolve, reject) => {
-    googleTokenResolver = { resolve, reject };
+  return googleTokenClient;
+}
+
+/**
+ * Warm up Google sign-in when the Sync tab opens: load the GIS
+ * script and create the token client ahead of any tap, so the tap
+ * handler can call requestAccessToken synchronously inside the
+ * user gesture. On iOS a popup opened after an await can lose
+ * popup permission; a synchronous request from the tap does not.
+ * Failure here is silent — the tap itself retries and reports.
+ * Owner setup never loads the Picker script (apis.google.com);
+ * only Join/pick does.
+ */
+function preloadGoogleSignIn() {
+  if (googleTokenClient) return;
+  loadGoogleScript(GOOGLE_GSI_SRC)
+    .then(() => { ensureGoogleTokenClient(); })
+    .catch(() => { /* reported properly on the tap */ });
+}
+
+/**
+ * Ask Google for a Drive token. Deliberately NOT async: when the
+ * token client is ready (preloaded on the Sync tab), the popup
+ * request starts synchronously in the tap handler, preserving the
+ * iOS user gesture. Only a cold start awaits the script load.
+ * prompt '' shows consent/account choice only when needed;
+ * 'none' is the silent app-open attempt; forceConsent re-asks
+ * after a scope-missing failure.
+ */
+function requestGoogleToken({ interactive = false, forceConsent = false } = {}) {
+  if (interactive && googleForceConsentNext) {
+    forceConsent = true;
+    googleForceConsentNext = false;
+  }
+  const existing = cloudToken.get();
+  if (existing) return Promise.resolve(existing);
+  const start = () => new Promise((resolve, reject) => {
+    const client = ensureGoogleTokenClient();
+    if (!client) {
+      const info = googleSignInErrorInfo('script_load', { interactive });
+      const error = new Error(info.message);
+      error.code = info.code;
+      error.detail = 'Google sign-in library unavailable';
+      reject(error);
+      return;
+    }
+    googleTokenResolver = { resolve, reject, interactive };
     try {
-      googleTokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
+      client.requestAccessToken({
+        prompt: forceConsent ? 'consent' : interactive ? '' : 'none'
+      });
     } catch (err) {
       googleTokenResolver = null;
-      const error = new Error('Google sign-in could not start. Tap Sync now and try again.');
-      error.code = 'signin';
+      const info = googleSignInErrorInfo('unknown', { interactive });
+      const error = new Error(info.message);
+      error.code = info.code;
       error.detail = `sign-in: ${(err && err.name) || 'start failed'}`;
       reject(error);
     }
   });
+  if (googleTokenClient || window.google?.accounts?.oauth2) return start();
+  return loadGoogleScript(GOOGLE_GSI_SRC).then(start);
 }
 
 function cloudDrive() {
@@ -3468,21 +3899,23 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
   if (!cloudState.enabled || cloudBusy) return false;
   if (navigator.onLine === false) {
     cloudState.pending = true;
-    cloudError = null;
+    clearCloudError();
     persistCloud();
     if (announce) toast('Offline — changes are queued on this phone');
     return false;
   }
   cloudBusy = true;
-  cloudError = null;
-  cloudErrorDetail = null;
+  clearCloudError();
   renderCloudSync();
   try {
-    try {
-      await requestGoogleToken({ interactive: false });
-    } catch (silentError) {
-      if (!interactive) throw silentError;
+    if (interactive && !cloudToken.get()) {
+      // Straight to the interactive request, synchronously in the
+      // tap, so iOS popup permission is preserved. A silent attempt
+      // first would spend the gesture and the real popup could be
+      // blocked.
       await requestGoogleToken({ interactive: true });
+    } else {
+      await requestGoogleToken({ interactive: false });
     }
     const summary = await syncCloudOnce({
       drive: cloudDrive(),
@@ -3490,13 +3923,13 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
       getLocal: cloudLocalSnapshot,
       applyLocal: applyCloudLocal
     });
+    persistCloud();
     if (summary.glucoseError) {
       cloudError = summary.glucoseError;
       cloudErrorDetail = summary.glucoseErrorDetail || null;
-    } else {
-      cloudErrorDetail = null;
+      renderCloudSync();
+      $('cloudErrorBanner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    persistCloud();
     if (announce && !summary.glucoseError) {
       toast(summary.viewOnly
         ? 'Family updates received (view-only — this phone cannot upload)'
@@ -3504,13 +3937,13 @@ async function runCloudSync({ interactive = false, announce = false } = {}) {
     }
     return true;
   } catch (error) {
-    if (error && error.code === 'auth') cloudToken.clear();
+    if (error && (error.code === 'auth-expired' || error.code === 'scope')) {
+      cloudToken.clear();
+      if (error.code === 'scope') googleForceConsentNext = true;
+    }
     cloudState.pending = true;
-    const info = cloudErrorInfo(error, 'Cloud sync failed. Changes stay queued on this phone.');
-    cloudError = info.message;
-    cloudErrorDetail = info.detail;
-    persistCloud();
-    if (announce) toast(cloudError, 'error');
+    saveCloudState(cloudState);
+    setCloudError(error, 'Cloud sync failed. Changes stay queued on this phone.');
     return false;
   } finally {
     cloudBusy = false;
@@ -3531,16 +3964,19 @@ function scheduleCloudSync(delay = 3000) {
 
 async function setupCloudSync() {
   if (cloudBusy) return;
+  clearCloudError();
+  setCloudProgress('Setting up cloud sync — step 1 of 3: sign in with Google.');
+  renderCloudSync();
   try {
+    // Synchronous popup request inside the tap (see requestGoogleToken).
+    // Owner setup uses GIS + Drive only — never the Picker/api.js.
     await requestGoogleToken({ interactive: true });
   } catch (error) {
-    const info = cloudErrorInfo(error, 'Google sign-in did not finish.');
-    cloudError = info.message;
-    cloudErrorDetail = info.detail;
-    renderCloudSync();
-    toast(info.message, 'error');
+    setCloudProgress(null);
+    setCloudError(error, 'Google sign-in did not finish.');
     return;
   }
+  setCloudProgress('Setting up cloud sync — step 2 of 3: choose the family passphrase.');
   const prompt = await promptPassphrase({
     title: 'Choose a family passphrase',
     body:
@@ -3555,10 +3991,10 @@ async function setupCloudSync() {
       return strength.ok ? null : strength.label;
     }
   });
-  if (prompt.action !== 'ok') return;
+  if (prompt.action !== 'ok') { setCloudProgress(null); return; }
+  setCloudProgress('Setting up cloud sync — step 3 of 3: creating your encrypted files in Google Drive…');
   cloudBusy = true;
-  cloudError = null;
-  cloudErrorDetail = null;
+  clearCloudError();
   renderCloudSync();
   try {
     cloudState = await createCloudFiles({
@@ -3570,15 +4006,19 @@ async function setupCloudSync() {
       onProgress: saveCloudSetupProgress
     });
     saveCloudSetupProgress(null);
+    setCloudProgress(null);
     persistCloud();
     toast('Cloud sync is on. Share both files in Drive with family, then they tap Join.');
     switchTab('sync');
   } catch (error) {
-    if (error && error.code === 'auth') cloudToken.clear();
-    const info = cloudErrorInfo(error, 'Cloud sync setup failed.');
-    cloudError = `${info.message} Tap Set up again to resume — files already created will be reused, not duplicated.`;
-    cloudErrorDetail = info.detail;
-    toast(info.message, 'error');
+    if (error && (error.code === 'auth-expired' || error.code === 'scope')) {
+      cloudToken.clear();
+      if (error.code === 'scope') googleForceConsentNext = true;
+    }
+    setCloudProgress(null);
+    setCloudError(error, 'Cloud sync setup failed.', {
+      suffix: ' Tap Set up again to resume — files already created will be reused, not duplicated.'
+    });
   } finally {
     cloudBusy = false;
     renderCloudSync();
@@ -3634,19 +4074,24 @@ function identifyPickedFiles(docs) {
 
 async function joinCloudSync() {
   if (cloudBusy) return;
+  clearCloudError();
+  setCloudProgress('Joining family cloud sync — step 1 of 3: sign in and pick the shared GlycoBalance files.');
   let docs;
   try {
     docs = await pickDriveFiles({ multi: true });
   } catch (error) {
-    toast(error && error.message ? error.message : 'Could not open the Google file picker.', 'error');
+    setCloudProgress(null);
+    setCloudError(error, 'Could not open the Google file picker.');
     return;
   }
-  if (!docs.length) return;
+  if (!docs.length) { setCloudProgress(null); return; }
   const { main, glucose } = identifyPickedFiles(docs);
   if (!main) {
-    toast(`Pick the file named “${CLOUD_MAIN_FILE_NAME}”.`, 'error');
+    setCloudProgress(null);
+    setCloudError(new Error(`Pick the file named “${CLOUD_MAIN_FILE_NAME}”, then tap Join family cloud sync again.`), 'Pick the family sync file.');
     return;
   }
+  setCloudProgress('Joining family cloud sync — step 2 of 3: enter the family passphrase.');
   let preview = null;
   const prompt = await promptPassphrase({
     title: 'Enter the family passphrase',
@@ -3663,12 +4108,13 @@ async function joinCloudSync() {
         });
         return null;
       } catch (error) {
-        if (error && error.code === 'auth') cloudToken.clear();
+        if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
         return error && error.message ? error.message : 'That passphrase did not unlock it.';
       }
     }
   });
-  if (prompt.action !== 'ok' || !preview) return;
+  if (prompt.action !== 'ok' || !preview) { setCloudProgress(null); return; }
+  setCloudProgress('Joining family cloud sync — step 3 of 3: check the preview, then tap OK — merge and join.');
   let glucoseFile = glucose;
   if (glucoseFile) {
     try {
@@ -3676,7 +4122,9 @@ async function joinCloudSync() {
       const envelope = parseCloudEnvelopeText(await drive.downloadText(glucoseFile.id), 'glucose');
       validateCloudGlucosePlaintext(await decryptCloudEnvelope(envelope, preview.masterSecret));
     } catch {
-      toast('That glucose file could not be unlocked — joining without it. Pick it later from the cloud sync card.', 'error');
+      setCloudError(
+        new Error('That glucose file could not be unlocked — joining without it. Pick it later from the cloud sync card.'),
+        'Glucose file could not be unlocked.');
       glucoseFile = null;
     }
   }
@@ -3755,6 +4203,7 @@ async function mergeCloudJoin() {
     renderDexcomSettings(`Dexcom login saved on this phone only (${dexcomLogin.account}).`);
   }
   cloudJoinPreview = null;
+  setCloudProgress(null);
   const panel = $('cloudJoinPreview');
   if (panel) panel.hidden = true;
   ketoneRequirement = null;
@@ -3878,10 +4327,9 @@ async function changeCloudPassphrase() {
     persistCloud();
     toast('Passphrase changed. Family phones must join again with the new passphrase.');
   } catch (error) {
-    if (error && error.code === 'auth') cloudToken.clear();
-    cloudError = error && error.message ? error.message : 'Passphrase change failed.';
-    persistCloud();
-    toast(cloudError, 'error');
+    if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
+    saveCloudState(cloudState);
+    setCloudError(error, 'Passphrase change failed.');
   } finally {
     cloudBusy = false;
     renderCloudSync();
@@ -3913,21 +4361,77 @@ async function disconnectCloudSync() {
   toast('Cloud sync disconnected on this phone');
 }
 
+/**
+ * Test Google connection: step-by-step diagnostic that stays on
+ * screen. Works signed out, needs no passphrase, and cleans up its
+ * tiny test file. The token request starts synchronously in the
+ * tap when GIS is preloaded, preserving iOS popup permission.
+ */
+function testGoogleConnection() {
+  if (cloudTestRunning || cloudBusy) return;
+  clearCloudError();
+  cloudTestRunning = true;
+  cloudTestSteps = [];
+  renderCloudSync();
+  let tokenPromise = null;
+  if (!cloudToken.get() && (googleTokenClient || window.google?.accounts?.oauth2)) {
+    tokenPromise = requestGoogleToken({ interactive: true });
+    tokenPromise.catch(() => { /* reported as the token step */ });
+  }
+  runGoogleConnectionTest({
+    loadGis: async () => {
+      await loadGoogleScript(GOOGLE_GSI_SRC);
+      if (!ensureGoogleTokenClient()) {
+        const info = googleSignInErrorInfo('script_load');
+        const error = new Error(info.message);
+        error.code = info.code;
+        error.detail = 'Google sign-in library unavailable';
+        throw error;
+      }
+    },
+    requestToken: () => tokenPromise || requestGoogleToken({ interactive: true }),
+    drive: cloudDrive(),
+    onStep: (steps) => {
+      cloudTestSteps = steps;
+      renderCloudTestResults();
+      const clear = $('cloudTestClearBtn');
+      if (clear) clear.hidden = false;
+    }
+  }).then((result) => {
+    cloudTestSteps = result.steps;
+    if (result.ok) clearCloudError();
+  }).catch((error) => {
+    setCloudError(error, 'The Google connection test could not finish.');
+  }).finally(() => {
+    cloudTestRunning = false;
+    renderCloudSync();
+    $('cloudTestResults')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+
 function bindCloudSync() {
+  $('cloudErrorDismissBtn')?.addEventListener('click', () => {
+    clearCloudError();
+    renderCloudSync();
+  });
+  $('cloudTestBtn')?.addEventListener('click', testGoogleConnection);
+  $('cloudTestClearBtn')?.addEventListener('click', () => {
+    cloudTestSteps = null;
+    const clear = $('cloudTestClearBtn');
+    if (clear) clear.hidden = true;
+    renderCloudTestResults();
+  });
   $('cloudSetupBtn')?.addEventListener('click', setupCloudSync);
   $('cloudJoinBtn')?.addEventListener('click', joinCloudSync);
   $('cloudSyncNowBtn')?.addEventListener('click', () => runCloudSync({ interactive: true, announce: true }));
   $('cloudSignInBtn')?.addEventListener('click', async () => {
+    clearCloudError();
     try {
       await requestGoogleToken({ interactive: true });
-      cloudError = null;
       renderCloudSync();
       runCloudSync({ announce: true });
     } catch (error) {
-      const info = cloudErrorInfo(error, 'Google sign-in did not finish.');
-      cloudError = info.message;
-      cloudErrorDetail = info.detail;
-      renderCloudSync();
+      setCloudError(error, 'Google sign-in did not finish.');
     }
   });
   $('cloudSettingsAcceptAll')?.addEventListener('click', () => {
@@ -3962,7 +4466,7 @@ function bindCloudSync() {
       persistCloud();
       runCloudSync({ announce: true });
     } catch (error) {
-      toast(error && error.message ? error.message : 'Could not pick the glucose file.', 'error');
+      setCloudError(error, 'Could not pick the glucose file.');
     }
   });
   $('cloudChangePassBtn')?.addEventListener('click', changeCloudPassphrase);
@@ -4004,8 +4508,9 @@ function checkSharedMessage() {
   const result = parseSyncShareMessage(input ? input.value : '');
   if (!result.ok) {
     hideSyncPreview();
-    setText('sharedImportError', result.error);
-    toast(result.error, 'error');
+    const message = `${result.error} Nothing was changed and your log on this phone is safe. Next tap: paste the whole family message above, then tap Check shared message.`;
+    setText('sharedImportError', message);
+    toast(message, 'error');
     input?.focus({ preventScroll: true });
     return;
   }
@@ -4119,7 +4624,7 @@ async function pasteFromClipboard() {
   const input = $('sharedImportText');
   if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
     const message =
-      'Clipboard reading is not available here. Long-press the box above and tap Paste instead.';
+      'Clipboard reading is not available here. Long-press the box above and tap Paste instead. Nothing was changed and your log on this phone is safe.';
     setText('sharedImportError', message);
     toast(message, 'error');
     input?.focus({ preventScroll: true });
@@ -4130,7 +4635,7 @@ async function pasteFromClipboard() {
     text = await navigator.clipboard.readText();
   } catch {
     const message =
-      'Clipboard access was not allowed. Long-press the box above and tap Paste instead.';
+      'Clipboard access was not allowed. Long-press the box above and tap Paste instead. Nothing was changed and your log on this phone is safe.';
     setText('sharedImportError', message);
     toast(message, 'error');
     input?.focus({ preventScroll: true });
@@ -4139,8 +4644,9 @@ async function pasteFromClipboard() {
   const decision = clipboardImportAction(text);
   if (decision.action !== 'check') {
     hideSyncPreview();
-    setText('sharedImportError', decision.error);
-    toast(decision.error, 'error');
+    const message = `${decision.error} Nothing was changed and your log on this phone is safe.`;
+    setText('sharedImportError', message);
+    toast(message, 'error');
     return;
   }
   if (input) input.value = decision.text;
@@ -4245,6 +4751,7 @@ async function mergePendingSync() {
   const setupSatisfiedByShare =
     share.settings &&
     sharedSettingsHash(state.settings, state.quickCarbs) === share.settingsHash;
+  if (setupSatisfiedByShare) saveSettingsConfirmed();
   syncState.lastSync = {
     at: Date.now(),
     added: fresh.added,
@@ -4336,6 +4843,7 @@ async function importData(file) {
   ketoneRequirement = null;
   state.settings = next.settings;
   state.quickCarbs = next.quickCarbs;
+  saveSettingsConfirmed();
 
   persist();
   renderSlotOptions();
@@ -4352,7 +4860,7 @@ async function importData(file) {
 
 async function clearAll() {
   const ok = await confirmAction({
-    title: 'Clear everything on this device?',
+    title: 'Clear everything on this phone?',
     body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login and saved glucose history will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
@@ -4380,6 +4888,12 @@ async function clearAll() {
   pendingGlookoImport = null;
   renderDexcomStatus();
   renderDexcomSettings();
+  try {
+    localStorage.removeItem('glycobalance_settings_confirmed');
+    localStorage.removeItem('glycobalance_text_size');
+  } catch { /* ignore */ }
+  applyTextSize('standard');
+  setThemePref('system');
   pendingUpdateVersion = null;
   pendingDisclaimer = false;
   lastUpdateCheck = null;
@@ -4448,6 +4962,7 @@ function bindCalculator() {
     recalculate();
   });
   $('carbsInput').addEventListener('input', recalculate);
+  $('actualDoseInput').addEventListener('input', recalculate);
   $('dexcomFetchBtn').addEventListener('click', fetchDexcomGlucose);
   // Blank glucose steps from target; blank carbs step from 0.
   const bgStep = () => ({
@@ -4513,10 +5028,16 @@ function bindSettings() {
     draftCarbs.push({ label: `Preset ${draftCarbs.length + 1}`, carbs: 15 });
     renderCarbsEditor();
   });
-  $('resetCarbsBtn').addEventListener('click', () => {
+  $('resetCarbsBtn').addEventListener('click', async () => {
+    const ok = await confirmAction({
+      title: 'Reset presets to defaults?',
+      body: 'Your quick carb presets will be replaced with the default presets. This applies when settings are saved.',
+      okLabel: 'Reset presets'
+    });
+    if (!ok) return;
     draftCarbs = DEFAULT_QUICK_CARBS.map((q) => ({ ...q }));
     renderCarbsEditor();
-    toast('Defaults restored — remember to save');
+    toast('Default presets restored — they save when you leave Settings');
   });
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
@@ -4562,6 +5083,52 @@ function bindSettings() {
     if (file) importData(file);
   });
   $('clearBtn').addEventListener('click', clearAll);
+  document.querySelectorAll('[data-settings-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => jumpToSettingsSection(btn.dataset.settingsJump));
+  });
+  document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
+    btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
+  });
+  document.querySelectorAll('[data-text-size]').forEach((btn) => {
+    btn.addEventListener('click', () => setTextSize(btn.dataset.textSize));
+  });
+  $('syncChoiceCloud')?.addEventListener('click', () => {
+    $('syncChoiceCloud').setAttribute('aria-pressed', 'true');
+    $('syncChoiceMessage')?.setAttribute('aria-pressed', 'false');
+    $('cloudSyncCard')?.scrollIntoView({ block: 'start' });
+  });
+  $('syncChoiceMessage')?.addEventListener('click', () => {
+    $('syncChoiceMessage').setAttribute('aria-pressed', 'true');
+    $('syncChoiceCloud')?.setAttribute('aria-pressed', 'false');
+    $('messageSyncCard')?.scrollIntoView({ block: 'start' });
+  });
+  $('logSearchText')?.addEventListener('input', (e) => {
+    logSearch.query = e.target.value;
+    renderHistory();
+  });
+  $('logSearchDate')?.addEventListener('change', (e) => {
+    logSearch.date = e.target.value;
+    renderHistory();
+  });
+  $('logSearchDose')?.addEventListener('change', (e) => {
+    logSearch.doseBand = e.target.value;
+    renderHistory();
+  });
+  $('logSearchClearBtn')?.addEventListener('click', clearLogSearch);
+  $('toastDismissBtn')?.addEventListener('click', hideToast);
+  $('slotFlatSettingsBtn')?.addEventListener('click', () => {
+    switchTab('settings');
+    jumpToSettingsSection('settings-ratios');
+  });
+  $('exampleSettingsCheckBtn')?.addEventListener('click', () => {
+    switchTab('settings');
+    jumpToSettingsSection('settings-ratios');
+  });
+  $('exampleSettingsConfirmBtn')?.addEventListener('click', () => {
+    saveSettingsConfirmed();
+    renderExampleSettingsBanner();
+    toast('Settings confirmed as your own');
+  });
 }
 
 
@@ -4652,12 +5219,12 @@ function renderSetupMealEditor() {
       ]),
       el('div', { className: 'grid-2' }, [
         field(
-          'Carb ratio (ICR) — 1 unit per … g of carbs',
-          numberInput('js-setup-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `${slot.name} carb ratio`)
+          'Carb ratio (ICR) — 1 unit per … g of carbs (example value)',
+          unitWrap(numberInput('js-setup-slot-icr', slot.icr, { step: '0.5', min: '1', max: '50' }, `${slot.name} carb ratio (ICR)`), 'g')
         ),
         field(
-          'Correction factor (ISF) — 1 unit lowers glucose by … mmol/L',
-          numberInput('js-setup-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `${slot.name} correction factor`)
+          'Correction ratio (ISF) — 1 unit lowers glucose by … mmol/L (example value)',
+          unitWrap(numberInput('js-setup-slot-isf', slot.isf, { step: '0.1', min: '0.2', max: '15' }, `${slot.name} correction ratio (ISF)`), 'mmol/L')
         )
       ]),
       el('p', {
@@ -4668,6 +5235,10 @@ function renderSetupMealEditor() {
           'Change the values if they are not yours, then tap Next meal.'
       })
     ])
+  );
+  setText(
+    'setupProgress',
+    `Step 1 of 2 — meal ratios (meal ${setupMealIndex + 1} of ${setupSlots.length}). Example values are shown; replace any that are not yours.`
   );
   const back = $('setupMealBackBtn');
   if (back) back.disabled = setupMealIndex === 0;
@@ -4719,7 +5290,7 @@ function renderSetupQuickCarbs() {
       inputmode: 'numeric'
     });
     value.setAttribute('aria-label', `Preset ${i + 1} grams of carbs`);
-    const remove = el('button', { type: 'button', className: 'btn-danger', textContent: 'Remove' });
+    const remove = el('button', { type: 'button', className: 'btn-danger preset-remove', textContent: 'Remove preset' });
     remove.addEventListener('click', () => {
       readSetupQuickCarbsFromInputs();
       setupQuickCarbs.splice(i, 1);
@@ -4734,9 +5305,10 @@ function renderSetupQuickCarbs() {
           el('div', { className: 'field' }, [el('label', { textContent: 'Label' }), label]),
           el('div', { className: 'field' }, [
             el('label', { textContent: 'Carbs (g)' }),
-            el('div', { style: 'display:flex;gap:6px;align-items:center;' }, [value, remove])
+            unitWrap(value, 'g')
           ])
-        ])
+        ]),
+        remove
       ])
     );
   });
@@ -4764,6 +5336,14 @@ function renderSetupMode() {
   // and confirmation come after the last meal is confirmed.
   if (finalPanel) finalPanel.hidden = mealTimes && !setupMealsDone;
   if (finish) finish.hidden = mealTimes && !setupMealsDone;
+  setText(
+    'setupProgress',
+    mealTimes && !setupMealsDone
+      ? `Step 1 of 2 — meal ratios (meal ${setupMealIndex + 1} of ${setupSlots.length || 1}). Example values are shown; replace any that are not yours.`
+      : mealTimes
+        ? 'Step 2 of 2 — target, insulin action, quick carbs and confirmation. Example values are labelled; replace any that are not yours.'
+        : 'One short step — ratios, target, insulin action, quick carbs and confirmation. Example values are labelled; replace any that are not yours.'
+  );
   if (mealTimes && !setupMealsDone) renderSetupMealEditor();
 }
 
@@ -4833,6 +5413,7 @@ function finishSetup() {
   setText('setupError', '');
   // The single setup tick covers own values AND the disclaimer.
   markDisclaimerAcknowledged();
+  saveSettingsConfirmed();
   state.settings = settings;
   state.quickCarbs = quickCarbs;
   // Settings are unsynced until shared: lastSharedSettingsHash stays
@@ -4964,8 +5545,8 @@ function renderDisclaimerText() {
   setText(
     'disclaimerAckStatus',
     ack
-      ? `Acknowledged on this device: ${formatCheckedAt(ack)}.`
-      : 'Not yet acknowledged on this device.'
+      ? `Acknowledged on this phone: ${formatCheckedAt(ack)}.`
+      : 'Not yet acknowledged on this phone.'
   );
 }
 
@@ -5226,13 +5807,33 @@ async function promptInstall() {
 function maybeShowInstallReminder() {
   const bar = $('installBar');
   if (!bar) return;
-  const show = shouldShowInstallReminder({
-    standalone: isInstalledApp(),
+  const standalone = isInstalledApp();
+  const due = shouldShowInstallReminder({
+    standalone,
     firstRunSeenAt: installState.firstRunSeenAt,
     lastRemindedAt: installState.lastRemindedAt,
     now: Date.now()
   });
+  // A real one-tap Install offer (beforeinstallprompt) is worth
+  // showing straight away, unless dismissed this session. iOS has
+  // no such prompt, so it keeps the monthly instructions reminder.
+  const oneTap = installButtonState({
+    canPrompt: Boolean(deferredInstall),
+    standalone,
+    platform: installPlatform()
+  }).showInstallButton;
+  const show = due || (oneTap && !installBarDismissedThisSession && Boolean(installState.firstRunSeenAt));
   bar.hidden = !show;
+  const installNow = $('installNowBtn');
+  if (installNow) installNow.hidden = !oneTap;
+  const showBtn = $('installShowBtn');
+  if (showBtn) showBtn.hidden = oneTap;
+  const text = $('installBarText');
+  if (text) {
+    text.textContent = oneTap
+      ? 'Install GlycoBalance as an app — one tap, full-screen and offline, with its own Home Screen icon.'
+      : 'GlycoBalance works best installed as an app — full-screen and offline, with its own Home Screen icon.';
+  }
 }
 
 function renderInstallSettings() {
@@ -5243,24 +5844,38 @@ function renderInstallSettings() {
   if (standalone) {
     setText(
       'settingsInstallText',
-      'GlycoBalance is installed and running as an app on this device — full-screen and offline, with your data stored here and no server involved.'
+      'GlycoBalance is installed and running as an app on this phone — full-screen and offline, with your data stored here and no server involved.'
     );
     fillInstallSteps('settingsInstallSteps', { steps: [] });
     setText('settingsInstallNote', '');
     if (button) button.hidden = true;
     return;
   }
-  const instructions = installInstructions(installPlatform(), {
-    canPrompt: Boolean(deferredInstall)
+  const platform = installPlatform();
+  const stateForButton = installButtonState({
+    canPrompt: Boolean(deferredInstall),
+    standalone,
+    platform
+  });
+  const instructions = installInstructions(platform, {
+    canPrompt: stateForButton.showInstallButton
   });
   setText('settingsInstallText', instructions.title + '.');
   fillInstallSteps('settingsInstallSteps', instructions);
-  setText('settingsInstallNote', instructions.note);
-  if (button) button.hidden = !deferredInstall;
+  setText(
+    'settingsInstallNote',
+    platform === 'ios'
+      ? 'On iPhone and iPad, installing is done from Safari with Share, then Add to Home Screen — there is no one-tap install button on iOS.'
+      : instructions.note
+  );
+  if (button) {
+    button.hidden = !stateForButton.showInstallButton;
+    button.textContent = 'Install GlycoBalance';
+  }
 }
 
 function formatCheckedAt(timestamp) {
-  if (!timestamp) return 'never on this device';
+  if (!timestamp) return 'never on this phone';
   const when = new Date(timestamp);
   return `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }
@@ -5268,6 +5883,7 @@ function formatCheckedAt(timestamp) {
 /** Paint the Settings → App updates card from the latest check. */
 function renderUpdateSettings() {
   setText('settingsCurrentVersion', `v${APP_VERSION}`);
+  setText('settingsWhatsNew', whatsNewText(APP_VERSION));
   setText('updateLastChecked', `Last checked: ${formatCheckedAt(installState.lastUpdateCheckedAt)}.`);
   const checkButton = $('checkUpdatesBtn');
   if (checkButton) {
@@ -5361,8 +5977,9 @@ function showUpdateBanner(remoteVersion) {
   if (!bar) return;
   setText(
     'updateBarText',
-    `A new version of GlycoBalance is available (v${remoteVersion}) — tap to update. Your log and settings stay on this device.`
+    `A new version of GlycoBalance is available (v${remoteVersion}) — tap to update. Your log and settings stay on this phone.`
   );
+  setText('updateWhatsNew', whatsNewText(remoteVersion));
   bar.hidden = false;
 }
 
@@ -5401,6 +6018,7 @@ function bindInstallAndUpdates() {
   $('installPrimaryBtn')?.addEventListener('click', async () => {
     if (deferredInstall) await promptInstall();
     hideInstallOverlay();
+    maybeShowInstallReminder();
   });
   $('installContinueBtn')?.addEventListener('click', hideInstallOverlay);
   $('installShowBtn')?.addEventListener('click', () => {
@@ -5408,7 +6026,12 @@ function bindInstallAndUpdates() {
     if (bar) bar.hidden = true;
     showInstallOverlay();
   });
+  $('installNowBtn')?.addEventListener('click', async () => {
+    await promptInstall();
+    maybeShowInstallReminder();
+  });
   $('installDismissBtn')?.addEventListener('click', () => {
+    installBarDismissedThisSession = true;
     installState.lastRemindedAt = Date.now();
     persistInstallState();
     const bar = $('installBar');
@@ -5534,7 +6157,13 @@ function init() {
   // Persist sync bookkeeping (device ID on first run).
   saveSyncState(syncState);
   applyTheme(loadTheme());
+  applyTextSize(loadTextSize());
   $('themeToggle').addEventListener('click', cycleTheme);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (normalizeThemePref(document.documentElement.dataset.theme) === 'system') {
+      applyTheme('system');
+    }
+  });
 
   bindTabs();
   bindCalculator();

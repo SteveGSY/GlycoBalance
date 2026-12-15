@@ -207,19 +207,22 @@ async function postJson(fetchImpl, base, path, body) {
     });
   } catch {
     throw new Error(
-      'Could not reach Dexcom. Check the internet connection, or enter glucose manually.'
+      'Could not reach Dexcom from this phone, so no glucose was fetched. ' +
+      'Enter glucose manually, or tap Get from Dexcom again when you have a connection.'
     );
   }
   const text = await response.text();
   if (!response.ok) {
     // Status only — never echo a response body that might carry
     // account details back into the UI or logs.
-    throw new Error(
-      `Dexcom refused the login (HTTP ${response.status}). Check the ` +
-      'publisher account, password and region, and that Share is on ' +
-      'with a follower added. Do not keep retrying — the account can ' +
-      'lock for 10–15 minutes.'
-    );
+    throw new Error(response.status === 401 || response.status === 403
+      ? 'Dexcom would not accept that sign-in, so no glucose was fetched. ' +
+        'Check the publisher account, password and region in Settings, and ' +
+        'that Share is on with a follower added. Wait a few minutes before ' +
+        'trying again — repeated attempts can lock the account for 10–15 minutes. ' +
+        'Manual glucose entry works as normal meanwhile. (HTTP ' + response.status + ')'
+      : 'Dexcom had a problem at its end, so no glucose was fetched. ' +
+        'Enter glucose manually, or tap Get from Dexcom again in a few minutes.');
   }
   return text;
 }
@@ -231,12 +234,12 @@ async function dexcomSession(clean, fetchImpl) {
     fetchImpl, base, 'General/AuthenticatePublisherAccount',
     { accountName: clean.account, password: clean.password, applicationId: DEXCOM_APP_ID }
   ));
-  if (!accountId) throw new Error('Dexcom did not return an account ID.');
+  if (!accountId) throw new Error('Dexcom signed in but sent no account details, so no glucose could be fetched.');
   const sessionId = cleanDexcomId(await postJson(
     fetchImpl, base, 'General/LoginPublisherAccountById',
     { accountId, password: clean.password, applicationId: DEXCOM_APP_ID }
   ));
-  if (!sessionId) throw new Error('Dexcom did not return a session ID.');
+  if (!sessionId) throw new Error('Dexcom signed in but did not start a session, so no glucose could be fetched.');
   return { base, sessionId };
 }
 
@@ -244,7 +247,7 @@ async function fetchGlucosePayload(login, { minutes, maxCount }, fetchImpl) {
   const clean = cleanLogin(login);
   if (!clean) throw new Error('Dexcom is not connected on this phone yet.');
   if (typeof fetchImpl !== 'function') {
-    throw new Error('This browser cannot contact Dexcom. Enter glucose manually.');
+    throw new Error('Dexcom cannot be contacted from here just now.');
   }
   const { base, sessionId } = await dexcomSession(clean, fetchImpl);
   const text = await postJson(
@@ -254,13 +257,13 @@ async function fetchGlucosePayload(login, { minutes, maxCount }, fetchImpl) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('Dexcom sent an unreadable glucose response.');
+    throw new Error('Dexcom sent a reply GlycoBalance could not read, so no glucose was used.');
   }
 }
 
 const NO_GLUCOSE =
-  'Dexcom accepted the login but sent no glucose. Check Share is ' +
-  'on, a follower is added, and the sensor is uploading.';
+  'Dexcom accepted the login but sent no glucose yet. Check Share is ' +
+  'on in the Dexcom app, a follower is added, and the sensor is uploading.';
 
 /**
  * Sign in to Dexcom Share and fetch the latest reading.

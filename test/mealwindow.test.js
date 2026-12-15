@@ -30,8 +30,8 @@ test('meal window label names the window, range and ratios used', () => {
   assert.equal(lunch.kind, 'auto');
   assert.equal(lunch.title, 'Lunch');
   assert.match(lunch.detail, /11:00–16:00/);
-  assert.match(lunch.detail, /Carb ratio 1 U per 8 g/);
-  assert.match(lunch.detail, /Correction 1 U per 2 mmol\/L/);
+  assert.match(lunch.detail, /Carb ratio \(ICR\) 1 U per 8 g/);
+  assert.match(lunch.detail, /Correction ratio \(ISF\) 1 U per 2 mmol\/L/);
   assert.match(lunch.detail, /Target 5\.5 mmol\/L/);
   assert.equal(lunch.sticky, 'Lunch');
   assert.match(lunch.ariaLabel, /Dose window: Lunch/);
@@ -54,8 +54,8 @@ test('all-day mode shows All day with flat ratios, no meal name', () => {
   assert.equal(allDay.title, 'All day');
   assert.equal(allDay.sticky, 'All day');
   assert.match(allDay.detail, /Same ratios all day/);
-  assert.match(allDay.detail, /Carb ratio 1 U per 9 g/);
-  assert.match(allDay.detail, /Correction 1 U per 3 mmol\/L/);
+  assert.match(allDay.detail, /Carb ratio \(ICR\) 1 U per 9 g/);
+  assert.match(allDay.detail, /Correction ratio \(ISF\) 1 U per 3 mmol\/L/);
   assert.doesNotMatch(allDay.detail, /11:00/);
 });
 
@@ -82,7 +82,7 @@ test('manually chosen window is labelled as chosen', () => {
   assert.equal(chosen.kind, 'manual');
   assert.equal(chosen.title, 'Tea (chosen)');
   assert.match(chosen.detail, /16:00–21:00/);
-  assert.match(chosen.detail, /Carb ratio 1 U per 11 g/);
+  assert.match(chosen.detail, /Carb ratio \(ICR\) 1 U per 11 g/);
   assert.equal(chosen.sticky, 'Tea');
 });
 

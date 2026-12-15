@@ -526,92 +526,246 @@ const cleanDetail = (v) =>
   typeof v === 'string' ? v.replace(/[^A-Za-z0-9 _.:/-]/g, '').slice(0, 120) : null;
 
 /**
- * Minimal Drive REST client (drive.file scope). fetch and the token
- * are injected so the whole sync engine is testable with a mock.
+ * Plain-English mapping for Google sign-in failures. Cancelled,
+ * denied, popup-blocked, script-blocked and scope-missing are all
+ * different problems and must not read the same. No message ever
+ * tells the user to change phone/browser settings — sync must work
+ * with Private Relay and default Safari settings as they are.
+ */
+export function googleSignInErrorInfo(kind, { interactive = true } = {}) {
+  const type = typeof kind === 'string' && kind ? kind : 'unknown';
+  const detail = `sign-in: ${cleanDetail(type) || 'unknown'}`;
+  if (type === 'popup_closed' && interactive) {
+    return {
+      code: 'signin-cancelled',
+      message: 'Google sign-in was closed before it finished, so nothing changed. Tap the button again when you are ready.',
+      detail
+    };
+  }
+  if (type === 'popup_closed' || type === 'interaction_required' ||
+      type === 'login_required' || type === 'consent_required') {
+    return {
+      code: 'signin-needed',
+      message: 'Google needs you to sign in again to sync. Tap Sync now and sign in — your log on this phone is safe.',
+      detail
+    };
+  }
+  if (type === 'popup_failed_to_open') {
+    return {
+      code: 'signin-popup-blocked',
+      message: 'The Google sign-in window could not open on this phone. Tap the button again — GlycoBalance keeps Google sign-in ready on this tab so the window can open straight from your tap.',
+      detail
+    };
+  }
+  if (type === 'access_denied') {
+    return {
+      code: 'signin-denied',
+      message: 'Google permission was not granted, so cloud sync cannot use Drive. Tap the button again and allow GlycoBalance to use its own Drive files.',
+      detail
+    };
+  }
+  if (type === 'scope_missing') {
+    return {
+      code: 'signin-scope',
+      message: 'Google sign-in finished but Drive permission was not granted. Tap the button again and allow GlycoBalance to use its own Drive files.',
+      detail
+    };
+  }
+  if (type === 'script_load') {
+    return {
+      code: 'signin-load',
+      message: 'Google sign-in could not load on this phone, so nothing changed. Tap the button again, or tap Test Google connection to see exactly which step fails.',
+      detail
+    };
+  }
+  if (type === 'no_token') {
+    return {
+      code: 'signin-no-token',
+      message: 'Google sign-in finished without giving GlycoBalance permission to use Drive. Tap the button and sign in again.',
+      detail
+    };
+  }
+  return {
+    code: 'signin',
+    message: 'Google sign-in did not finish, so nothing changed. Tap the button and try again.',
+    detail
+  };
+}
+
+/**
+ * Did the token response actually grant the Drive scope? Google
+ * returns the granted scopes in `scope`. A missing scope field is
+ * treated as unknown (do not block); a present field without
+ * drive.file means consent finished without Drive permission.
+ */
+export function tokenResponseGrantsDriveScope(response) {
+  if (!response || typeof response.scope !== 'string' || !response.scope.trim()) return true;
+  return response.scope.split(/\s+/).includes(GOOGLE_SCOPE);
+}
+
+/**
+ * Minimal Drive REST client (drive.file scope). fetch, XHR and the
+ * token are injected so the whole sync engine is testable with mocks.
  *
- * Browser notes (v4.37.2): Google's Drive endpoints answer CORS
- * preflights for this origin, including the upload host, so a thrown
- * fetch is a network/browser failure, not a CORS refusal we can see.
- * To keep every request as plain as possible, file creation is two
- * ordinary JSON requests (create metadata, then media upload) rather
- * than one multipart/related request, which is the most exotic
- * request shape here and the hardest for mobile Safari to swallow.
- * Network failures retry once; every failure carries a diagnostic
- * detail naming the step so a screenshot pinpoints where it broke.
+ * Browser notes: Google's Drive endpoints answer CORS preflights for
+ * this origin, including the upload host, so a thrown fetch is a
+ * network/browser failure, not a CORS refusal we can see. Requests
+ * are kept as plain as the Dexcom fetch that already works on the
+ * phone: method, Authorization/Content-Type headers, string body,
+ * and a timeout signal — no explicit mode/credentials/cache options
+ * for mobile Safari to trip over. File creation is two ordinary
+ * JSON requests (create metadata, then media upload) rather than
+ * one multipart/related request.
+ *
+ * If fetch throws (the failure Stephen hit: sign-in and passphrase
+ * fine, then Drive unreachable), the request is retried once via
+ * XMLHttpRequest — a different WebKit code path that sidesteps
+ * fetch-specific quirks (abort signals, cache modes, service-worker
+ * fetch handling). Every failure carries a diagnostic naming the
+ * step, transport and upload size so a screenshot pinpoints it.
+ * The API key is never sent to Drive: OAuth Bearer only. The key is
+ * for the Picker (Join only) and plays no part in owner setup.
  */
 export class DriveClient {
-  constructor({ fetchImpl = globalThis.fetch, getToken, timeoutMs = 30000, retryDelayMs = 800 }) {
+  constructor({ fetchImpl = globalThis.fetch, xhrImpl = null, getToken, timeoutMs = 30000, retryDelayMs = 800 }) {
     this.fetchImpl = fetchImpl;
+    // xhrImpl: factory returning an XMLHttpRequest, or false to disable.
+    this.xhrImpl = xhrImpl === false ? null
+      : xhrImpl || (typeof XMLHttpRequest !== 'undefined' ? () => new XMLHttpRequest() : null);
     this.getToken = getToken;
     this.timeoutMs = timeoutMs;
     this.retryDelayMs = retryDelayMs;
+    this.lastTransport = null;
+  }
+
+  fetchOnce(url, options, token) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller && this.timeoutMs
+      ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
+    const promise = this.fetchImpl(url, {
+      ...options,
+      ...(controller ? { signal: controller.signal } : {}),
+      headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+    });
+    if (timer) promise.then(() => clearTimeout(timer), () => clearTimeout(timer));
+    return promise;
+  }
+
+  xhrOnce(url, options, token) {
+    return new Promise((resolve, reject) => {
+      const xhr = this.xhrImpl();
+      xhr.open(options.method || 'GET', url, true);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      for (const [name, value] of Object.entries(options.headers || {})) {
+        xhr.setRequestHeader(name, value);
+      }
+      if (this.timeoutMs) xhr.timeout = this.timeoutMs;
+      xhr.onload = () => {
+        const text = xhr.responseText || '';
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          text: async () => text,
+          json: async () => JSON.parse(text),
+          clone() { return this; }
+        });
+      };
+      xhr.onerror = () => {
+        const error = new Error('Load failed');
+        error.name = 'TypeError';
+        reject(error);
+      };
+      xhr.ontimeout = () => {
+        const error = new Error('The request timed out');
+        error.name = 'TimeoutError';
+        reject(error);
+      };
+      xhr.send(options.body ?? null);
+    });
   }
 
   async request(url, options = {}, step = 'drive') {
     const token = this.getToken ? this.getToken() : null;
     if (!token) {
       throw new CloudDriveError(
-        'Google sign-in did not finish, so Drive was not contacted. Tap Sync now and sign in again.',
-        'auth', `${step}: no token`);
+        'GlycoBalance is not signed in to Google yet, so Drive was not contacted and nothing was lost. Tap Sync now and sign in.',
+        'auth-missing', `${step}: no token`);
     }
+    const transports = this.xhrImpl ? ['fetch', 'xhr'] : ['fetch', 'fetch'];
+    const bodyKb = typeof options.body === 'string' && options.body.length > 10240
+      ? ` ${Math.round(options.body.length / 1024)}KB` : '';
     let lastError = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < transports.length; attempt++) {
       if (attempt && this.retryDelayMs) {
         await new Promise((r) => setTimeout(r, this.retryDelayMs));
       }
       let response;
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = controller && this.timeoutMs
-        ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
       try {
-        response = await this.fetchImpl(url, {
-          ...options,
-          mode: 'cors',
-          credentials: 'omit',
-          cache: 'no-store',
-          ...(controller ? { signal: controller.signal } : {}),
-          headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
-        });
+        response = transports[attempt] === 'xhr'
+          ? await this.xhrOnce(url, options, token)
+          : await this.fetchOnce(url, options, token);
       } catch (error) {
         lastError = error;
-        continue; // one retry for a transient network/browser failure
-      } finally {
-        if (timer) clearTimeout(timer);
+        continue; // retry via the other transport
       }
+      this.lastTransport = transports[attempt];
       if (response.ok) return response;
+      // Transient Google-side failures retry once automatically
+      // (via the other transport) before bothering the user.
+      if (attempt === 0 && [429, 500, 502, 503, 504].includes(response.status)) continue;
       let googleReason = '';
       try {
         const body = await response.clone().json();
-        googleReason = cleanDetail(body?.error?.status || body?.error?.errors?.[0]?.reason || '') || '';
+        googleReason = cleanDetail(
+          body?.error?.errors?.[0]?.reason || body?.error?.status || '') || '';
       } catch { /* body not JSON */ }
-      const detail = `${step}: HTTP ${response.status}${googleReason ? ` ${googleReason}` : ''}`;
+      const detail = `${step}: HTTP ${response.status}${googleReason ? ` ${googleReason}` : ''}${bodyKb}`;
       if (response.status === 401) {
         throw new CloudDriveError(
           'Google sign-in expired. Tap Sync now and sign in again — your log on this phone is safe.',
-          'auth', detail);
+          'auth-expired', detail);
       }
       if (response.status === 404) {
         throw new CloudDriveError(
           'The family sync file was not found in Google Drive. It may have been deleted or unshared.',
           'not-found', detail);
       }
-      if (response.status === 403) {
+      if (response.status === 403 || response.status === 429) {
+        if (/insufficient|scope/i.test(googleReason)) {
+          throw new CloudDriveError(
+            'Google sign-in finished but Drive permission was not granted. Tap Sync now, sign in again, and allow GlycoBalance to use its own Drive files.',
+            'scope', detail);
+        }
+        if (/accessNotConfigured|SERVICE_DISABLED/i.test(googleReason)) {
+          throw new CloudDriveError(
+            'Google Drive is not switched on for GlycoBalance yet, so Drive refused the request. Nothing was lost and changes stay queued on this phone. Tap Test Google connection to confirm — this needs fixing by the app owner, not on this phone.',
+            'api-disabled', detail);
+        }
+        if (/storageQuota/i.test(googleReason)) {
+          throw new CloudDriveError(
+            'This Google Drive is full, so the sync file could not be saved. Free up Drive space, then tap Sync now.',
+            'quota', detail);
+        }
+        if (/rateLimit|quota/i.test(googleReason) || response.status === 429) {
+          throw new CloudDriveError(
+            'Google Drive asked GlycoBalance to slow down. Changes stay queued on this phone — tap Sync now again in a few minutes.',
+            'rate-limit', detail);
+        }
         throw new CloudDriveError(
-          'Google Drive refused access to the family sync file. Check the file is still shared with this Google account.',
+          'Google Drive refused access to the family sync file, so nothing was changed. Check the file is still shared with this Google account, then tap Sync now.',
           'forbidden', detail);
       }
       throw new CloudDriveError(
-        `Google Drive sync failed (HTTP ${response.status}). Changes stay queued on this phone.`,
+        `Google Drive sync failed (HTTP ${response.status}). Changes stay queued on this phone — tap Sync now to try again.`,
         'http', detail);
     }
-    const timedOut = lastError && lastError.name === 'AbortError';
+    const timedOut = lastError && (lastError.name === 'AbortError' || lastError.name === 'TimeoutError');
     throw new CloudDriveError(
       timedOut
-        ? 'Google Drive took too long to answer. Changes stay queued on this phone — try again on a better connection.'
-        : 'Could not reach Google Drive. Changes stay queued on this phone. ' +
-          'If this keeps happening, check the connection, turn off any content blocker/VPN for this site, and try again.',
+        ? 'Google Drive took too long to answer. Changes stay queued on this phone — tap to try again, or tap Test Google connection to see exactly which step fails.'
+        : 'Could not reach Google Drive from this phone. Changes stay queued here and nothing was lost. Tap to try again, or tap Test Google connection to see exactly which step fails.',
       timedOut ? 'timeout' : 'offline',
-      `${step}: ${cleanDetail(lastError?.name || 'network error') || 'network error'} after 2 attempts`);
+      `${step}: ${cleanDetail(lastError?.name || 'network error') || 'network error'} via ${transports.join('+')}${bodyKb}`);
   }
 
   async getMeta(fileId) {
@@ -647,6 +801,43 @@ export class DriveClient {
     return (body.files || []).filter((f) => f && f.id);
   }
 
+  /** Tiny list for the connection test: does Drive answer at all? */
+  async listTiny() {
+    const fields = encodeURIComponent('files(id)');
+    const response = await this.request(
+      `https://www.googleapis.com/drive/v3/files?fields=${fields}&spaces=drive&pageSize=1`,
+      {}, 'test list files');
+    const body = await response.json();
+    return (body.files || []).filter((f) => f && f.id).length;
+  }
+
+  /** Account/quota check for the connection test. No name or email. */
+  async getAbout() {
+    const fields = encodeURIComponent('storageQuota(limit,usage)');
+    const response = await this.request(
+      `https://www.googleapis.com/drive/v3/about?fields=${fields}`,
+      {}, 'test drive account');
+    const body = await response.json();
+    const limit = Number(body?.storageQuota?.limit);
+    const usage = Number(body?.storageQuota?.usage);
+    return {
+      usagePercent: Number.isFinite(limit) && limit > 0 && Number.isFinite(usage)
+        ? Math.round((usage / limit) * 100) : null
+    };
+  }
+
+  async deleteFile(fileId) {
+    try {
+      await this.request(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`,
+        { method: 'DELETE' }, 'delete test file');
+      return true;
+    } catch (error) {
+      if (error && error.code === 'not-found') return true; // already gone
+      throw error;
+    }
+  }
+
   async createFile(name, text) {
     // Two plain requests instead of multipart/related (see class note).
     const created = await this.request(
@@ -658,6 +849,11 @@ export class DriveClient {
       },
       'create file');
     const meta = await created.json();
+    if (!meta || !meta.id) {
+      throw new CloudDriveError(
+        'Google Drive did not confirm the sync file was created. Tap to try again — files already created will be reused, not duplicated.',
+        'http', 'create file: no file id in response');
+    }
     try {
       const uploaded = await this.updateFile(meta.id, text);
       return { ...uploaded, name: uploaded.name || name };
@@ -681,6 +877,140 @@ export class DriveClient {
     const meta = await response.json();
     return { id: meta.id, name: meta.name || '', headRevisionId: meta.headRevisionId || null, canEdit: true };
   }
+}
+
+/* ------------------------------------------------------ connection test */
+
+export const CLOUD_TEST_FILE_NAME = 'GlycoBalance connection test (safe to delete)';
+
+/**
+ * Step-by-step Google connection diagnostic for the Sync card.
+ * Needs no passphrase and works signed out: it loads Google
+ * sign-in, asks for a token, then makes tiny Drive calls — list,
+ * account, create a tiny test file, download it, delete it.
+ * Cleanup is guaranteed: if a test file was created (even if a
+ * later step fails), deletion is always attempted, and a failed
+ * deletion says so plainly with the file name. Every step reports
+ * a plain result plus a screenshot-safe diagnostic (step, HTTP
+ * status/reason, transport, timing — never a token, email or
+ * file ID). `onStep` receives the full step list after each step
+ * so the UI can render progress that stays on screen.
+ */
+export async function runGoogleConnectionTest({ loadGis, requestToken, drive, onStep = null, now = Date.now() }) {
+  const steps = [];
+  const emit = (step) => {
+    const existing = steps.findIndex((s) => s.id === step.id);
+    if (existing >= 0) steps[existing] = step; else steps.push(step);
+    if (onStep) onStep(steps.map((s) => ({ ...s })));
+  };
+  const via = () => (drive && drive.lastTransport ? ` via ${drive.lastTransport}` : '');
+  const run = async (id, label, fn) => {
+    const started = Date.now();
+    emit({ id, label, status: 'running', detail: '' });
+    try {
+      const detail = await fn();
+      const step = { id, label, status: 'ok', detail: `${detail} (${Date.now() - started}ms)` };
+      emit(step);
+      return step;
+    } catch (error) {
+      const info = error && error.message
+        ? error : new Error('This step failed.');
+      const step = {
+        id, label, status: 'fail',
+        detail: `${info.message}${info.detail ? ` [${info.code || 'error'} · ${info.detail}]` : ''}`
+      };
+      emit(step);
+      return step;
+    }
+  };
+  const skip = (id, label, why) => emit({ id, label, status: 'skip', detail: why });
+
+  const gis = await run('gis', 'Load Google sign-in', async () => {
+    await loadGis();
+    return 'Google sign-in loaded on this phone';
+  });
+  let tokenOk = false;
+  if (gis.status === 'ok') {
+    const token = await run('token', 'Sign in and get Drive permission', async () => {
+      const value = await requestToken();
+      if (!value) {
+        const info = googleSignInErrorInfo('no_token');
+        const error = new Error(info.message);
+        error.code = info.code;
+        error.detail = info.detail;
+        throw error;
+      }
+      return 'Signed in — Drive permission granted for GlycoBalance files';
+    });
+    tokenOk = token.status === 'ok';
+  } else {
+    skip('token', 'Sign in and get Drive permission', 'Skipped — Google sign-in did not load');
+  }
+  if (!tokenOk) {
+    skip('list', 'Ask Drive for a tiny file list', 'Skipped — no Drive permission yet');
+    skip('about', 'Ask Drive about this account', 'Skipped — no Drive permission yet');
+    skip('create', 'Create a tiny test file in Drive', 'Skipped — no Drive permission yet');
+    skip('download', 'Download the test file back', 'Skipped — no test file was created');
+    skip('delete', 'Delete the test file', 'Nothing to clean up — no test file was created');
+    return { ok: false, steps };
+  }
+
+  await run('list', 'Ask Drive for a tiny file list', async () => {
+    const count = await drive.listTiny();
+    return `Drive answered${via()} — ${count} GlycoBalance file${count === 1 ? '' : 's'} visible`;
+  });
+  await run('about', 'Ask Drive about this account', async () => {
+    const about = await drive.getAbout();
+    return about.usagePercent === null
+      ? `Drive account answered${via()}`
+      : `Drive account answered${via()} — storage ${about.usagePercent}% used`;
+  });
+
+  let testFileId = null;
+  try {
+    await run('create', 'Create a tiny test file in Drive', async () => {
+      try {
+        const created = await drive.createFile(
+          CLOUD_TEST_FILE_NAME,
+          JSON.stringify({ app: 'GlycoBalance', test: true, at: now }));
+        testFileId = created.id;
+      } catch (error) {
+        // Metadata may have been created before the upload failed;
+        // remember the ID so cleanup below still removes it.
+        if (error && error.fileId) testFileId = error.fileId;
+        throw error;
+      }
+      return `Test file created${via()}`;
+    });
+    if (testFileId) {
+      await run('download', 'Download the test file back', async () => {
+        const text = await drive.downloadText(testFileId);
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch { /* checked below */ }
+        if (!parsed || parsed.app !== 'GlycoBalance' || parsed.test !== true) {
+          throw new Error('The test file came back unreadable, so Drive download is not working properly.');
+        }
+        return `Test file downloaded and read back correctly${via()}`;
+      });
+    } else {
+      skip('download', 'Download the test file back', 'Skipped — the test file was not created');
+    }
+  } finally {
+    if (testFileId) {
+      await run('delete', 'Delete the test file', async () => {
+        try {
+          await drive.deleteFile(testFileId);
+        } catch (error) {
+          throw new Error(
+            `The test file could not be deleted. It is named “${CLOUD_TEST_FILE_NAME}” in Drive and is safe to delete there. (${error.message})`);
+        }
+        return 'Test file deleted — nothing left behind';
+      });
+    } else {
+      skip('delete', 'Delete the test file', 'Nothing to clean up — no test file was created');
+    }
+  }
+  return { ok: steps.every((s) => s.status === 'ok' || s.status === 'skip'), steps };
 }
 
 /* ------------------------------------------------------------ sync engine */

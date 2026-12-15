@@ -1,0 +1,266 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  CHANGELOG,
+  doseLogState,
+  exampleChartSvg,
+  filterLogEntries,
+  formatSyncTimestamp,
+  googleSignInMessage,
+  installButtonState,
+  lastSyncLine,
+  loadTextSize,
+  logTodaySummary,
+  normalizeTextSize,
+  normalizeThemePref,
+  saveTextSize,
+  settingsLookLikeExamples,
+  sharingInUse,
+  syncReminderText,
+  whatsNewText
+} from '../src/ui-helpers.js';
+import { DEFAULT_SLOTS } from '../src/calc.js';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const html = read('index.html');
+const ui = read('src/ui.js');
+const css = read('css/app.css');
+const privacy = read('privacy.html');
+
+test('edit 3: blank calculator shows no fake 0.00 U and logging is disabled with a reason', () => {
+  const blank = doseLogState({ status: 'neutral', total: 0 });
+  assert.equal(blank.canLog, false);
+  assert.equal(blank.heroText, 'Enter glucose and carbs');
+  assert.equal(blank.stickyText, 'Enter glucose and carbs');
+  assert.match(blank.reason, /logging will be enabled/);
+  assert.doesNotMatch(html, /id="totalCell">0\.00 U/);
+  assert.doesNotMatch(html, /id="stickyDose"[^>]*>0\.00 U/);
+  assert.match(html, /id="logDoseBtn" disabled aria-describedby="logDoseReason"/);
+  assert.match(html, /id="stickyLogBtn" disabled aria-describedby="stickyLogReason"/);
+  assert.match(ui, /btn\.disabled = guardActive \|\| !logState\.canLog/);
+});
+
+test('edit 3: valid calculated or typed dose enables logging; hypo/blocked never do', () => {
+  assert.equal(doseLogState({ status: 'in-range', total: 4.5, actualUnits: 4.5, hasGlucose: true, hasCarbs: true }).canLog, true);
+  assert.equal(doseLogState({ status: 'meal-only', total: 0, actualUnits: 2, hasCarbs: true }).canLog, true);
+  assert.equal(doseLogState({ status: 'hypo', total: 0, actualUnits: 2, hasGlucose: true }).canLog, false);
+  assert.equal(doseLogState({ status: 'blocked', total: 0, actualUnits: 2, hasGlucose: true }).canLog, false);
+  assert.equal(doseLogState({ status: 'in-range', total: 0, hasGlucose: true, hasCarbs: true }).heroText, 'No dose to log');
+});
+
+test('edit 1/13: tab switch scrolls to top; bottom tab bar on phones, top nav on desktop', () => {
+  assert.match(ui, /history\.replaceState\(null, '', '#' \+ tab\);\n  window\.scrollTo\(0, 0\);/);
+  assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*\.top-nav \{[^}]*position: fixed;[^}]*bottom: 0;/);
+  assert.match(css, /padding-bottom: env\(safe-area-inset-bottom\)/);
+  assert.match(css, /\.sticky-dose \{ bottom: calc\(env\(safe-area-inset-bottom\) \+ 76px\); \}/);
+  // Labels kept for all six tabs.
+  for (const label of ['Calc', 'Data', 'Insights', 'Log', 'Sync', 'Settings']) {
+    assert.match(html, new RegExp(`>\\s*${label}\\s*</button>`));
+  }
+});
+
+test('edit 2: sync reminder hidden until sharing/cloud is in use; saved vs shared distinguished', () => {
+  assert.equal(sharingInUse({}), false);
+  assert.equal(sharingInUse({ cloudEnabled: true }), true);
+  assert.equal(sharingInUse({ lastShareAt: 123 }), true);
+  assert.equal(sharingInUse({ sharedCount: 2 }), true);
+  assert.match(syncReminderText({ pending: 2 }).text, /Saved on this phone · not shared yet — 2 entries/);
+  assert.match(syncReminderText({ pending: 0 }).text, /Saved on this phone and shared/);
+  assert.match(html, /id="logSyncReminder" hidden/);
+  assert.match(ui, /reminderBar\.hidden = !inUse/);
+  assert.match(ui, /if \(!sharingInUse\(/); // post-log share reminder gated too
+});
+
+test('edit 5/6: flat dose window explained with Settings link; Dexcom states explained', () => {
+  assert.match(html, /All day \(same ratios\)/);
+  assert.match(html, /id="slotFlatSettingsBtn"/);
+  assert.match(ui, /sel\.hidden = true/);
+  assert.match(html, /id="dexcomShareReason">Connect Dexcom first/);
+  assert.match(html, /id="dexcomFetchBtn">Connect Dexcom in Settings</);
+  assert.match(ui, /jumpToSettingsSection\('settings-dexcom'\)/);
+});
+
+test('edit 7/17: empty states are one card with next step and a labelled EXAMPLE chart', () => {
+  for (const kind of ['data', 'insights']) {
+    const svg = exampleChartSvg(kind);
+    assert.match(svg, /EXAMPLE/);
+    assert.match(svg, /not your data/);
+  }
+  assert.match(ui, /if \(statsCard\) statsCard\.hidden = !hasData/);
+  assert.match(ui, /detailCards\.forEach\(\(card\) => \{ card\.hidden = true; \}\)/);
+  assert.match(ui, /Go to the calculator/);
+  assert.match(html, /id="insightsEmptyBtn">Go to the Data tab</);
+  assert.match(html, /id="dataEmptyImportBtn">Import Glooko data</);
+});
+
+test('edit 8: sync chooser, expanders, first/another phone, privacy row, test-button slot', () => {
+  assert.match(html, /Automatic — Google Drive/);
+  assert.match(html, /Manual message — WhatsApp/);
+  assert.match(html, /<summary>How automatic sync works<\/summary>/);
+  assert.match(html, /First phone — set up cloud sync/);
+  assert.match(html, /Another phone — join family cloud sync/);
+  assert.match(html, /class="privacy-row" href="privacy\.html"/);
+  assert.match(html, /id="cloudTestBtn"/);
+  assert.match(html, />Test Google connection</);
+  // WhatsApp/cloud IDs preserved for the parallel integration.
+  for (const id of ['cloudSetupBtn', 'cloudJoinBtn', 'cloudSyncNowBtn', 'shareFamilyBtn',
+    'shareFullBtn', 'pasteClipboardBtn', 'importSharedBtn', 'syncMergeBtn']) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+});
+
+test('edit 9: settings jump links, clinical first, danger zone, confirms, units, hidden file chooser', () => {
+  assert.ok(html.indexOf('id="settings-clinical"') < html.indexOf('id="settings-ratios"'));
+  assert.ok(html.indexOf('data-settings-jump="settings-clinical"') > -1);
+  assert.match(html, /id="settings-danger"[\s\S]*id="clearBtn"/);
+  assert.ok(html.indexOf('id="settings-data"') < html.indexOf('id="clearBtn"'));
+  assert.match(html, /Reset presets to defaults/);
+  assert.match(ui, /title: 'Reset presets to defaults\?'/);
+  assert.match(ui, /title: 'Remove this preset\?'/);
+  assert.match(css, /\.preset-remove \{ width: 100%; min-height: 52px;/);
+  assert.match(html, /Publisher account warning/);
+  assert.ok(html.indexOf('Publisher account warning') < html.indexOf('id="dexcomRegion"'));
+  assert.match(html, /id="dexcomPassword" autocomplete="current-password"/);
+  assert.match(html, /id="importFile" accept="application\/json,\.json" hidden/);
+  assert.match(html, /Carb ratio \(ICR\) — 1 U per … g carbs/);
+  assert.match(html, /Correction ratio \(ISF\) — 1 U lowers … mmol\/L/);
+});
+
+test('edit 10: consistent Carb ratio (ICR) / Correction ratio (ISF) and this phone wording', () => {
+  for (const src of [html, ui, read('src/calc.js'), read('src/setup.js'), read('src/familyshare.js')]) {
+    assert.doesNotMatch(src, /correction factor/i);
+  }
+  assert.doesNotMatch(html, /on this device/);
+  assert.doesNotMatch(privacy, /on your device/);
+  assert.match(html, /Saved on this phone/);
+});
+
+test('edit 11: cancelled Google sign-in wording is distinct from expired session', () => {
+  assert.match(googleSignInMessage('popup_closed'), /was cancelled/);
+  assert.match(googleSignInMessage('access_denied'), /was cancelled/);
+  assert.match(googleSignInMessage('expired'), /session has expired/);
+  assert.doesNotMatch(googleSignInMessage('popup_closed'), /expired/);
+  assert.match(ui, /googleSignInErrorInfo\(/);
+  assert.match(readFileSync(new URL('../src/cloudsync.js', import.meta.url), 'utf8'), /signin-cancelled/);
+});
+
+test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
+  assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.38\.0/);
+  assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
+  assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
+  assert.match(privacy, /created by Stephen Vaudin/);
+});
+
+test('edit 14/18: theme match-system default and larger text persist in localStorage', () => {
+  assert.equal(normalizeThemePref(null), 'system');
+  assert.equal(normalizeThemePref('dark'), 'dark');
+  assert.equal(normalizeTextSize('huge'), 'standard');
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k)
+  };
+  assert.equal(loadTextSize(storage), 'standard');
+  saveTextSize('large', storage);
+  assert.equal(loadTextSize(storage), 'large');
+  saveTextSize('standard', storage);
+  assert.equal(loadTextSize(storage), 'standard');
+  assert.match(html, /data-theme-pref="system" aria-pressed="true">Match system/);
+  assert.match(html, /data-text-size="extra-large"/);
+  assert.match(css, /html\[data-text-size="extra-large"\] \{ font-size: 125%; \}/);
+  assert.match(css, /#451a03/); // dark yellow-banner ground
+});
+
+test('edit 15: last synced/shared timestamps with plain never, on Sync and Log', () => {
+  assert.equal(lastSyncLine('Last synced (cloud)', null), 'Last synced (cloud): never');
+  const at = new Date(2026, 11, 15, 19, 49).getTime();
+  assert.equal(formatSyncTimestamp(at), '15 Dec, 19:49');
+  assert.equal(lastSyncLine('Last shared (message)', at), 'Last shared (message): 15 Dec, 19:49');
+  for (const id of ['syncTimestamps', 'logSyncTimes', 'cloudLastSynced', 'messageLastShared']) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  // Persistence already existed and is preserved: markShared + cloud lastSyncedAt.
+  assert.match(ui, /markShared\(syncState, built\.included/);
+  assert.match(read('src/cloudsync.js'), /lastSyncedAt = now/);
+});
+
+test('edit 16: log search/filter by text, date and dose; today summary', () => {
+  const day = new Date(2026, 11, 15, 8, 0).getTime();
+  const history = [
+    { id: 'a', type: 'dose', timestamp: day, units: 4.5, bg: 6.5, carbs: 45, window: 'Breakfast' },
+    { id: 'b', type: 'dose', timestamp: day + 3600000, units: 12, bg: 11, carbs: 60, window: 'Lunch' },
+    { id: 'c', type: 'ketone', timestamp: day + 7200000, ketones: 0.4, bg: 15 },
+    { id: 'd', type: 'dose', timestamp: day - 86400000, units: 3, carbs: 30, window: 'Breakfast' },
+    { id: 'e', type: 'dose', timestamp: day + 1000, units: 9, carbs: 99, deleted: true }
+  ];
+  assert.deepEqual(filterLogEntries(history, { query: 'breakfast' }).map((e) => e.id), ['a', 'd']);
+  assert.deepEqual(filterLogEntries(history, { query: 'ketones' }).map((e) => e.id), ['c']);
+  assert.deepEqual(filterLogEntries(history, { date: '2026-12-15' }).map((e) => e.id), ['a', 'b', 'c', 'e']);
+  assert.deepEqual(filterLogEntries(history, { doseBand: 'over10' }).map((e) => e.id), ['b']);
+  assert.deepEqual(filterLogEntries(history, { doseBand: '1to5' }).map((e) => e.id), ['a', 'd']);
+  assert.deepEqual(logTodaySummary(history, day + 1000), { doses: 2, units: 16.5, carbs: 105 });
+  for (const id of ['logSearchText', 'logSearchDate', 'logSearchDose', 'logSearchClearBtn']) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(ui, /'Doses today'/);
+  assert.match(ui, /'Carbs today'/);
+});
+
+test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', () => {
+  assert.equal(installButtonState({ canPrompt: true, platform: 'android' }).showInstallButton, true);
+  assert.equal(installButtonState({ canPrompt: true, platform: 'ios' }).showInstallButton, false);
+  assert.equal(installButtonState({ canPrompt: false, platform: 'android' }).showInstructions, true);
+  assert.equal(installButtonState({ canPrompt: true, standalone: true }).showInstallButton, false);
+  assert.match(html, /id="installNowBtn" hidden>Install GlycoBalance</);
+  assert.match(ui, /beforeinstallprompt/);
+  assert.match(ui, /no one-tap install button on iOS/);
+});
+
+test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
+  assert.equal(CHANGELOG[0].version, '4.38.0');
+  assert.match(CHANGELOG[0].summary, /Sync fix/);
+  assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
+  assert.match(html, /id="updateWhatsNew"/);
+  assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);
+  assert.match(read('sw.js'), /ui-helpers\.js/);
+});
+
+test('extras: selected vs focus, quick-carb helper, Data help above stats, observations note', () => {
+  assert.match(css, /\.nav-btn\[aria-selected="true"\] \{[^}]*background: var\(--accent\);/);
+  assert.match(css, /\.nav-btn:focus-visible \{[^}]*outline: 3px solid var\(--text\);/);
+  assert.match(html, /tap to add to carbs above/);
+  assert.ok(html.indexOf('id="dataStatsHelp"') < html.indexOf('id="dataStats"'));
+  assert.match(html, /<strong>Observations, not advice\.<\/strong>/);
+});
+
+test('extras: example-settings banner until confirmed/edited; setup labels examples', () => {
+  const defaults = {
+    targetBg: 5.5, dia: 4, scheduleMode: 'slots',
+    flatIcr: 10, flatIsf: 2.5, slots: DEFAULT_SLOTS.map((s) => ({ ...s }))
+  };
+  assert.equal(settingsLookLikeExamples(defaults, DEFAULT_SLOTS), true);
+  assert.equal(settingsLookLikeExamples({ ...defaults, targetBg: 6 }, DEFAULT_SLOTS), false);
+  assert.equal(settingsLookLikeExamples(
+    { ...defaults, scheduleMode: '24h', flatIcr: 12 }, DEFAULT_SLOTS), false);
+  assert.match(html, /id="exampleSettingsBanner" hidden/);
+  assert.match(html, /example value/);
+  assert.match(ui, /saveSettingsConfirmed\(\);\n  persist\(\);/);
+});
+
+test('foolproof: error toasts persist with dismiss; no phone-settings workaround advice', () => {
+  assert.match(ui, /const persistent = kind === 'error';/);
+  assert.match(html, /id="toastDismissBtn"/);
+  for (const src of [html, ui, privacy]) {
+    assert.doesNotMatch(src, /disable (your )?(VPN|content blocker|Private Relay)/i);
+    assert.doesNotMatch(src, /turn off (your )?(VPN|content blocker|Private Relay)/i);
+    assert.doesNotMatch(src, /Allow pop-ups/);
+  }
+  // Failure states: plain English + data safe + one next tap.
+  assert.match(ui, /Nothing was changed and your log on this phone is safe\. Next tap:/);
+  assert.match(ui, /Nothing was imported and your saved data on this phone is safe/);
+  assert.match(ui, /Nothing was saved and manual glucose entry still works\. Next tap:/);
+  assert.match(html, /id="setupProgress"/);
+});

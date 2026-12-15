@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GlycoBalance — Privacy</title>
-  <meta name="description" content="How GlycoBalance handles your data: on your device by default, optional encrypted family sync, no analytics or tracking." />
+  <meta name="description" content="How GlycoBalance handles your data: on your phone by default, optional encrypted family sync, no analytics or tracking." />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
@@ -15,31 +15,34 @@
         <h1><span class="brand-mark" aria-hidden="true">GB</span> GlycoBalance</h1>
       </div>
     </header>
+    <p class="privacy-back"><a class="privacy-row" href="./"><span>‹ Back to GlycoBalance</span></a></p>
     <div class="card">
-      <div class="card-title"><span>Privacy</span></div>
+      <h2 class="privacy-title">Privacy</h2>
+      <p class="note-text privacy-updated">Last updated 15 December 2026 · GlycoBalance v4.38.0</p>
       <p class="note-text">GlycoBalance is guidance only — it is not a medical device and not medical advice. Always check all settings and every dosage yourself, and follow your diabetes team's advice.</p>
 
-      <h2>What stays on your phone</h2>
-      <p class="note-text">By default, everything stays on your device: your settings, dose logbook, ketone logs and glucose history are stored in your browser's local storage on your phone. There is no GlycoBalance account, no GlycoBalance server, and no analytics, advertising or tracking of any kind. The app works offline as an installed web app. The only routine network check is reading a tiny version file from this same website to see whether an update exists; it sends none of your data.</p>
+      <h3>What stays on your phone</h3>
+      <p class="note-text">By default, everything stays on your phone: your settings, dose logbook, ketone logs and glucose history are stored in your browser's local storage on your phone. There is no GlycoBalance account, no GlycoBalance server, and no analytics, advertising or tracking of any kind. The app works offline as an installed web app. The only routine network check is reading a tiny version file from this same website to see whether an update exists; it sends none of your data.</p>
 
-      <h2>Family sync by message</h2>
+      <h3>Family sync by message</h3>
       <p class="note-text">If you share a family-sync message (for example by WhatsApp), the message contains your log entries and settings in a form the recipient's GlycoBalance can merge. Only share it with people you trust, and check the recipient before sending. Nothing is sent unless you tap Share.</p>
 
-      <h2>Optional family cloud sync (Google Drive)</h2>
+      <h3>Optional family cloud sync (Google Drive)</h3>
       <p class="note-text">Cloud sync is off unless you switch it on in the Sync tab. If you do, GlycoBalance stores two encrypted files in Google Drive: one for the logbook and settings, one for glucose history. The files are encrypted on your phone with a family passphrase before upload (AES-GCM-256), so Google cannot read their contents. GlycoBalance asks Google only for permission to access files it created or that you pick yourself (the <em>drive.file</em> permission) — it cannot browse the rest of anyone's Drive. Each family member signs in with their own Google account; the file owner shares the files with them in Google Drive.</p>
+      <p class="note-text">The Test Google connection button in the Sync tab creates a tiny test file in your Drive to check each step works, then deletes it. It contains no health data.</p>
       <p class="note-text">The family passphrase is never uploaded. A key derived from it is remembered on each phone so sync can happen automatically; Disconnect in the Sync tab wipes that key and the file links from that phone. If the passphrase is forgotten, the cloud copy cannot be unlocked by anyone — each phone still holds its own data, and sync can be reset with a new passphrase from a phone that has the data. Google can see that the files exist, their size, and when they changed, but not what is inside them. Google's own privacy policy applies to your Google account and Drive.</p>
 
-      <h2>Dexcom</h2>
+      <h3>Dexcom</h3>
       <p class="note-text">If you connect Dexcom, GlycoBalance signs in to Dexcom Share directly from your phone using the publisher login you enter, and remembers that login on your phone only. It is never included in backups or exports. It is included in family shares or cloud sync only if you explicitly switch that on, and then only encrypted with the family passphrase. The Dexcom publisher password gives full control of the Dexcom account, so only share it with people you fully trust. Disconnect wipes the saved login from your phone.</p>
 
-      <h2>Backups and exports</h2>
+      <h3>Backups and exports</h3>
       <p class="note-text">Backup files you export contain your settings and logbook. They never contain your Dexcom login, glucose history, or cloud-sync key. Anyone with a backup file can read it, so store it somewhere private.</p>
 
-      <h2>Deleting your data</h2>
+      <h3>Deleting your data</h3>
       <p class="note-text">Clear all data in Settings deletes everything GlycoBalance holds on that phone, including the Dexcom login, glucose history and cloud-sync key. Encrypted cloud files remain in Google Drive until the file owner deletes them there; disconnecting on a phone does not delete the files for family.</p>
 
       <p class="note-text">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
-      <p class="note-text"><a href="./">Back to GlycoBalance</a></p>
+      <p class="privacy-back"><a class="privacy-row" href="./"><span>‹ Back to GlycoBalance</span></a></p>
     </div>
   </main>
 </body>
