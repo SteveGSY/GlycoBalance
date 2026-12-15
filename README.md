@@ -341,6 +341,7 @@ src/disclaimer.js   disclaimer wording + acknowledgement logic (no DOM)
 src/launch.js       launch/resume tab + scroll decisions     (no DOM)
 src/dexcom.js       optional Dexcom Share glucose fetch      (no DOM)
 src/glucose-data.js glucose history, statistics, chart maths (no DOM)
+src/glucose-insights.js AGP/pattern analysis for Insights tab (no DOM)
 src/glooko-import.js Glooko CSV/zip import parsing           (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
@@ -397,6 +398,17 @@ become chart markers only — never dose-logbook entries, so active
 insulin cannot double-count. Glooko timestamps carry no timezone
 and are read as the phone's local time.
 
+The Glucose Insights tab adds Glooko-style pattern reports over
+7/14/30/90 days of the same on-phone history: headline statistics,
+an AGP daily profile (median with 25–75% and 10–90% bands),
+evidence-backed pattern notes (time-of-day blocks, hypo/high-prone
+hours, early-morning rise, weekday/weekend, observed post-meal
+rise), day-by-day stacked bars, a daily overlay chart, a
+weekday-by-hour heatmap, hypo episode list, weekly trend, and
+insulin/carbs summaries with logbook and imported sources kept
+separate. Insights describe observed patterns only — not medical
+advice, and never used in dose calculations.
+
 ## First-use setup
 The first time the app is ever used on a device — nothing stored at
 all — it asks for insulin ratios before calculating or logging a
@@ -437,7 +449,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.35.0`). The app also checks for a newer version itself: on
+(e.g. `v4.36.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

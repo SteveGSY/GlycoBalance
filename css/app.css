@@ -216,7 +216,7 @@ body {
   max-width: var(--max-width);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   padding: 8px 12px;
 }
@@ -2143,3 +2143,30 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
 .data-help p { margin: 8px 0; line-height: 1.5; }
 .data-import-preview { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 0.88rem; }
 .data-import-preview ul { margin: 8px 0; padding-left: 18px; }
+
+/* Glucose Insights tab. */
+.data-chart .agp-band-outer { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.data-chart .agp-band-inner { fill: color-mix(in srgb, var(--accent) 26%, transparent); }
+.data-chart .agp-median { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.data-chart .agp-median-dot { fill: var(--accent); }
+.data-chart .overlay-day { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 1.2; stroke-linejoin: round; }
+.data-chart .overlay-latest { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.data-chart .daybar-below { fill: var(--status-hypo-text); }
+.data-chart .daybar-in { fill: var(--status-in-range-text); }
+.data-chart .daybar-above { fill: var(--status-high-text); }
+.legend-median { background: var(--accent); }
+.legend-iqr { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.legend-outer { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.insights-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 8px 0 12px; }
+.insights-table th, .insights-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.insights-table th { color: var(--muted); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.insights-heatmap-wrap { overflow-x: auto; margin: 8px 0 12px; }
+.insights-heatmap { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 320px; }
+.insights-heatmap th { font-size: 0.66rem; color: var(--muted); font-weight: 700; padding: 2px; }
+.insights-heatmap td { height: 18px; min-width: 9px; border-radius: 3px; background: var(--surface-2); }
+.insights-heatmap .heat-none { background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.insights-heatmap .heat-low { background: var(--status-hypo-text); }
+.insights-heatmap .heat-good { background: var(--status-in-range-text); }
+.insights-heatmap .heat-ok { background: color-mix(in srgb, var(--status-in-range-text) 45%, var(--amber)); }
+.insights-heatmap .heat-high { background: var(--status-high-text); }
+.insights-heatmap .heat-very-high { background: color-mix(in srgb, var(--status-high-text) 70%, var(--status-hypo-text)); }

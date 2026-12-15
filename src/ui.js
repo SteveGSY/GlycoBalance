@@ -104,6 +104,21 @@ import {
   saveGlucoseHistory
 } from './glucose-data.js';
 import {
+  agpProfile,
+  dailyOverlay,
+  dawnRise,
+  dayBars,
+  hourlyStats,
+  hypoEpisodeDetails,
+  insulinCarbSummary,
+  logbookEventsInWindow,
+  postMealRise,
+  timeBlockStats,
+  weekdayHourHeatmap,
+  weekdayWeekendStats,
+  weeklyTrend
+} from './glucose-insights.js';
+import {
   applyGlookoImport,
   glookoImportPreview,
   parseGlookoFiles,
@@ -197,6 +212,7 @@ let dexcomBusy = false;
 let glucoseHistory = loadGlucoseHistory();
 let dataChartHours = 24;
 let dataStatsDays = 1;
+let insightsDays = 14;
 let pendingGlookoImport = null;
 // First-use setup: pending only on a genuinely new device; deferred
 // while the user imports a family share instead (settings arrive
@@ -354,7 +370,7 @@ function cycleTheme() {
 
 /* ------------------------------------------------------------------- tabs */
 
-const TABS = ['calc', 'data', 'log', 'sync', 'settings'];
+const TABS = ['calc', 'data', 'insights', 'log', 'sync', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
@@ -395,6 +411,7 @@ function switchTab(tab) {
     renderDataTab();
     maybeAutoRefreshData();
   }
+  if (tab === 'insights') renderInsightsTab();
   if (tab === 'log') {
     // Logbook is the log alone, with the slim sync reminder on top;
     // renderSyncStatus keeps that reminder's count current.
@@ -1155,6 +1172,447 @@ function bindDataTab() {
     const files = e.target.files;
     e.target.value = '';
     handleGlookoFiles(files);
+  });
+}
+
+
+/* ------------------------------------------------ Glucose Insights tab */
+
+function insightsWindow() {
+  const latest = latestStoredReading();
+  const now = Date.now();
+  // Historical imports may end days ago; anchor to the newest
+  // reading then so the period shows data instead of emptiness.
+  const end = latest && now - latest.timestamp > 24 * 3600000
+    ? latest.timestamp + 5 * 60000
+    : now;
+  return { start: end - insightsDays * 24 * 3600000, end };
+}
+
+function hourLabel(hour) {
+  if (hour === 0) return 'midnight';
+  if (hour === 12) return 'midday';
+  return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
+}
+
+function insightsChartFrame(width, height, yMax) {
+  const pad = { left: 34, right: 10, top: 12, bottom: 24 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const yMin = 2;
+  const xForMinute = (minute) => pad.left + (minute / (24 * 60)) * plotW;
+  const yForMmol = (mmol) =>
+    pad.top + plotH - ((Math.min(yMax, Math.max(yMin, mmol)) - yMin) / (yMax - yMin)) * plotH;
+  const parts = [`<svg viewBox="0 0 ${width} ${height}" aria-hidden="true">`];
+  parts.push(`<rect class="chart-band" x="${pad.left}" y="${yForMmol(10)}" width="${plotW}" height="${Math.max(0, yForMmol(3.9) - yForMmol(10))}"></rect>`);
+  for (let v = 4; v <= yMax; v += 2) {
+    parts.push(`<line class="chart-grid" x1="${pad.left}" x2="${width - pad.right}" y1="${yForMmol(v)}" y2="${yForMmol(v)}"></line>`);
+    parts.push(`<text class="chart-axis" x="${pad.left - 5}" y="${yForMmol(v) + 4}" text-anchor="end">${v}</text>`);
+  }
+  parts.push(`<line class="chart-hypo" x1="${pad.left}" x2="${width - pad.right}" y1="${yForMmol(3.9)}" y2="${yForMmol(3.9)}"></line>`);
+  for (const hour of [0, 6, 12, 18, 24]) {
+    const anchor = hour === 0 ? 'start' : hour === 24 ? 'end' : 'middle';
+    parts.push(`<text class="chart-axis" x="${xForMinute(hour * 60)}" y="${height - 6}" text-anchor="${anchor}">${hour === 24 ? 'midnight' : hourLabel(hour)}</text>`);
+  }
+  return { pad, plotW, plotH, xForMinute, yForMmol, parts };
+}
+
+function bandPath(bins, keyLow, keyHigh, frame) {
+  // One path per run of bins that have data; gaps stay gaps.
+  const paths = [];
+  let run = [];
+  const flush = () => {
+    if (run.length >= 2) {
+      const top = run.map((b) => `${frame.xForMinute(b.startMinute + 15).toFixed(1)},${frame.yForMmol(b[keyHigh]).toFixed(1)}`);
+      const bottom = [...run].reverse().map((b) => `${frame.xForMinute(b.startMinute + 15).toFixed(1)},${frame.yForMmol(b[keyLow]).toFixed(1)}`);
+      paths.push(`M ${top.join(' L ')} L ${bottom.join(' L ')} Z`);
+    }
+    run = [];
+  };
+  for (const bin of bins) {
+    if (bin[keyLow] === null || bin[keyHigh] === null) flush();
+    else run.push(bin);
+  }
+  flush();
+  return paths;
+}
+
+function renderInsightsAgp(rows) {
+  const container = $('insightsAgp');
+  if (!container) return;
+  const bins = agpProfile(rows);
+  if (!bins.some((b) => b.median !== null)) {
+    container.innerHTML = '<p class="data-empty">Not enough readings across the day yet for a daily profile. It builds as history grows, or import a Glooko export on the Data tab.</p>';
+    return;
+  }
+  const maxP90 = Math.max(...bins.map((b) => b.p90 || 0));
+  const yMax = Math.min(22, Math.max(14, Math.ceil(maxP90 + 1)));
+  const frame = insightsChartFrame(640, 300, yMax);
+  for (const d of bandPath(bins, 'p10', 'p90', frame)) {
+    frame.parts.push(`<path class="agp-band-outer" d="${d}"></path>`);
+  }
+  for (const d of bandPath(bins, 'p25', 'p75', frame)) {
+    frame.parts.push(`<path class="agp-band-inner" d="${d}"></path>`);
+  }
+  let run = [];
+  const flushMedian = () => {
+    if (run.length >= 2) {
+      const points = run.map((b) => `${frame.xForMinute(b.startMinute + 15).toFixed(1)},${frame.yForMmol(b.median).toFixed(1)}`);
+      frame.parts.push(`<polyline class="agp-median" points="${points.join(' ')}"></polyline>`);
+    } else if (run.length === 1) {
+      frame.parts.push(`<circle class="agp-median-dot" cx="${frame.xForMinute(run[0].startMinute + 15)}" cy="${frame.yForMmol(run[0].median)}" r="3.5"></circle>`);
+    }
+    run = [];
+  };
+  for (const bin of bins) {
+    if (bin.median === null) flushMedian();
+    else run.push(bin);
+  }
+  flushMedian();
+  frame.parts.push('</svg>');
+  container.innerHTML = frame.parts.join('');
+}
+
+function renderInsightsOverlay(rows) {
+  const container = $('insightsOverlay');
+  if (!container) return;
+  const days = dailyOverlay(rows, { maxDays: 14 });
+  if (!days.length) {
+    container.innerHTML = '<p class="data-empty">No daily traces yet.</p>';
+    return;
+  }
+  const yMax = 16;
+  const frame = insightsChartFrame(640, 260, yMax);
+  days.forEach((day, index) => {
+    const latest = index === days.length - 1;
+    for (const segment of day.segments) {
+      if (segment.length < 2) continue;
+      // Decimate to every other point; 14 days stays light.
+      const points = segment
+        .filter((_, i) => i % 2 === 0 || i === segment.length - 1)
+        .map((p) => `${frame.xForMinute(p.minute).toFixed(1)},${frame.yForMmol(p.mmol).toFixed(1)}`);
+      frame.parts.push(`<polyline class="${latest ? 'overlay-latest' : 'overlay-day'}" points="${points.join(' ')}"></polyline>`);
+    }
+  });
+  frame.parts.push('</svg>');
+  container.innerHTML = frame.parts.join('');
+  container.setAttribute('aria-label',
+    `Daily overlay chart, ${days.length} days, latest day ${fmtDate(days[days.length - 1].date)} highlighted`);
+}
+
+function renderInsightsDayBars(rows) {
+  const container = $('insightsDayBars');
+  if (!container) return;
+  const bars = dayBars(rows, { maxDays: 14 });
+  if (!bars.length) {
+    container.innerHTML = '<p class="data-empty">No days with readings yet.</p>';
+    return;
+  }
+  const width = 640;
+  const height = 220;
+  const pad = { left: 34, right: 10, top: 12, bottom: 28 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const slot = plotW / bars.length;
+  const barW = Math.max(8, slot * 0.68);
+  const parts = [`<svg viewBox="0 0 ${width} ${height}" aria-hidden="true">`];
+  for (const pct of [0, 50, 100]) {
+    const y = pad.top + plotH - (pct / 100) * plotH;
+    parts.push(`<line class="chart-grid" x1="${pad.left}" x2="${width - pad.right}" y1="${y}" y2="${y}"></line>`);
+    parts.push(`<text class="chart-axis" x="${pad.left - 5}" y="${y + 4}" text-anchor="end">${pct}%</text>`);
+  }
+  bars.forEach((day, i) => {
+    const x = pad.left + i * slot + (slot - barW) / 2;
+    const label = `${fmtDate(day.date)}: ${pctText(day.inRangePercent)} in range, ${pctText(day.belowPercent)} below, ${pctText(day.abovePercent)} above (${day.count} readings)`;
+    let y = pad.top + plotH;
+    const segments = [
+      ['daybar-below', day.belowPercent],
+      ['daybar-in', day.inRangePercent],
+      ['daybar-above', day.abovePercent]
+    ];
+    for (const [cls, pct] of segments) {
+      const h = (pct / 100) * plotH;
+      if (h <= 0) continue;
+      y -= h;
+      parts.push(`<rect class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}"><title>${label}</title></rect>`);
+    }
+    if (bars.length <= 14 && (i % 2 === 0 || bars.length <= 7)) {
+      parts.push(`<text class="chart-axis" x="${(x + barW / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle">${day.date.getDate()}</text>`);
+    }
+  });
+  parts.push('</svg>');
+  container.innerHTML = parts.join('');
+}
+
+function heatClass(meanMmol) {
+  if (meanMmol === null) return 'heat-none';
+  if (meanMmol < 3.9) return 'heat-low';
+  if (meanMmol <= 7) return 'heat-good';
+  if (meanMmol <= 10) return 'heat-ok';
+  if (meanMmol <= 13.9) return 'heat-high';
+  return 'heat-very-high';
+}
+
+function renderInsightsHeatmap(rows) {
+  const container = $('insightsHeatmap');
+  if (!container) return;
+  const heat = weekdayHourHeatmap(rows);
+  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const table = el('table', { className: 'insights-heatmap' });
+  const head = el('tr');
+  head.append(el('th', { textContent: '' }));
+  for (let hour = 0; hour < 24; hour += 1) {
+    head.append(el('th', { textContent: hour % 6 === 0 ? String(hour) : '' }));
+  }
+  table.append(head);
+  heat.forEach((hours, weekday) => {
+    const tr = el('tr');
+    tr.append(el('th', { textContent: dayNames[weekday] }));
+    for (const cell of hours) {
+      const td = el('td', { className: heatClass(cell.meanMmol) });
+      td.title = cell.meanMmol === null
+        ? `${dayNames[weekday]} ${hourLabel(cell.hour)}: not enough data (${cell.count} readings)`
+        : `${dayNames[weekday]} ${hourLabel(cell.hour)}: average ${cell.meanMmol.toFixed(1)} mmol/L, ${pctText(cell.inRangePercent)} in range (${cell.count} readings)`;
+      tr.append(td);
+    }
+    table.append(tr);
+  });
+  container.replaceChildren(table);
+}
+
+function insightsNoteList(notes) {
+  const list = el('ul', { className: 'data-insights' });
+  for (const note of notes) list.append(el('li', { textContent: note }));
+  return list;
+}
+
+function renderInsightsTab() {
+  const coverage = $('insightsCoverage');
+  const headline = $('insightsHeadline');
+  const patterns = $('insightsPatterns');
+  if (!coverage || !headline || !patterns) return;
+  const { start, end } = insightsWindow();
+  const rows = readingsInWindow(glucoseHistory.readings, start, end);
+  const stats = glucoseStats(rows, { start, end });
+  headline.replaceChildren();
+  patterns.replaceChildren();
+  if (!stats || stats.count < 72) {
+    coverage.textContent = stats
+      ? `Only ${stats.count} readings in the last ${insightsDays} days — patterns need more history. Refresh Dexcom on the Data tab, or import a Glooko export there to populate it straight away.`
+      : 'No readings in this period yet. Connect Dexcom or import a Glooko export on the Data tab.';
+    for (const id of ['insightsAgp', 'insightsDayBars', 'insightsOverlay', 'insightsBlocks',
+      'insightsHeatmap', 'insightsHypos', 'insightsWeekly', 'insightsInsulinCarbs']) {
+      const node = $(id);
+      if (node) node.replaceChildren(el('p', {
+        className: 'data-empty', textContent: 'Not enough data yet.'
+      }));
+    }
+    return;
+  }
+  const coveredDays = Math.max(0, (stats.lastAt - stats.firstAt) / 86400000);
+  coverage.textContent =
+    `${stats.count} readings · ${fmtDateTime(stats.firstAt)} to ${fmtDateTime(stats.lastAt)} · ` +
+    `sensor active ${pctText(stats.activePercent)} of the ${insightsDays} days` +
+    (coveredDays < insightsDays - 0.5
+      ? ` (data covers about ${coveredDays < 1 ? 'part of a day' : `${coveredDays.toFixed(1)} days`}).`
+      : '.');
+  const reliability = gmiReliability({
+    days: Math.min(insightsDays, coveredDays + 1),
+    activePercent: stats.activePercent
+  });
+  headline.append(
+    statCard('Time in range', pctText(stats.inRangePercent), '3.9–10.0 mmol/L'),
+    statCard('Below range', pctText(stats.belowPercent), `under 3.9 · very low ${pctText(stats.veryLowPercent)}`),
+    statCard('Above range', pctText(stats.abovePercent), `over 10.0 · very high ${pctText(stats.veryHighPercent)}`),
+    statCard('Average glucose', stats.meanMmol.toFixed(1), 'mmol/L'),
+    statCard('Estimated HbA1c (GMI)', `${Math.round(stats.gmiMmolMol)}`,
+      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good coverage' : 'early estimate'}`,
+      'data-gmi'),
+    statCard('Variability (CV)', pctText(stats.cvPercent), 'lower is steadier'),
+    statCard('Sensor active', pctText(stats.activePercent), 'of the period'),
+    statCard('Median glucose', stats.medianMmol.toFixed(1), 'mmol/L'),
+    statCard('Lowest / highest', `${stats.lowestMmol.toFixed(1)} / ${stats.highestMmol.toFixed(1)}`, 'mmol/L')
+  );
+
+  // Evidence-backed pattern notes; each only when data supports it.
+  const notes = [];
+  const blocks = timeBlockStats(rows);
+  const usableBlocks = blocks.filter((b) => b.stats && b.stats.count >= 72);
+  if (usableBlocks.length >= 2) {
+    const mostBelow = [...usableBlocks].sort((a, b) => b.stats.belowPercent - a.stats.belowPercent)[0];
+    const mostAbove = [...usableBlocks].sort((a, b) => b.stats.abovePercent - a.stats.abovePercent)[0];
+    if (mostBelow.stats.belowPercent >= 2) {
+      notes.push(`Lows are most common ${mostBelow.label.toLowerCase()} (${mostBelow.detail}): ${pctText(mostBelow.stats.belowPercent)} of readings below 3.9 mmol/L (${mostBelow.stats.count} readings).`);
+    }
+    if (mostAbove.stats.abovePercent >= 10) {
+      notes.push(`Highs are most common ${mostAbove.label.toLowerCase()} (${mostAbove.detail}): ${pctText(mostAbove.stats.abovePercent)} of readings above 10.0 mmol/L, average ${mostAbove.stats.meanMmol.toFixed(1)} mmol/L.`);
+    }
+    const steadiest = [...usableBlocks].sort((a, b) => b.stats.inRangePercent - a.stats.inRangePercent)[0];
+    notes.push(`Steadiest time is ${steadiest.label.toLowerCase()} (${steadiest.detail}) at ${pctText(steadiest.stats.inRangePercent)} in range.`);
+  }
+  const hours = hourlyStats(rows).filter((h) => h.stats && h.stats.count >= 24);
+  if (hours.length >= 12) {
+    const hypoHour = [...hours].sort((a, b) => b.stats.belowPercent - a.stats.belowPercent)[0];
+    const highHour = [...hours].sort((a, b) => b.stats.abovePercent - a.stats.abovePercent)[0];
+    if (hypoHour.stats.belowPercent >= 5) {
+      notes.push(`The most hypo-prone hour is ${hourLabel(hypoHour.hour)}–${hourLabel((hypoHour.hour + 1) % 24)} (${pctText(hypoHour.stats.belowPercent)} below range).`);
+    }
+    if (highHour.stats.abovePercent >= 25) {
+      notes.push(`The most high-prone hour is ${hourLabel(highHour.hour)}–${hourLabel((highHour.hour + 1) % 24)} (${pctText(highHour.stats.abovePercent)} above range, average ${highHour.stats.meanMmol.toFixed(1)} mmol/L).`);
+    }
+  }
+  const dawn = dawnRise(rows);
+  if (dawn && Math.abs(dawn.rise) >= 0.5) {
+    notes.push(`Early-morning change: average ${dawn.earlyMean.toFixed(1)} mmol/L around 3am rising to ${dawn.lateMean.toFixed(1)} around 7am — a rise of about ${dawn.rise.toFixed(1)} mmol/L across ${dawn.nights} nights (${dawn.nightsWithRise} of them rose by 1 mmol/L or more). This is the pattern sometimes called dawn phenomenon; mention it to your diabetes team if it is new or growing.`);
+  }
+  const split = weekdayWeekendStats(rows);
+  if (split.weekday && split.weekend &&
+      split.weekday.count >= 288 && split.weekend.count >= 288) {
+    notes.push(`Weekdays average ${split.weekday.meanMmol.toFixed(1)} mmol/L (${pctText(split.weekday.inRangePercent)} in range); weekends average ${split.weekend.meanMmol.toFixed(1)} mmol/L (${pctText(split.weekend.inRangePercent)} in range).`);
+  }
+  const { best, worst, days } = bestWorstDays(rows);
+  if (best && worst && days >= 3 && best.date.getTime() !== worst.date.getTime()) {
+    notes.push(`Best day ${fmtDate(best.date)} at ${pctText(best.inRangePercent)} in range; hardest day ${fmtDate(worst.date)} at ${pctText(worst.inRangePercent)} (${days} days with enough data).`);
+  }
+  const logCarbs = logbookEventsInWindow(state.history, start, end);
+  const importedCarbs = glucoseHistory.markers.filter(
+    (m) => m.timestamp >= start && m.timestamp <= end);
+  const logMealRise = postMealRise(rows, logCarbs);
+  const mealRise = logMealRise || postMealRise(rows, importedCarbs);
+  if (mealRise) {
+    const source = logMealRise ? 'your logbook' : 'imported Glooko markers';
+    notes.push(`After carbs (${source}, ${mealRise.meals} meals averaging ${Math.round(mealRise.meanCarbs)} g): glucose rose from about ${mealRise.meanBaselineMmol.toFixed(1)} to a peak of ${mealRise.meanPeakMmol.toFixed(1)} mmol/L within 3 hours — an observed rise of about ${mealRise.meanRise.toFixed(1)} mmol/L, peaking above 10.0 in ${pctText(mealRise.peakAbovePercent)} of meals.`);
+  }
+  if (!notes.length) {
+    notes.push('No strong time-of-day pattern stands out in this period yet. Patterns sharpen as more history builds.');
+  }
+  patterns.replaceChildren(insightsNoteList(notes));
+
+  renderInsightsAgp(rows);
+  renderInsightsDayBars(rows);
+  renderInsightsOverlay(rows);
+  renderInsightsHeatmap(rows);
+
+  // Time blocks table.
+  const blocksNode = $('insightsBlocks');
+  if (blocksNode) {
+    const table = el('table', { className: 'insights-table' });
+    const head = el('tr');
+    for (const label of ['Time of day', 'Average', 'In range', 'Below', 'Above']) {
+      head.append(el('th', { textContent: label }));
+    }
+    table.append(head);
+    for (const block of blocks) {
+      const tr = el('tr');
+      tr.append(el('td', { textContent: `${block.label} (${block.detail})` }));
+      if (block.stats && block.stats.count >= 24) {
+        tr.append(
+          el('td', { textContent: `${block.stats.meanMmol.toFixed(1)} mmol/L` }),
+          el('td', { textContent: pctText(block.stats.inRangePercent) }),
+          el('td', { textContent: pctText(block.stats.belowPercent) }),
+          el('td', { textContent: pctText(block.stats.abovePercent) })
+        );
+      } else {
+        const td = el('td', { textContent: 'Not enough data' });
+        td.colSpan = 4;
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    blocksNode.replaceChildren(table);
+  }
+
+  // Hypo episodes.
+  const hyposNode = $('insightsHypos');
+  if (hyposNode) {
+    const episodes = hypoEpisodeDetails(rows);
+    if (!episodes.length) {
+      hyposNode.replaceChildren(el('p', {
+        className: 'share-note',
+        textContent: `No hypo episodes below 3.9 mmol/L in the last ${insightsDays} days.`
+      }));
+    } else {
+      const totalMinutes = episodes.reduce((sum, e) => sum + e.durationMinutes, 0);
+      const veryLowCount = episodes.filter((e) => e.veryLow).length;
+      const summary = el('p', {
+        className: 'share-note',
+        textContent: `${episodes.length} episode${episodes.length === 1 ? '' : 's'} in this period, about ${totalMinutes} minutes below 3.9 mmol/L in total${veryLowCount ? `, ${veryLowCount} reaching very low (under 3.0)` : ''}. Most recent first:`
+      });
+      const list = el('ul', { className: 'data-marker-list' });
+      for (const episode of [...episodes].reverse().slice(0, 30)) {
+        list.append(el('li', {
+          textContent: `${fmtDateTime(episode.startAt)} · ${episode.durationMinutes} min · lowest ${episode.lowestMmol.toFixed(1)} mmol/L${episode.veryLow ? ' · very low' : ''}`
+        }));
+      }
+      hyposNode.replaceChildren(summary, list);
+      if (episodes.length > 30) {
+        hyposNode.append(el('p', {
+          className: 'share-note',
+          textContent: `Showing the most recent 30 of ${episodes.length} episodes.`
+        }));
+      }
+    }
+  }
+
+  // Weekly trend.
+  const weeklyNode = $('insightsWeekly');
+  if (weeklyNode) {
+    const weeks = weeklyTrend(rows);
+    if (weeks.length < 2) {
+      weeklyNode.replaceChildren(el('p', {
+        className: 'share-note',
+        textContent: 'Weekly trend appears once there are at least two weeks with enough readings.'
+      }));
+    } else {
+      const table = el('table', { className: 'insights-table' });
+      const head = el('tr');
+      for (const label of ['Week from', 'In range', 'Average', 'Est. HbA1c (GMI)', 'Days']) {
+        head.append(el('th', { textContent: label }));
+      }
+      table.append(head);
+      for (const week of [...weeks].reverse()) {
+        const tr = el('tr');
+        tr.append(
+          el('td', { textContent: fmtDate(week.weekStart) }),
+          el('td', { textContent: pctText(week.stats.inRangePercent) }),
+          el('td', { textContent: `${week.stats.meanMmol.toFixed(1)} mmol/L` }),
+          el('td', { textContent: `${Math.round(week.stats.gmiMmolMol)} mmol/mol` }),
+          el('td', { textContent: String(week.daysWithData) })
+        );
+        table.append(tr);
+      }
+      weeklyNode.replaceChildren(table);
+    }
+  }
+
+  // Insulin and carbs, sources kept separate and labelled.
+  const icNode = $('insightsInsulinCarbs');
+  if (icNode) {
+    const icNotes = [];
+    const logSummary = insulinCarbSummary(logCarbs, start, end);
+    if (logSummary) {
+      icNotes.push(`Your GlycoBalance logbook: about ${logSummary.unitsPerDay.toFixed(1)} units of insulin per day (${logSummary.bolusesPerDay.toFixed(1)} doses) and ${Math.round(logSummary.carbsPerDay)} g of carbs per day across ${logSummary.entries} entries.`);
+    }
+    const importedSummary = insulinCarbSummary(importedCarbs, start, end);
+    if (importedSummary) {
+      icNotes.push(`Imported Glooko markers (separate from your dose log): about ${importedSummary.unitsPerDay.toFixed(1)} units per day (${importedSummary.bolusesPerDay.toFixed(1)} boluses) and ${Math.round(importedSummary.carbsPerDay)} g of carbs per day across ${importedSummary.entries} markers.`);
+    }
+    if (!icNotes.length) {
+      icNotes.push('No insulin or carb entries in this period yet. Log doses in the Calculator, or import a Glooko export on the Data tab.');
+    }
+    icNotes.push('GlycoBalance stores one combined units figure per dose, so no meal-versus-correction split is shown rather than guessing.');
+    icNode.replaceChildren(insightsNoteList(icNotes));
+  }
+}
+
+function bindInsightsTab() {
+  document.querySelectorAll('[data-insights-days]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      insightsDays = Number(btn.dataset.insightsDays) || 14;
+      document.querySelectorAll('[data-insights-days]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b === btn)));
+      renderInsightsTab();
+    });
   });
 }
 
@@ -4239,6 +4697,7 @@ function init() {
   bindTabs();
   bindCalculator();
   bindDataTab();
+  bindInsightsTab();
   bindSettings();
   bindSetup();
   bindDisclaimer();

@@ -40,17 +40,17 @@ test('logbook sync reminder is calm when everything is shared', () => {
   }
 });
 
-test('five tabs in order: Calculator, Data, Logbook, Sync, Settings', () => {
+test('six tabs in order: Calc, Data, Insights, Log, Sync, Settings', () => {
   const tabs = [...html.matchAll(/class="nav-btn" role="tab" data-tab="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ['calc', 'data', 'log', 'sync', 'settings']);
+  assert.deepEqual(tabs, ['calc', 'data', 'insights', 'log', 'sync', 'settings']);
   for (const name of tabs) {
     assert.match(html, new RegExp(`id="tab-${name}"`));
     assert.match(html, new RegExp(`aria-controls="view-${name}"`));
     assert.match(html, new RegExp(`<section id="view-${name}" class="view" role="tabpanel" aria-labelledby="tab-${name}"`));
   }
-  assert.match(ui, /const TABS = \['calc', 'data', 'log', 'sync', 'settings'\];/);
-  // Tab bar fits five across; targets stay at least 44px (52px here).
-  assert.match(css, /grid-template-columns: repeat\(5, 1fr\);/);
+  assert.match(ui, /const TABS = \['calc', 'data', 'insights', 'log', 'sync', 'settings'\];/);
+  // Tab bar fits six short labels across; targets stay 52px tall.
+  assert.match(css, /grid-template-columns: repeat\(6, 1fr\);/);
   assert.match(css, /\.nav-btn \{[^}]*min-height: 52px;/s);
 });
 
@@ -94,4 +94,22 @@ test('routing: reminder tap and share-target import open the Sync tab', () => {
   const family = readFileSync(new URL('../src/familyshare.js', import.meta.url), 'utf8');
   assert.match(family, /Sync tab → Import shared message/);
   assert.ok(!family.includes('Logbook → Import shared message'));
+});
+
+test('insights tab has period selector and report sections', () => {
+  const insights = section('view-insights');
+  for (const days of ['7', '14', '30', '90']) {
+    assert.match(insights, new RegExp(`data-insights-days="${days}"`));
+  }
+  for (const id of [
+    'insightsCoverage', 'insightsHeadline', 'insightsPatterns', 'insightsAgp',
+    'insightsDayBars', 'insightsOverlay', 'insightsBlocks', 'insightsHeatmap',
+    'insightsHypos', 'insightsWeekly', 'insightsInsulinCarbs'
+  ]) {
+    assert.ok(insights.includes(`id="${id}"`), `${id} on Insights tab`);
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, `${id} appears once`);
+  }
+  assert.match(insights, /not medical advice/);
+  assert.match(ui, /if \(tab === 'insights'\) renderInsightsTab\(\);/);
+  assert.match(ui, /from '.\/glucose-insights\.js';/);
 });
