@@ -162,6 +162,15 @@ import {
   saveDexcomLogin
 } from './dexcom.js';
 import {
+  ageMinutesText,
+  buildDexcomComparison,
+  comparisonBand,
+  comparisonBandText,
+  dexcomAccuracySummary,
+  dexcomComparisonFromEntry,
+  dexcomComparisonNote
+} from './dexcom-accuracy.js';
+import {
   bestWorstDays,
   chartGeometry,
   clearGlucoseHistory,
@@ -324,10 +333,34 @@ let installState = loadInstallState();
 let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
+// Finger-prick vs Dexcom: source decides everything. A value filled
+// by Get from Dexcom is taken as-is with no comparison. Typing or
+// stepping away from it switches source to manual; the original
+// Dexcom reading is retained only as the comparison candidate and
+// never replaces the manual value or drives the dose.
+let glucoseSource = null; // 'manual' | 'dexcom' | null
+let lastDexcomReading = null;
+let dexcomCompareState = { status: 'hidden', manualMmol: null, comparison: null, message: '' };
+let dexcomCompareTimer = null;
+let dexcomCompareSeq = 0;
+let dexcomCompareFailedKey = '';
+let dexcomCompareFailedAt = 0;
+let dexcomManualConfirmedKey = '';
 // Glucose history for the Data tab: readings, SMBG and imported
 // markers on this device only, under their own storage key — never
 // in state, family shares, backups or exports.
 let glucoseHistory = loadGlucoseHistory();
+{
+  const stored = glucoseHistory.readings[glucoseHistory.readings.length - 1];
+  if (stored) {
+    lastDexcomReading = {
+      mmol: stored.mmol,
+      mmolText: stored.mmol.toFixed(1),
+      timestamp: stored.timestamp,
+      trendLabel: 'trend unknown'
+    };
+  }
+}
 let logSearch = { query: '', date: '', doseBand: 'any' };
 let installBarDismissedThisSession = false;
 let dataChartHours = 24;
@@ -429,7 +462,7 @@ function refreshToast() {
   if (lastToast.message) toast(lastToast.message, lastToast.kind);
 }
 
-function confirmAction({ title, body, okLabel = 'Confirm' }) {
+function confirmAction({ title, body, okLabel = 'Confirm', cancelLabel = 'Cancel' }) {
   const dialog = $('confirmDialog');
   if (!dialog || typeof dialog.showModal !== 'function') {
     return Promise.resolve(window.confirm(body));
@@ -437,6 +470,7 @@ function confirmAction({ title, body, okLabel = 'Confirm' }) {
   $('confirmTitle').textContent = title;
   $('confirmBody').textContent = body;
   $('confirmOk').textContent = okLabel;
+  $('confirmCancel').textContent = cancelLabel;
   return new Promise((resolve) => {
     const done = (value) => {
       dialog.close();
@@ -772,9 +806,257 @@ function renderDexcomStatus(message = null) {
 
 /** Manual glucose edits override Dexcom: the badge no longer applies. */
 function clearDexcomBadge() {
-  if (!dexcomReading) return;
+  // Keep lastDexcomReading: editing away from a Dexcom-filled value
+  // compares the manual finger-prick against that original reading.
   dexcomReading = null;
   renderDexcomStatus();
+}
+
+function rememberDexcomReading(reading) {
+  if (!reading || !Number.isFinite(reading.mmol) ||
+      !Number.isFinite(reading.timestamp)) return;
+  if (!lastDexcomReading || reading.timestamp >= lastDexcomReading.timestamp) {
+    lastDexcomReading = reading;
+  }
+}
+
+function manualGlucoseValue() {
+  const value = num($('bgInput')?.value);
+  return value !== null && value >= LIMITS.bg.min && value <= LIMITS.bg.max
+    ? Number(value.toFixed(1))
+    : null;
+}
+
+function resetDexcomComparison() {
+  glucoseSource = null;
+  dexcomCompareSeq += 1;
+  clearTimeout(dexcomCompareTimer);
+  dexcomCompareTimer = null;
+  dexcomCompareState = { status: 'hidden', manualMmol: null, comparison: null, message: '' };
+  dexcomManualConfirmedKey = '';
+  renderDexcomComparison();
+}
+
+function dexcomCompareWarningHtml(check) {
+  const lead = ageMode === 'child'
+    ? 'Tell a grown-up now. '
+    : '';
+  return `<strong>${lead}Check Dexcom is working properly.</strong> ` +
+    'This difference is bigger than sensor lag roughly explains. ' +
+    'It does not block your dose — your finger-prick is the value being used.' +
+    '<ul>' +
+    '<li>First check the finger-prick number was typed correctly — no typo or wrong entry.</li>' +
+    '<li>Wash and dry hands, then repeat the finger-prick.</li>' +
+    '<li>Check the sensor site, expiry, trend arrow and whether glucose is rising or falling fast (lag is bigger then).</li>' +
+    '<li>Check the Dexcom app status and whether the sensor is still uploading.</li>' +
+    '<li>Only calibrate if Dexcom guidance for your sensor and your diabetes team say to — do not calibrate just because one check differs.</li>' +
+    (ageMode === 'child' ? '<li>Tell a grown-up before changing sensor settings.</li>' : '') +
+    '</ul>';
+}
+
+function renderDexcomComparison() {
+  const card = $('dexcomCompare');
+  if (!card) return;
+  const manual = manualGlucoseValue();
+  const show = glucoseSource === 'manual' && manual !== null && Boolean(dexcomLogin) &&
+    dexcomCompareState.status !== 'hidden' &&
+    dexcomCompareState.manualMmol === manual;
+  card.hidden = !show;
+  if (!show) return;
+  const check = dexcomCompareState.comparison;
+  const band = check ? comparisonBand(check) : dexcomCompareState.status;
+  card.className = 'dexcom-compare' +
+    (band === 'large' ? ' is-large' : '') +
+    (band === 'stale' ? ' is-stale' : '') +
+    (dexcomCompareState.status === 'unavailable' ? ' is-unavailable' : '');
+  setText('dexcomCompareBadge',
+    dexcomCompareState.status === 'checking'
+      ? 'Checking…'
+      : dexcomCompareState.status === 'unavailable'
+        ? 'Check unavailable'
+        : comparisonBandText(check));
+  if (dexcomCompareState.status === 'checking') {
+    setText('dexcomCompareMain',
+      `Finger-prick ${manual.toFixed(1)} mmol/L is being used for the dose. Checking Dexcom…`);
+    setText('dexcomCompareDetail',
+      'Dexcom will not replace your finger-prick, and logging is not blocked while this checks.');
+  } else if (dexcomCompareState.status === 'unavailable' || !check) {
+    setText('dexcomCompareMain',
+      `Finger-prick ${manual.toFixed(1)} mmol/L is being used for the dose.`);
+    setText('dexcomCompareDetail', dexcomCompareState.message ||
+      'Dexcom check unavailable just now. Carry on with your finger-prick — nothing is blocked.');
+  } else {
+    // Rebuild at render time so age/verdict stay honest as minutes pass.
+    const current = buildDexcomComparison({
+      manualMmol: manual,
+      reading: {
+        mmol: check.dexcomMmol,
+        timestamp: check.dexcomAt,
+        trendLabel: check.trendLabel
+      },
+      checkedAt: Date.now()
+    }) || check;
+    dexcomCompareState.comparison = current;
+    setText('dexcomCompareMain', dexcomComparisonNote(current));
+    const lagText = current.lag
+      ? `Rough lag estimate: Dexcom is ${current.trendLabel}; allowing about ` +
+        `${current.lag.lagMinutes.min}–${current.lag.lagMinutes.max} minutes of sensor lag ` +
+        `plus the reading age, Dexcom might be expected around ` +
+        `${current.lag.expectedDexcomMmol.toFixed(1)} mmol/L ` +
+        `(rough range ${current.lag.expectedRangeMmol[0].toFixed(1)}–${current.lag.expectedRangeMmol[1].toFixed(1)}). ` +
+        'No false precision — the arrow gives a trend, not an exact rate.'
+      : 'No usable trend arrow, so no lag estimate is shown.';
+    setText('dexcomCompareDetail',
+      current.stale
+        ? `That Dexcom reading is ${ageMinutesText(current.ageMinutes)} old — over 15 minutes, so it is too old to judge accuracy. Your finger-prick is being used.`
+        : `${comparisonBandText(current)}. ${lagText}`);
+    const warning = $('dexcomCompareWarning');
+    if (warning) {
+      warning.hidden = !current.checkSensor;
+      warning.innerHTML = current.checkSensor ? dexcomCompareWarningHtml(current) : '';
+    }
+    return;
+  }
+  const warning = $('dexcomCompareWarning');
+  if (warning) { warning.hidden = true; warning.innerHTML = ''; }
+}
+
+function setDexcomComparisonFromReading(manual, reading, message = '') {
+  const comparison = buildDexcomComparison({ manualMmol: manual, reading });
+  dexcomCompareState = comparison
+    ? { status: 'ready', manualMmol: manual, comparison, message }
+    : {
+        status: 'unavailable',
+        manualMmol: manual,
+        comparison: null,
+        message: message || 'Dexcom sent no usable reading to compare. Carry on with your finger-prick — nothing is blocked.'
+      };
+  renderDexcomComparison();
+  return comparison;
+}
+
+async function refreshDexcomComparison(seq, manual) {
+  if (seq !== dexcomCompareSeq || glucoseSource !== 'manual' ||
+      manualGlucoseValue() !== manual || !dexcomLogin) return;
+  const candidate = lastDexcomReading;
+  const candidateAge = candidate ? Date.now() - candidate.timestamp : Infinity;
+  // Fresh cached reading is enough; do not sign in to Dexcom for
+  // every keystroke (repeated logins can lock the account).
+  if (candidate && candidateAge <= 10 * 60 * 1000) {
+    setDexcomComparisonFromReading(manual, candidate);
+    return;
+  }
+  if (dexcomBusy) {
+    dexcomCompareTimer = setTimeout(() => refreshDexcomComparison(seq, manual), 1000);
+    return;
+  }
+  const failKey = `${manual}|${candidate ? candidate.timestamp : 'none'}`;
+  if (failKey === dexcomCompareFailedKey &&
+      Date.now() - dexcomCompareFailedAt < 5 * 60 * 1000) {
+    if (candidate && candidateAge <= 15 * 60 * 1000) {
+      setDexcomComparisonFromReading(manual, candidate);
+    } else if (candidate) {
+      setDexcomComparisonFromReading(manual, candidate);
+    } else {
+      dexcomCompareState = {
+        status: 'unavailable', manualMmol: manual, comparison: null,
+        message: 'Dexcom check unavailable just now. Carry on with your finger-prick — nothing is blocked.'
+      };
+      renderDexcomComparison();
+    }
+    return;
+  }
+  dexcomBusy = true;
+  const fetchBtn = $('dexcomFetchBtn');
+  if (fetchBtn) fetchBtn.disabled = true;
+  try {
+    const reading = await fetchLatestGlucose(dexcomLogin);
+    rememberDexcomReading(reading);
+    storeFetchedReadings([reading]);
+    if (seq !== dexcomCompareSeq || glucoseSource !== 'manual' ||
+        manualGlucoseValue() !== manual) return;
+    // Comparison only: never write the Dexcom value into bgInput.
+    setDexcomComparisonFromReading(manual, reading);
+  } catch (error) {
+    dexcomCompareFailedKey = failKey;
+    dexcomCompareFailedAt = Date.now();
+    if (seq !== dexcomCompareSeq || glucoseSource !== 'manual' ||
+        manualGlucoseValue() !== manual) return;
+    if (candidate) {
+      setDexcomComparisonFromReading(manual, candidate);
+    } else {
+      dexcomCompareState = {
+        status: 'unavailable',
+        manualMmol: manual,
+        comparison: null,
+        message: 'Dexcom check unavailable just now (offline or Dexcom did not answer). ' +
+          'Carry on with your finger-prick — the dose and logging are not blocked.'
+      };
+      renderDexcomComparison();
+    }
+  } finally {
+    dexcomBusy = false;
+    if (fetchBtn) fetchBtn.disabled = false;
+    renderDexcomSettingsKeepStatus();
+  }
+}
+
+function scheduleDexcomComparison(delayMs = 900) {
+  clearTimeout(dexcomCompareTimer);
+  const manual = manualGlucoseValue();
+  if (glucoseSource !== 'manual' || manual === null || !dexcomLogin) {
+    dexcomCompareState = { status: 'hidden', manualMmol: null, comparison: null, message: '' };
+    renderDexcomComparison();
+    return;
+  }
+  const seq = ++dexcomCompareSeq;
+  // Show a cached comparison straight away when we have one; the
+  // debounced refresh then decides whether a fetch is needed.
+  if (lastDexcomReading) {
+    setDexcomComparisonFromReading(manual, lastDexcomReading);
+  } else {
+    dexcomCompareState = { status: 'checking', manualMmol: manual, comparison: null, message: '' };
+    renderDexcomComparison();
+  }
+  dexcomCompareTimer = setTimeout(() => refreshDexcomComparison(seq, manual), delayMs);
+}
+
+function markManualGlucose() {
+  glucoseSource = 'manual';
+  dexcomManualConfirmedKey = '';
+  scheduleDexcomComparison();
+}
+
+/** Comparison metadata to attach to a log entry, or {} when none. */
+function dexcomCheckFieldsForLog(bg, now = Date.now()) {
+  if (glucoseSource !== 'manual' || bg === null || bg === undefined || !dexcomLogin) {
+    return {};
+  }
+  const manual = Number(Number(bg).toFixed(1));
+  if (manualGlucoseValue() !== manual) return {};
+  let comparison = dexcomCompareState.manualMmol === manual
+    ? dexcomCompareState.comparison
+    : null;
+  if (!comparison && lastDexcomReading) {
+    comparison = buildDexcomComparison({
+      manualMmol: manual,
+      reading: lastDexcomReading,
+      checkedAt: now
+    });
+  } else if (comparison) {
+    // Stamp the log time as checkedAt while keeping the original
+    // Dexcom reading/time/trend that was compared.
+    comparison = buildDexcomComparison({
+      manualMmol: manual,
+      reading: {
+        mmol: comparison.dexcomMmol,
+        timestamp: comparison.dexcomAt,
+        trendLabel: comparison.trendLabel
+      },
+      checkedAt: now
+    });
+  }
+  return comparison ? { dexcomCheck: comparison } : {};
 }
 
 function renderDexcomSettings(statusMessage = null) {
@@ -875,13 +1157,19 @@ async function connectDexcom() {
     }
     dexcomLogin = login;
     dexcomReading = reading;
+    rememberDexcomReading(reading);
     storeFetchedReadings(fetched);
     renderDexcomSettings(
       cloudState.enabled
         ? `Connected — ${dexcomStatusText(reading)}. The login will be included encrypted in family cloud sync.`
         : `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
     );
-    renderDexcomStatus();
+    if (glucoseSource === 'manual') {
+      clearDexcomBadge();
+      scheduleDexcomComparison(0);
+    } else {
+      renderDexcomStatus();
+    }
     toast('Dexcom connected');
     // Forced cloud inclusion: a newly connected login reaches the
     // encrypted cloud copy on the next sync, no tick box.
@@ -923,6 +1211,8 @@ function disconnectDexcom() {
   clearDexcomLogin();
   dexcomLogin = null;
   dexcomReading = null;
+  lastDexcomReading = null;
+  resetDexcomComparison();
   renderDexcomStatus();
   if (cloudState.enabled) {
     // Owner unlink: remove the encrypted cloud copy on next sync.
@@ -1051,7 +1341,12 @@ async function fetchDexcomGlucose() {
   try {
     const reading = await fetchLatestGlucose(dexcomLogin);
     dexcomReading = reading;
+    rememberDexcomReading(reading);
     storeFetchedReadings([reading]);
+    // Get from Dexcom = take the glucose as-is. No comparison card
+    // or log note is forced unless the person edits it manually.
+    resetDexcomComparison();
+    glucoseSource = 'dexcom';
     $('bgInput').value = reading.mmolText;
     resetDoseAdjustment();
     showFieldError('bgError', '');
@@ -1319,6 +1614,95 @@ function renderDataStats() {
   insights.replaceChildren(list);
 }
 
+function renderAccuracyInto(node, summary, periodLabel) {
+  if (!node) return;
+  node.replaceChildren();
+  if (!summary.totalChecks) {
+    node.append(el('p', {
+      className: 'share-note',
+      textContent: `No finger-prick vs Dexcom checks logged ${periodLabel} yet. ` +
+        'Type a finger-prick glucose on Calc and log it — the comparison note will appear here and in the Log. ' +
+        'Get from Dexcom on its own does not create a check.'
+    }));
+    return;
+  }
+  if (!summary.count) {
+    node.append(el('p', {
+      className: 'share-note',
+      textContent: `${summary.staleCount} check${summary.staleCount === 1 ? '' : 's'} ${periodLabel}, ` +
+        'but every Dexcom reading was over 15 minutes old, so no accuracy average is shown.'
+    }));
+  } else {
+    const stats = el('div', { className: 'data-stats' });
+    stats.append(
+      statCard('Checks', String(summary.count), periodLabel),
+      statCard('Average difference', `${summary.meanAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L, size only'),
+      statCard('Typical difference', `${summary.medianAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L median'),
+      statCard('Dexcom bias', `${summary.meanDifferenceMmol > 0 ? '+' : ''}${summary.meanDifferenceMmol.toFixed(2)}`, 'mmol/L vs finger-prick'),
+      statCard('Within 0.8', `${summary.within08Percent}%`, 'of checks'),
+      statCard('Within 15%', `${summary.within15Percent}%`, 'of checks'),
+      statCard('Check sensor', String(summary.largeCount), 'bigger than lag explains')
+    );
+    node.append(stats);
+    node.append(el('p', {
+      className: 'share-note',
+      textContent: `Average percentage difference ${summary.meanAbsoluteDifferencePercent.toFixed(1)}%. ` +
+        (summary.staleCount
+          ? `${summary.staleCount} stale check${summary.staleCount === 1 ? '' : 's'} over 15 minutes old left out of averages. `
+          : '') +
+        'These are observed differences only — sensor lag, trend, finger-prick variation and timing all affect them.'
+    }));
+  }
+  if (summary.weekly.length > 1) {
+    const table = el('table', { className: 'accuracy-weekly' });
+    const head = el('tr', {}, [
+      el('th', { textContent: 'Week ending' }),
+      el('th', { textContent: 'Checks' }),
+      el('th', { textContent: 'Average difference' }),
+      el('th', { textContent: 'Dexcom bias' }),
+      el('th', { textContent: 'Check sensor' })
+    ]);
+    table.append(head);
+    for (const week of summary.weekly) {
+      table.append(el('tr', {}, [
+        el('td', { textContent: fmtDate(week.end) }),
+        el('td', { textContent: String(week.count) }),
+        el('td', { textContent: `${week.meanAbsoluteDifferenceMmol.toFixed(2)} mmol/L` }),
+        el('td', { textContent: `${week.meanDifferenceMmol > 0 ? '+' : ''}${week.meanDifferenceMmol.toFixed(2)} mmol/L` }),
+        el('td', { textContent: String(week.largeCount) })
+      ]));
+    }
+    node.append(el('p', {
+      className: 'share-note',
+      textContent: 'Change over time (rolling 7-day periods; GlycoBalance does not know when a sensor was started):'
+    }), table);
+  }
+  const list = el('ul', { className: 'accuracy-list' });
+  for (const row of summary.latest) {
+    list.append(el('li', {
+      textContent: `${fmtDateTime(row.entry.timestamp)} — ${dexcomComparisonNote(row.check, { includeDate: true })}`
+    }));
+  }
+  node.append(el('p', { className: 'share-note', textContent: 'Latest checks:' }), list);
+}
+
+function renderDataAccuracy() {
+  renderAccuracyInto(
+    $('dataAccuracy'),
+    dexcomAccuracySummary(state.history),
+    'in your log'
+  );
+}
+
+function renderInsightsAccuracy(start, end) {
+  renderAccuracyInto(
+    $('insightsAccuracy'),
+    dexcomAccuracySummary(state.history, { start, end }),
+    `in the last ${insightsDays} days`
+  );
+}
+
+
 function renderDataTab() {
   const prompt = $('dataConnectPrompt');
   const main = $('dataMain');
@@ -1343,6 +1727,7 @@ function renderDataTab() {
       : 'No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. The chart below is an example only. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.';
   }
   renderDataCurrent();
+  renderDataAccuracy();
   if (hasData) {
     renderDataChart();
     renderDataStats();
@@ -1366,8 +1751,14 @@ async function refreshDataTab() {
   try {
     const fetched = await fetchGlucoseHistory(dexcomLogin);
     dexcomReading = fetched[fetched.length - 1];
+    rememberDexcomReading(dexcomReading);
     storeFetchedReadings(fetched);
-    renderDexcomStatus();
+    if (glucoseSource === 'manual') {
+      clearDexcomBadge();
+      scheduleDexcomComparison(0);
+    } else {
+      renderDexcomStatus();
+    }
     renderDataTab();
     setText(
       'dataStatus',
@@ -1753,6 +2144,7 @@ function renderInsightsTab() {
   const patterns = $('insightsPatterns');
   if (!coverage || !headline || !patterns) return;
   const { start, end } = insightsWindow();
+  renderInsightsAccuracy(start, end);
   const rows = readingsInWindow(glucoseHistory.readings, start, end);
   const stats = glucoseStats(rows, { start, end });
   headline.replaceChildren();
@@ -2001,6 +2393,7 @@ function clearCalculatorInputs() {
     if (input) input.value = '';
   }
   clearDexcomBadge();
+  resetDexcomComparison();
   resetDoseAdjustment();
   showFieldError('bgError', '');
   showFieldError('carbsError', '');
@@ -2350,7 +2743,8 @@ function declineKetoneCheck() {
     ...nextEntryIdentity(syncState, 'ketone-declined', now),
     type: 'ketone-declined',
     timestamp: now,
-    bg: Number(bg.toFixed(1))
+    bg: Number(bg.toFixed(1)),
+    ...dexcomCheckFieldsForLog(bg, now)
   };
   persistSync();
   state.history.unshift(entry);
@@ -2392,7 +2786,8 @@ function logKetone(fromPrompt = false) {
     timestamp: now,
     ketones: value,
     band: guidance.band,
-    bg: bg === null ? null : Number(bg.toFixed(1))
+    bg: bg === null ? null : Number(bg.toFixed(1)),
+    ...dexcomCheckFieldsForLog(bg, now)
   };
 
   ketoneGuardUntil = now + 2500;
@@ -2569,6 +2964,7 @@ function recalculate() {
   if (logState.adjusted && adjustPanel && !adjustPanel.hidden) {
     setText('logDoseReason', `Adjusted dose: ${num(actual?.value)?.toFixed(2)} U instead of recommended ${result.total.toFixed(2)} U.`);
   }
+  renderDexcomComparison();
   renderExampleSettingsBanner();
   updateIOBDisplay();
   return result;
@@ -2875,11 +3271,11 @@ function renderHypoTimer(){
 }
 function logHypoTreatment(){
   const now=Date.now(); const bg=num($('bgInput')?.value);
-  const entry={type:'hypo-treatment',timestamp:now,carbs:HYPO_TREATMENT_CARBS_G,bg:bg===null?null:Number(bg.toFixed(1))};
+  const entry={type:'hypo-treatment',timestamp:now,carbs:HYPO_TREATMENT_CARBS_G,bg:bg===null?null:Number(bg.toFixed(1)),...dexcomCheckFieldsForLog(bg,now)};
   Object.assign(entry,nextEntryIdentity(syncState,'hypo-treatment',now)); persistSync();
   state.history.unshift(entry); persist(); renderHistory();
   hypoTimer=saveHypoTimer(createHypoTimer(now,entry.id));
-  $('bgInput').value=''; $('carbsInput').value=''; resetDoseAdjustment();
+  $('bgInput').value=''; $('carbsInput').value=''; resetDoseAdjustment(); resetDexcomComparison();
   recalculate(); renderHypoTimer(); showUndo(entry,'15g hypo treatment logged — no insulin dose for this');
   toast((ageMode==='child'?'Tell a grown-up now. ':'')+'15g hypo treatment logged. Countdown started — check glucose again in 15 minutes. Do NOT dose for this.');
   queueShareReminder(entry);
@@ -2945,13 +3341,41 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   }
   const carbs = num($('carbsInput').value);
   const now = Date.now();
+  const dexcomFields = dexcomCheckFieldsForLog(bg, now);
+  const dexcomCheck = dexcomFields.dexcomCheck;
+  if (dexcomCheck && dexcomCheck.checkSensor) {
+    const confirmKey = `${dexcomCheck.manualMmol}|${dexcomCheck.dexcomMmol}|${dexcomCheck.dexcomAt}`;
+    if (confirmKey !== dexcomManualConfirmedKey) {
+      const ok = await confirmAction({
+        title: `Confirm finger-prick ${dexcomCheck.manualMmol.toFixed(1)} mmol/L?`,
+        body: `${ageMode === 'child' ? 'Tell a grown-up now. ' : ''}` +
+          `Dexcom was ${dexcomCheck.dexcomMmol.toFixed(1)} mmol/L at ` +
+          `${new Date(dexcomCheck.dexcomAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} ` +
+          `(${ageMinutesText(dexcomCheck.ageMinutes)}, ${dexcomCheck.trendLabel}). ` +
+          'That difference is bigger than sensor lag roughly explains. ' +
+          'Check it is not an error: is the finger-prick number typed correctly, with no typo or wrong entry? ' +
+          'Wash and dry hands and repeat the finger-prick if you can. ' +
+          'If the manual reading is correct, tap Manual is correct — your finger-prick stays the value used for the dose and Dexcom does not replace it.',
+        okLabel: 'Manual is correct',
+        cancelLabel: 'Check number again'
+      });
+      if (!ok) {
+        toast('Not logged — check the finger-prick number, wash hands and repeat it if needed');
+        $('bgInput')?.focus({ preventScroll: false });
+        $('bgInput')?.select?.();
+        return;
+      }
+      dexcomManualConfirmedKey = confirmKey;
+    }
+  }
   const entry = {
     type: 'dose',
     timestamp: now,
     units: Number(units.toFixed(2)),
     bg: bg === null ? null : Number(bg.toFixed(1)),
     carbs: carbs === null ? 0 : carbs,
-    window: result.slot.name
+    window: result.slot.name,
+    ...dexcomFields
   };
   if (isRecentDuplicateDose(state.history, entry)) {
     toast('That dose was just logged', 'error');
@@ -3001,6 +3425,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   $('bgInput').value = '';
   $('carbsInput').value = '';
   resetDoseAdjustment();
+  resetDexcomComparison();
   recalculate();
   showUndo(entry);
   queueShareReminder(entry);
@@ -3272,6 +3697,17 @@ function renderHistory() {
     del.addEventListener('click', () => deleteEntry(item.id));
     actions.append(del);
 
+    const comparison = dexcomComparisonFromEntry(item);
+    const logTextChildren = [
+      mainRow,
+      el('div', { className: 'log-sub' }, segmentedNodes(details.join(' · ')))
+    ];
+    if (comparison) {
+      logTextChildren.push(el('div', {
+        className: 'log-sub log-dexcom-check',
+        textContent: dexcomComparisonNote(comparison, { includeDate: true })
+      }));
+    }
     list.append(
       el(
         'div',
@@ -3282,10 +3718,7 @@ function renderHistory() {
             (isDeleted ? ' log-item-deleted' : '')
         },
         [
-          el('div', { className: 'log-text' }, [
-            mainRow,
-            el('div', { className: 'log-sub' }, segmentedNodes(details.join(' · ')))
-          ]),
+          el('div', { className: 'log-text' }, logTextChildren),
           actions
         ]
       )
@@ -5886,6 +6319,8 @@ async function clearAll() {
   cloudJoinPreview = null;
   cloudSettingsRenderedHash = null;
   dexcomReading = null;
+  lastDexcomReading = null;
+  resetDexcomComparison();
   hypoTimer=clearHypoTimer(); renderHypoTimer();
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
@@ -5969,6 +6404,7 @@ function bindCalculator() {
   document.addEventListener('wheel', (e)=>{ if(e.target?.matches?.('input[type="number"]')) e.target.blur(); }, {passive:true});
   $('bgInput').addEventListener('input', () => {
     clearDexcomBadge();
+    markManualGlucose();
     resetDoseAdjustment();
     recalculate();
   });
@@ -5999,8 +6435,8 @@ function bindCalculator() {
     decimals: 1
   });
   const carbsStep = { step: 5, min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 };
-  $('bgStepDown').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', -1, bgStep()); });
-  $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); });
+  $('bgStepDown').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', -1, bgStep()); markManualGlucose(); });
+  $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); markManualGlucose(); });
   $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
   $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
   $('slotSelect').addEventListener('change', () => { resetDoseAdjustment(); recalculate(); });

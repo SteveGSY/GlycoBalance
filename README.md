@@ -409,7 +409,22 @@ Calculator pre-fills glucose with trend and reading age, warns when
 the reading is over 15 minutes old, and never logs a dose by itself.
 It needs an internet connection; manual entry always works offline.
 Dexcom Share is an unofficial interface and may change or stop
-working without notice. Optionally (off by default), family shares
+working without notice. Typing a manual finger-prick glucose compares
+it with the latest Dexcom reading (fresh cached reading first, one
+debounced fetch only when needed): difference in mmol/L and percent,
+Dexcom time/age/trend, and a rough 5–15 minute sensor-lag verdict —
+Close enough, Difference explained by lag, or Bigger than lag
+explains. The manual reading always overrides Dexcom for the dose;
+a bigger-than-lag difference prompts checking for a typo/wrong
+entry, washing hands and repeating the finger-prick, and confirming
+the manual number before a dose log, after which manual still wins.
+Logged checks keep the comparison note in the log entry, sync with
+family sync, and build an accuracy history on Data/Insights
+(averages, within 0.8 mmol/L / 15%, weekly change; stale readings
+over 15 minutes excluded from averages). Get from Dexcom alone is
+taken as-is with no comparison forced; editing that value switches
+to manual and compares against the original Dexcom reading.
+Optionally (off by default), family shares
 can include the login encrypted with a family passphrase
 (AES-GCM + PBKDF2-SHA256, 210,000 iterations, random salt/IV): the
 passphrase is asked for at share and import time and never stored,
@@ -423,7 +438,8 @@ statistics: time in/below/above range, average, estimated HbA1c
 (GMI, from average glucose — an estimate, never used in dose
 maths), variability and sensor-active percentage. Readings are
 saved on the phone only for 90 days, under their own storage key,
-never in family shares, backups or exports; Disconnect keeps the
+never in family shares, backups or exports (logged finger-prick
+comparison notes are part of the log and do sync); Disconnect keeps the
 history, Clear all data wipes it. A Glooko CSV export (web app →
 Export to CSV → 90 days → zip) can be imported on the Data tab to
 populate history: CGM readings join the chart history, fingerprick

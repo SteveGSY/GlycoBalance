@@ -10,6 +10,8 @@
  * an already-calculated result is presented.
  */
 
+import { dexcomComparisonFromEntry, dexcomComparisonNote } from './dexcom-accuracy.js';
+
 const finite = (value) => {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
@@ -292,6 +294,10 @@ function entrySearchText(entry) {
     finite(entry.units) !== null ? `${Number(entry.units).toFixed(2)} u units dose` : '',
     finite(entry.bg) !== null ? `bg glucose ${Number(entry.bg).toFixed(1)} mmol/l` : '',
     finite(entry.carbs) ? `${entry.carbs} g carbs` : '',
+    entry.type === 'hypo-treatment' ? 'hypo treatment fast carbs' : '',
+    dexcomComparisonFromEntry(entry)
+      ? `dexcom accuracy finger-prick ${dexcomComparisonNote(dexcomComparisonFromEntry(entry))}`
+      : '',
     Number.isNaN(when.getTime())
       ? ''
       : `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')} ` +
@@ -527,6 +533,17 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.50.0',
+    summary:
+      'Finger-prick vs Dexcom accuracy: typing a manual glucose compares it with Dexcom, ' +
+      'with difference, Dexcom time/age and a rough 5–15 minute lag verdict — Close enough, ' +
+      'Difference explained by lag, or Bigger than lag explains (check sensor). Your finger-prick ' +
+      'always overrides Dexcom for the dose and logging is never blocked. Logged checks keep the ' +
+      'note in the Log and build an accuracy history on Data and Insights. Get from Dexcom alone ' +
+      'is taken as-is with no comparison forced; editing that value switches to manual and compares ' +
+      'against the original Dexcom reading.'
+  },
   {
     version: '4.49.0',
     summary:

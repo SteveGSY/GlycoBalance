@@ -2990,3 +2990,23 @@ html[data-text-size="extra-large"] .nav-label {
 #updateStatusText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:430px){.status-line{flex-wrap:wrap;overflow:visible}.family-sync-pill{max-width:100%}}
 html[data-text-size="extra-large"] #updateStatusText{white-space:normal}
+
+/* Finger-prick vs Dexcom comparison (v4.50.0) */
+.dexcom-compare{margin-top:12px;padding:14px;border:2px solid color-mix(in srgb,var(--accent,#2563eb) 45%,var(--border));border-radius:16px;background:color-mix(in srgb,var(--accent,#2563eb) 6%,var(--card));display:grid;gap:8px}
+.dexcom-compare[hidden]{display:none!important}
+.dexcom-compare.is-large{border-color:var(--amber,#b45309);background:color-mix(in srgb,var(--amber,#b45309) 10%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--amber,#b45309) 18%,transparent)}
+.dexcom-compare.is-stale,.dexcom-compare.is-unavailable{border-color:var(--border)}
+.dexcom-compare-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dexcom-compare-badge{font-size:.78em;font-weight:850;padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent,#2563eb) 14%,transparent)}
+.dexcom-compare.is-large .dexcom-compare-badge{background:color-mix(in srgb,var(--amber,#b45309) 22%,transparent)}
+.dexcom-compare-main,.dexcom-compare-detail,.dexcom-compare-note{margin:0}
+.dexcom-compare-main{font-weight:750;line-height:1.45}
+.dexcom-compare-detail{line-height:1.5}
+.dexcom-compare-warning{padding:12px;border-radius:12px;background:color-mix(in srgb,var(--amber,#b45309) 13%,var(--card));line-height:1.5}
+.dexcom-compare-warning[hidden]{display:none!important}
+.dexcom-compare-warning ul{margin:8px 0 0;padding-left:22px;display:grid;gap:5px}
+.accuracy-list{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}
+.accuracy-list li{padding:10px 12px;border:1px solid var(--border);border-radius:12px;line-height:1.45;overflow-wrap:break-word}
+.accuracy-weekly{width:100%;border-collapse:collapse;margin:10px 0}
+.accuracy-weekly th,.accuracy-weekly td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.log-dexcom-check{margin-top:4px;line-height:1.45}

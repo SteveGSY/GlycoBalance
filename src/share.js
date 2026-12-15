@@ -8,9 +8,12 @@
  * when someone manually imports a backup file in GlycoBalance.
  *
  * Only whitelisted history fields are read (timestamp, type, units,
- * glucose, carbs, window, ketones, deleted flag). Settings, ratios and
- * anything else in state can never leak into the shared text.
+ * glucose, carbs, window, ketones, deleted flag and the finger-prick
+ * versus Dexcom comparison note). Settings, ratios and anything else
+ * in state can never leak into the shared text.
  */
+
+import { dexcomComparisonFromEntry, dexcomComparisonNote } from './dexcom-accuracy.js';
 
 export const SHARE_RANGE_DAYS = 7;
 export const SHARE_MAX_LENGTH = 3500;
@@ -42,6 +45,12 @@ function formatEntry(entry) {
     parts.push('Ketone check declined');
     const bg = finite(entry.bg);
     if (bg !== null) parts.push(`glucose ${bg.toFixed(1)} mmol/L`);
+  } else if (entry.type === 'hypo-treatment') {
+    const carbs = finite(entry.carbs);
+    parts.push(`Hypo treatment ${carbs === null ? 15 : Math.round(carbs)}g fast carbs`);
+    const bg = finite(entry.bg);
+    if (bg !== null) parts.push(`glucose ${bg.toFixed(1)} mmol/L`);
+    parts.push('no insulin dose for this');
   } else {
     const units = finite(entry.units);
     if (units === null || units <= 0) return null;
@@ -54,6 +63,8 @@ function formatEntry(entry) {
       parts.push(`(${entry.window.trim().slice(0, 40)})`);
     }
   }
+  const comparison = dexcomComparisonFromEntry(entry);
+  if (comparison) parts.push(dexcomComparisonNote(comparison));
   // Deleted entries are included but clearly marked: a shared clinical
   // log should show what was removed, not silently rewrite history.
   const deleted = entry.deleted === true ? ' [Deleted]' : '';

@@ -192,6 +192,16 @@
         <div class="dexcom-row">
           <button type="button" class="btn-secondary dexcom-fetch-btn" id="dexcomFetchBtn">Connect Dexcom in Settings</button>
           <p class="share-note dexcom-status" id="dexcomStatus" role="status" hidden></p>
+          <section class="dexcom-compare" id="dexcomCompare" aria-labelledby="dexcomCompareTitle" hidden>
+            <div class="dexcom-compare-head">
+              <strong id="dexcomCompareTitle">Finger-prick vs Dexcom</strong>
+              <span class="dexcom-compare-badge" id="dexcomCompareBadge"></span>
+            </div>
+            <p class="dexcom-compare-main" id="dexcomCompareMain" role="status"></p>
+            <p class="dexcom-compare-detail" id="dexcomCompareDetail"></p>
+            <div class="dexcom-compare-warning" id="dexcomCompareWarning" role="alert" hidden></div>
+            <p class="share-note dexcom-compare-note">Your finger-prick always overrides Dexcom for the dose. This check never changes the glucose above or blocks logging. Sensor glucose lags blood glucose by roughly 5–15 minutes, especially when rising or falling, so the lag verdict is only a rough estimate.</p>
+          </section>
         </div>
 
         <div class="field">
@@ -283,7 +293,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.49.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.49.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.50.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.50.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -293,7 +303,7 @@
         <p class="share-note">Your sensor readings and patterns. You can always type glucose by hand on Calc — no sensor needed.</p>
         <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
         <div id="dataConnectPrompt" hidden>
-          <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
+          <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Full reading history is saved on this phone only — never in family shares, backups or exports. A logged finger-prick comparison note is part of that log entry and syncs with the log. History builds up as you use it.</p>
           <button type="button" class="btn-primary" id="dataConnectBtn">Connect Dexcom in Settings</button>
           <button type="button" class="btn-secondary" id="dataEmptyRefreshBtn" hidden>Refresh from Dexcom</button>
           <div class="example-preview" id="dataExamplePreview"></div>
@@ -338,6 +348,12 @@
         <div id="dataInsights"></div>
       </div>
 
+      <div class="card" id="dataAccuracyCard">
+        <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
+        <p class="share-note">When you type a finger-prick glucose and log it, GlycoBalance compares it with Dexcom and keeps the note in your log. Your finger-prick always overrides Dexcom for the dose. Dexcom-only readings are taken as they are — no comparison is forced. Stale Dexcom readings over 15 minutes old are listed but left out of the averages.</p>
+        <div id="dataAccuracy"></div>
+      </div>
+
       <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
         <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only — they are never added to your dose log, so active insulin cannot count insulin twice. Everything stays on this phone.</p>
@@ -366,6 +382,12 @@
         </div>
         <div class="data-stats" id="insightsHeadline"></div>
         <div id="insightsPatterns"></div>
+      </div>
+
+      <div class="card" id="insightsAccuracyCard">
+        <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
+        <p class="share-note">Logged finger-prick checks compared with Dexcom in the selected period, with a rough 5–15 minute sensor-lag estimate. Observations only — not a medical judgement and never used in dose calculations.</p>
+        <div id="insightsAccuracy"></div>
       </div>
 
       <div class="card insights-detail-card" id="insightsAgpCard">
@@ -877,7 +899,7 @@
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
         <p class="dexcom-publisher-warning"><strong>Main Dexcom account warning:</strong> use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
-        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline.</p>
+        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and rough lag verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="field">
           <label for="dexcomRegion">Region</label>
@@ -929,14 +951,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.49.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.50.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.49.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.50.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

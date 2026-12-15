@@ -11,6 +11,7 @@ import {
   num
 } from './calc.js';
 import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
+import { normalizeDexcomComparison } from './dexcom-accuracy.js';
 
 export const STORAGE_KEY = 'glycobalance_state_v4';
 const LEGACY_KEYS = ['glycobalance_state_v3', 'glycobalance_state_v2'];
@@ -99,6 +100,8 @@ function normalizeHistory(list) {
       // per-device sequence used for gap detection. Malformed values
       // are stripped, never trusted.
       const updatedAtRaw = num(h.updatedAt);
+      const dexcomCheck = normalizeDexcomComparison(h.dexcomCheck, timestamp);
+      const dexcomFields = dexcomCheck ? { dexcomCheck } : {};
       const syncFields = {
         updatedAt:
           updatedAtRaw !== null && updatedAtRaw > 0 ? updatedAtRaw : deleted && deletedAtRaw ? deletedAtRaw : timestamp,
@@ -121,6 +124,7 @@ function normalizeHistory(list) {
           // Band is recomputed, never trusted from the file.
           band: ketoneBand(value),
           bg: bg === null ? null : Number(bg.toFixed(1)),
+          ...dexcomFields,
           ...syncFields,
           ...deletedFields
         };
@@ -136,6 +140,7 @@ function normalizeHistory(list) {
           type: 'ketone-declined',
           timestamp,
           bg: Number(bg.toFixed(1)),
+          ...dexcomFields,
           ...syncFields,
           ...deletedFields
         };
@@ -147,7 +152,7 @@ function normalizeHistory(list) {
           id, type: 'hypo-treatment', timestamp,
           carbs: carbs === null ? 15 : Math.min(100, Math.max(0, carbs)),
           bg: bg === null ? null : Number(bg.toFixed(1)),
-          ...syncFields, ...deletedFields
+          ...dexcomFields, ...syncFields, ...deletedFields
         };
       }
       const units = num(h.units);
@@ -164,6 +169,7 @@ function normalizeHistory(list) {
         bg: bg === null ? null : Number(bg.toFixed(1)),
         carbs: carbs === null ? 0 : carbs,
         window: typeof h.window === 'string' ? h.window.slice(0, 40) : '',
+        ...dexcomFields,
         ...syncFields,
         ...deletedFields
       };

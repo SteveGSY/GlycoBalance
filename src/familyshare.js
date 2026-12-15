@@ -46,9 +46,14 @@
  * - Importing the same message twice adds nothing the second time.
  *
  * Compact entry arrays (age = seconds before shared-at):
- *   dose:            [0, id, age, updatedAge, seq, originIdx, units, bg|null, carbs, windowIdx, deleted]
- *   ketone:          [1, id, age, updatedAge, seq, originIdx, ketones, bg|null, deleted]
- *   ketone-declined: [2, id, age, updatedAge, seq, originIdx, bg, deleted]
+ *   dose:            [0, id, age, updatedAge, seq, originIdx, units, bg|null, carbs, windowIdx, deleted, dexcomCheck?]
+ *   ketone:          [1, id, age, updatedAge, seq, originIdx, ketones, bg|null, deleted, dexcomCheck?]
+ *   ketone-declined: [2, id, age, updatedAge, seq, originIdx, bg, deleted, dexcomCheck?]
+ *   hypo-treatment:  [3, id, age, updatedAge, seq, originIdx, carbs, bg|null, deleted, dexcomCheck?]
+ * dexcomCheck (only when a manual finger-prick was compared with
+ * Dexcom) is [manualMmol, dexcomMmol, dexcomAgeSeconds,
+ * checkedAgeSeconds, trendLabel]. Derived difference/verdict are
+ * recomputed on import, never trusted.
  * seq 0 / originIdx -1 = legacy entry from before sequence tracking.
  * Tombstones: [id, updatedAge].
  */
@@ -64,6 +69,7 @@ import {
 import { normalizeQuickCarbs } from './state.js';
 import { KETONE_MAX, KETONE_THRESHOLD, ketoneBand } from './ketone.js';
 import { buildLogSummary } from './share.js';
+import { normalizeDexcomComparison } from './dexcom-accuracy.js';
 import { APP_VERSION } from './version.js';
 
 export const SHARE_BLOCK_START = '--- GLYCOBALANCE SHARE v3 ---';
@@ -462,6 +468,11 @@ export function unsyncedTombstones(syncState) {
 function validSenderEntry(entry) {
   if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id) return false;
   if (finite(entry.timestamp) === null || entry.timestamp <= 0) return false;
+  if (entry.dexcomCheck !== undefined) {
+    const check = normalizeDexcomComparison(entry.dexcomCheck, entry.timestamp);
+    if (!check) return false;
+    if (finite(entry.bg) !== null && Math.abs(entry.bg - check.manualMmol) > 0.05) return false;
+  }
   if (entry.type === 'ketone') {
     const k = finite(entry.ketones);
     return k !== null && k >= 0 && k <= KETONE_MAX;
@@ -503,14 +514,22 @@ function compactPayload(entries, tombstones, meta) {
       indexOf(devices, entry.origin)
     ];
     const deleted = entry.deleted === true ? 1 : 0;
+    const check = normalizeDexcomComparison(entry.dexcomCheck, entry.timestamp);
+    const checkFields = check ? [[
+      check.manualMmol,
+      check.dexcomMmol,
+      age(check.dexcomAt),
+      age(check.checkedAt),
+      check.trendLabel
+    ]] : [];
     if (entry.type === 'ketone') {
-      return [...head, round(entry.ketones, 1), bgOrNull(entry.bg), deleted];
+      return [...head, round(entry.ketones, 1), bgOrNull(entry.bg), deleted, ...checkFields];
     }
     if (entry.type === 'ketone-declined') {
-      return [...head, round(entry.bg, 1), deleted];
+      return [...head, round(entry.bg, 1), deleted, ...checkFields];
     }
     if (entry.type === 'hypo-treatment') {
-      return [...head, Math.round(finite(entry.carbs) ?? 15), bgOrNull(entry.bg), deleted];
+      return [...head, Math.round(finite(entry.carbs) ?? 15), bgOrNull(entry.bg), deleted, ...checkFields];
     }
     const carbs = finite(entry.carbs);
     return [
@@ -519,7 +538,8 @@ function compactPayload(entries, tombstones, meta) {
       bgOrNull(entry.bg),
       carbs === null ? 0 : clamp(Math.round(carbs), LIMITS.carbs.min, LIMITS.carbs.max),
       indexOf(windows, entry.window),
-      deleted
+      deleted,
+      ...checkFields
     ];
   });
   return {
@@ -813,6 +833,33 @@ export function validateSyncPayload(payload, options = {}) {
   }
 
   const seenIds = new Set();
+  const decodeDexcomCheck = (raw, entryTimestamp, entryBg) => {
+    if (raw === undefined) return {};
+    if (!Array.isArray(raw) || raw.length !== 5) {
+      fail('Shared data has an invalid Dexcom comparison.');
+    }
+    const [manualMmol, dexcomMmol, dexcomAge, checkedAge, trendLabel] = raw;
+    for (const ageValue of [dexcomAge, checkedAge]) {
+      if (!Number.isInteger(ageValue) || ageValue < 0 || ageValue > 366 * 24 * 3600) {
+        fail('Shared data has an invalid Dexcom comparison time.');
+      }
+    }
+    if (typeof trendLabel !== 'string' || !trendLabel.trim() || trendLabel.length > 40 ||
+        /[<>]/.test(trendLabel)) {
+      fail('Shared data has an invalid Dexcom trend.');
+    }
+    const check = normalizeDexcomComparison({
+      manualMmol,
+      dexcomMmol,
+      dexcomAt: sharedAt - dexcomAge * 1000,
+      checkedAt: sharedAt - checkedAge * 1000,
+      trendLabel
+    }, entryTimestamp);
+    if (!check || (entryBg !== null && Math.abs(entryBg - check.manualMmol) > 0.05)) {
+      fail('Shared data has an invalid Dexcom comparison.');
+    }
+    return { dexcomCheck: check };
+  };
   const entries = payload.e.map((row) => {
     if (!Array.isArray(row) || row.length < 7) fail('Shared data has an invalid entry.');
     const [type, rawId, ageSeconds, updatedAgeSeconds, seq, originIdx] = row;
@@ -838,7 +885,7 @@ export function validateSyncPayload(payload, options = {}) {
       ...(originIdx >= 0 ? { origin: devices[originIdx] } : {})
     };
     if (type === 0) {
-      if (row.length !== 11) fail('Shared data has an invalid dose entry.');
+      if (row.length !== 11 && row.length !== 12) fail('Shared data has an invalid dose entry.');
       const units = checkNumber(row[6], 0.01, LIMITS.units.max, 'dose');
       const bg = checkBg(row[7]);
       const carbs = checkNumber(row[8], LIMITS.carbs.min, LIMITS.carbs.max, 'carbs value');
@@ -852,36 +899,42 @@ export function validateSyncPayload(payload, options = {}) {
         bg,
         carbs: Math.round(carbs),
         window: row[9] === -1 ? '' : windows[row[9]],
+        ...decodeDexcomCheck(row[11], timestamp, bg),
         ...(checkDeleted(row[10]) ? { deleted: true, deletedAt: updatedAt } : {})
       };
     }
     if (type === 1) {
-      if (row.length !== 9) fail('Shared data has an invalid ketone entry.');
+      if (row.length !== 9 && row.length !== 10) fail('Shared data has an invalid ketone entry.');
       const ketones = round(checkNumber(row[6], 0, KETONE_MAX, 'ketone reading'), 1);
+      const bg = checkBg(row[7]);
       return {
         ...head,
         type: 'ketone',
         ketones,
         band: ketoneBand(ketones),
-        bg: checkBg(row[7]),
+        bg,
+        ...decodeDexcomCheck(row[9], timestamp, bg),
         ...(checkDeleted(row[8]) ? { deleted: true, deletedAt: updatedAt } : {})
       };
     }
     if (type === 2) {
-      if (row.length !== 8) fail('Shared data has an invalid ketone-decline entry.');
+      if (row.length !== 8 && row.length !== 9) fail('Shared data has an invalid ketone-decline entry.');
       const bg = checkBg(row[6], { required: true });
       if (bg <= KETONE_THRESHOLD) fail('Shared data has an invalid ketone-decline entry.');
       return {
         ...head,
         type: 'ketone-declined',
         bg,
+        ...decodeDexcomCheck(row[8], timestamp, bg),
         ...(checkDeleted(row[7]) ? { deleted: true, deletedAt: updatedAt } : {})
       };
     }
     if (type === 3) {
-      if (row.length !== 9) fail('Shared data has an invalid hypo-treatment entry.');
+      if (row.length !== 9 && row.length !== 10) fail('Shared data has an invalid hypo-treatment entry.');
+      const bg = checkBg(row[7]);
       return { ...head, type: 'hypo-treatment', carbs: checkNumber(row[6], 0, 100, 'hypo carbs'),
-        bg: checkBg(row[7]), ...(checkDeleted(row[8]) ? { deleted: true, deletedAt: updatedAt } : {}) };
+        bg, ...decodeDexcomCheck(row[9], timestamp, bg),
+        ...(checkDeleted(row[8]) ? { deleted: true, deletedAt: updatedAt } : {}) };
     }
     fail('Shared data has an unknown entry type.');
     return null;

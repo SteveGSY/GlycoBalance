@@ -35,4 +35,13 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.equal(result.storedCloud.enabled, true);
   assert.equal(result.storedCloud.mainFileId, 'smoke-main-file-id');
   assert.deepEqual(result.tabs, { data: true, log: true, settings: true, calc: true });
+  assert.equal(result.dexcomFilled.glucose, '7.0');
+  assert.equal(result.dexcomFilled.compareHidden, true);
+  assert.match(result.dexcomFilled.status, /Dexcom 7\.0 mmol\/L/);
+  assert.equal(result.dexcomManualEdit.glucose, '10');
+  assert.equal(result.dexcomManualEdit.compareHidden, false);
+  assert.equal(result.dexcomManualEdit.badge, 'Bigger than lag explains — check sensor');
+  assert.match(result.dexcomManualEdit.main, /Finger-prick 10\.0 mmol\/L used for dose/);
+  assert.match(result.dexcomManualEdit.main, /Dexcom 7\.0 mmol\/L/);
+  assert.equal(result.dexcomManualEdit.warningHidden, false);
 });

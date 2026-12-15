@@ -19,7 +19,7 @@
     <p class="privacy-back"><a class="privacy-row" href="./"><span>‹ Back to GlycoBalance</span></a></p>
     <div class="card">
       <h2 class="privacy-title">Privacy</h2>
-      <p class="note-text privacy-updated">Last updated 15 December 2026 · GlycoBalance v4.49.0</p>
+      <p class="note-text privacy-updated">Last updated 15 December 2026 · GlycoBalance v4.50.0</p>
       <div class="privacy-summary"><strong>In short:</strong> everything stays on your phone unless you switch on family sync. No account, no GlycoBalance server, no analytics or tracking. Cloud sync files are encrypted with your family password so Google cannot read them. Dexcom login is always in encrypted cloud sync when connected — only the main account can unlink it.</div>
       <p class="note-text">GlycoBalance is guidance only — it is not a medical device and not medical advice. Always check all settings and every dosage yourself, and follow your diabetes team's advice.</p>
 
@@ -39,8 +39,10 @@
       <h3>Dexcom</h3>
       <p class="note-text">If you connect Dexcom, GlycoBalance signs in to Dexcom Share directly from your phone using the main Dexcom login you enter. It is never included in backups or exports. In family message shares it travels only if you explicitly switch that on, encrypted with a family password. In family cloud sync there is no tick box: if Dexcom is connected on the main account, the login is always stored encrypted in the cloud sync file so family phones can use it, and anyone with the family password and access to the sync files gets the full Dexcom account login. Only the main account — the Google account that owns the sync files — can change or unlink Dexcom in cloud sync; joined family phones cannot remove or overwrite it. The Dexcom main Dexcom password gives full control of the Dexcom account, so only share it with people you fully trust.</p>
 
+      <p class="note-text">If you type a finger-prick glucose and log it, GlycoBalance may compare it with the latest Dexcom reading and keep that comparison note in the log entry (finger-prick, Dexcom value/time/age, difference and rough lag verdict). Because it is part of the log, it syncs with family sync and is included in backups. Full Dexcom reading history still stays under the glucose-history rules above. A glucose filled by Get from Dexcom is taken as-is and creates no comparison note unless you edit it manually.</p>
+
       <h3>Backups and exports</h3>
-      <p class="note-text">Backup files you export contain your settings and log. They never contain your Dexcom login, glucose history, or cloud-sync key. Anyone with a backup file can read it, so store it somewhere private.</p>
+      <p class="note-text">Backup files you export contain your settings and log. They never contain your Dexcom login, full glucose history, or cloud-sync key; logged finger-prick vs Dexcom comparison notes are part of the log and are included. Anyone with a backup file can read it, so store it somewhere private.</p>
 
       <h3>Deleting your data</h3>
       <p class="note-text">Optional biometric parent unlock stores only a credential reference on this phone; face/fingerprint data never leaves the phone or reaches GlycoBalance, and the parent PIN always works as fallback. Clear all data in Settings deletes everything GlycoBalance holds on that phone, including the Dexcom login, glucose history, cloud-sync key and the short-lived Google sign-in pass. Encrypted cloud files remain in Google Drive until the file owner deletes them there; disconnecting on a phone does not delete the files for family.</p>

@@ -13,7 +13,25 @@ window.matchMedia = (query) => ({
   matches: false, media: query,
   addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}
 });
-window.fetch = async () => ({ ok: true, json: async () => ({ version: '0.0.0' }) });
+window.fetch = async (url) => {
+  const text = String(url);
+  if (text.includes('dexcom.com')) {
+    if (text.includes('AuthenticatePublisherAccount')) {
+      return { ok: true, status: 200, text: async () => '"account-1"' };
+    }
+    if (text.includes('LoginPublisherAccountById')) {
+      return { ok: true, status: 200, text: async () => '"session-1"' };
+    }
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify([{
+        WT: `Date(${Date.now() - 3 * 60000})`, Value: 126, Trend: 'Flat'
+      }])
+    };
+  }
+  return { ok: true, json: async () => ({ version: '0.0.0' }) };
+};
 
 if (scenario === 'existing') {
   const now = Date.now();
@@ -34,6 +52,9 @@ if (scenario === 'existing') {
     includeDexcom: true, canEdit: true, pending: false, lastSyncedAt: now - 60000, lastRevision: 1
   }));
   window.localStorage.setItem('glycobalance_age_mode', 'adult');
+  window.localStorage.setItem('glycobalance_dexcom_v1', JSON.stringify({
+    account: 'smoke@example.com', password: 'smoke-password', region: 'ous', shareLogin: false
+  }));
 }
 
 for (const key of ['window','document','localStorage','sessionStorage','navigator','location','history','MutationObserver','requestAnimationFrame','getComputedStyle','HTMLElement','Element','Node','Event','CustomEvent','KeyboardEvent','MouseEvent','NodeFilter','CSS','Blob','File','FileReader','FormData','URLSearchParams']) {
@@ -66,6 +87,25 @@ result.storedCloud = JSON.parse(window.localStorage.getItem('glycobalance_clouds
 const hypoBox = doc.getElementById('hypoBox');
 const bgInput = doc.getElementById('bgInput');
 const carbsInput = doc.getElementById('carbsInput');
+if (scenario === 'existing') {
+  doc.getElementById('dexcomFetchBtn').click();
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  result.dexcomFilled = {
+    glucose: bgInput.value,
+    compareHidden: doc.getElementById('dexcomCompare').hidden,
+    status: doc.getElementById('dexcomStatus').textContent
+  };
+  bgInput.value = '10';
+  bgInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  result.dexcomManualEdit = {
+    glucose: bgInput.value,
+    compareHidden: doc.getElementById('dexcomCompare').hidden,
+    badge: doc.getElementById('dexcomCompareBadge').textContent,
+    main: doc.getElementById('dexcomCompareMain').textContent,
+    warningHidden: doc.getElementById('dexcomCompareWarning').hidden
+  };
+}
 bgInput.value = '6.5';
 carbsInput.value = '45';
 bgInput.focus();

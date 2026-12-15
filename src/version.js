@@ -3,4 +3,4 @@
  * at a glance. Keep in sync with sw.js VERSION and package.json
  * (test/sw.test.js checks this).
  */
-export const APP_VERSION = '4.49.0';
+export const APP_VERSION = '4.50.0';
