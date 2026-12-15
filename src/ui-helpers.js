@@ -495,6 +495,15 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.42.1',
+    summary:
+      'Sync page spacing tidy: the Change family passphrase and ' +
+      'Disconnect buttons no longer touch the invite card above ' +
+      'them, with clear gaps through the whole Sync button stack. ' +
+      'A discreet return-to-top button appears on long pages, ' +
+      'especially Settings.'
+  },
+  {
     version: '4.42.0',
     summary:
       'Family sync now syncs at every app open, every return to the ' +

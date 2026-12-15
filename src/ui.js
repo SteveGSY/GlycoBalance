@@ -572,6 +572,7 @@ function switchTab(tab) {
   }
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
   window.scrollTo(0, 0);
+  updateBackToTop();
 
   if (tab === 'calc') recalculate();
   if (tab === 'data') {
@@ -587,6 +588,23 @@ function switchTab(tab) {
   }
   if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); preloadGoogleSignIn(); preloadGooglePicker(); }
   if (tab === 'settings') renderSettings();
+}
+
+function updateBackToTop() {
+  const btn = $('backToTopBtn');
+  if (!btn) return;
+  btn.hidden = window.scrollY < 600 || anyOverlayOpen();
+}
+
+function bindBackToTop() {
+  const btn = $('backToTopBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  });
+  window.addEventListener('scroll', updateBackToTop, { passive: true });
+  updateBackToTop();
 }
 
 function bindTabs() {
@@ -6935,6 +6953,7 @@ function init() {
   });
 
   bindTabs();
+  bindBackToTop();
   bindCalculator();
   bindDataTab();
   bindInsightsTab();

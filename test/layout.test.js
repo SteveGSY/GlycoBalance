@@ -77,3 +77,22 @@ test('settings jump menu grid, no sideways scroll (v4.41.3)', () => {
   assert.equal(order.at(-1), 'settings-danger');
   assert.equal(order.length, 10);
 });
+
+test('invite card / Change passphrase spacing, no touching (v4.42.1)', () => {
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /#cloudInvitePanel \{ margin-bottom: 16px; \}/);
+  assert.match(css, /#cloudOnPanel > \.grid-2 \{ margin-top: 14px; \}/);
+  assert.match(css, /#view-sync \.grid-2 \{ gap: 12px; \}/);
+  assert.match(css, /#cloudChangePassBtn, #cloudDisconnectBtn \{ min-height: 52px; \}/);
+});
+
+test('discreet return-to-top button (v4.42.1)', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(html, /id="backToTopBtn" class="back-to-top" aria-label="Return to top"[^>]*hidden/);
+  assert.match(css, /\.back-to-top \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/s);
+  assert.match(css, /bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /\.back-to-top\[hidden\] \{ display: none; \}/);
+  assert.match(ui, /window\.scrollY < 600/);
+  assert.match(ui, /scrollTo\(\{ top: 0, behavior: reduce \? 'auto' : 'smooth' \}\)/);
+  assert.match(ui, /addEventListener\('scroll', updateBackToTop, \{ passive: true \}\)/);
+});

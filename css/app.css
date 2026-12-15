@@ -2688,3 +2688,51 @@ html[data-text-size="extra-large"] .family-sync-pill { max-width: 72vw; }
 }
 .signin-needed-card p { margin: 0 0 12px; line-height: 1.5; }
 .signin-sync-btn { width: 100%; min-height: 54px; font-size: 1.02rem; }
+
+/* v4.42.1 invite/Sync button spacing (Stephen screenshot, light
+   mode): Change family passphrase touched the invite card above
+   it — the panel had no bottom margin and grid buttons lose their
+   stacked margin. Clear gaps everywhere in the Sync button stack,
+   both themes, extra-large text included. */
+#cloudInvitePanel { margin-bottom: 16px; }
+#cloudInvitePanel .sync-explainer { margin-top: 12px; }
+#cloudInvitePanel .grid-2 { margin-top: 4px; margin-bottom: 4px; }
+#cloudOnPanel > .grid-2 { margin-top: 14px; }
+#cloudPickGlucoseBtn { margin-top: 14px; margin-bottom: 2px; }
+#view-sync .grid-2 { gap: 12px; }
+#view-sync .grid-2 > .btn-secondary,
+#view-sync .grid-2 > .btn-primary,
+#view-sync .grid-2 > .btn-danger-outline {
+  margin-top: 0;
+  align-self: stretch;
+  height: 100%;
+}
+#cloudChangePassBtn, #cloudDisconnectBtn { min-height: 52px; }
+
+/* v4.42.1 discreet return-to-top: appears after scrolling long
+   pages (Settings especially), above the bottom tab bar, clear of
+   content controls, safe-area aware, both themes. */
+.back-to-top {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  z-index: 1550;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0.92;
+  touch-action: manipulation;
+}
+.back-to-top[hidden] { display: none; }
+.back-to-top svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.back-to-top:focus-visible { outline: none; box-shadow: var(--focus); opacity: 1; }
+@media (min-width: 701px) {
+  .back-to-top { bottom: max(20px, env(safe-area-inset-bottom)); }
+}
