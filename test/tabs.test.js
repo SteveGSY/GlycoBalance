@@ -40,17 +40,17 @@ test('logbook sync reminder is calm when everything is shared', () => {
   }
 });
 
-test('four tabs in order: Calculator, Logbook, Sync, Settings', () => {
+test('five tabs in order: Calculator, Data, Logbook, Sync, Settings', () => {
   const tabs = [...html.matchAll(/class="nav-btn" role="tab" data-tab="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ['calc', 'log', 'sync', 'settings']);
+  assert.deepEqual(tabs, ['calc', 'data', 'log', 'sync', 'settings']);
   for (const name of tabs) {
     assert.match(html, new RegExp(`id="tab-${name}"`));
     assert.match(html, new RegExp(`aria-controls="view-${name}"`));
     assert.match(html, new RegExp(`<section id="view-${name}" class="view" role="tabpanel" aria-labelledby="tab-${name}"`));
   }
-  assert.match(ui, /const TABS = \['calc', 'log', 'sync', 'settings'\];/);
-  // Tab bar fits four across; targets stay at least 44px (52px here).
-  assert.match(css, /grid-template-columns: repeat\(4, 1fr\);/);
+  assert.match(ui, /const TABS = \['calc', 'data', 'log', 'sync', 'settings'\];/);
+  // Tab bar fits five across; targets stay at least 44px (52px here).
+  assert.match(css, /grid-template-columns: repeat\(5, 1fr\);/);
   assert.match(css, /\.nav-btn \{[^}]*min-height: 52px;/s);
 });
 

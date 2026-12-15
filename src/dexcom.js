@@ -224,16 +224,8 @@ async function postJson(fetchImpl, base, path, body) {
   return text;
 }
 
-/**
- * Sign in to Dexcom Share and fetch the latest reading.
- * Exactly one attempt at each step; throws a user-ready Error.
- */
-export async function fetchLatestGlucose(login, fetchImpl = globalThis.fetch) {
-  const clean = cleanLogin(login);
-  if (!clean) throw new Error('Dexcom is not connected on this phone yet.');
-  if (typeof fetchImpl !== 'function') {
-    throw new Error('This browser cannot contact Dexcom. Enter glucose manually.');
-  }
+/** Sign in once and return {base, sessionId}. One attempt per step. */
+async function dexcomSession(clean, fetchImpl) {
   const base = dexcomBase(clean.region);
   const accountId = cleanDexcomId(await postJson(
     fetchImpl, base, 'General/AuthenticatePublisherAccount',
@@ -245,24 +237,82 @@ export async function fetchLatestGlucose(login, fetchImpl = globalThis.fetch) {
     { accountId, password: clean.password, applicationId: DEXCOM_APP_ID }
   ));
   if (!sessionId) throw new Error('Dexcom did not return a session ID.');
+  return { base, sessionId };
+}
+
+async function fetchGlucosePayload(login, { minutes, maxCount }, fetchImpl) {
+  const clean = cleanLogin(login);
+  if (!clean) throw new Error('Dexcom is not connected on this phone yet.');
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('This browser cannot contact Dexcom. Enter glucose manually.');
+  }
+  const { base, sessionId } = await dexcomSession(clean, fetchImpl);
   const text = await postJson(
     fetchImpl, base, 'Publisher/ReadPublisherLatestGlucoseValues',
-    { sessionId, minutes: 1440, maxCount: 1 }
+    { sessionId, minutes, maxCount }
   );
-  let payload;
   try {
-    payload = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     throw new Error('Dexcom sent an unreadable glucose response.');
   }
+}
+
+const NO_GLUCOSE =
+  'Dexcom accepted the login but sent no glucose. Check Share is ' +
+  'on, a follower is added, and the sensor is uploading.';
+
+/**
+ * Sign in to Dexcom Share and fetch the latest reading.
+ * Exactly one attempt at each step; throws a user-ready Error.
+ */
+export async function fetchLatestGlucose(login, fetchImpl = globalThis.fetch) {
+  const payload = await fetchGlucosePayload(login, { minutes: 1440, maxCount: 1 }, fetchImpl);
   const reading = parseLatestReading(payload);
-  if (!reading) {
-    throw new Error(
-      'Dexcom accepted the login but sent no glucose. Check Share is ' +
-      'on, a follower is added, and the sensor is uploading.'
-    );
-  }
+  if (!reading) throw new Error(NO_GLUCOSE);
   return reading;
+}
+
+/** Normalise a glucose payload into readings, oldest first. */
+export function parseGlucoseReadings(payload, now = Date.now()) {
+  const rows = Array.isArray(payload) ? payload : [];
+  const readings = rows
+    .map((row) => {
+      if (!row || typeof row !== 'object') return null;
+      const mgdl = Number(row.Value);
+      const timestamp = parseDexcomTime(row.WT ?? row.ST ?? row.DT);
+      if (!Number.isFinite(mgdl) || mgdl <= 0 || !Number.isFinite(timestamp)) return null;
+      const mmol = mgdlToMmol(mgdl);
+      return {
+        timestamp,
+        mgdl,
+        mmol,
+        mmolText: mmol.toFixed(1),
+        trend: row.Trend ?? null,
+        trendLabel: trendLabel(row.Trend)
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.timestamp - b.timestamp);
+  const latest = readings.length ? readings[readings.length - 1] : null;
+  if (latest) {
+    latest.ageMs = readingAgeMs(latest, now);
+    latest.stale = isStaleReading(latest, now);
+  }
+  return readings;
+}
+
+/**
+ * Fetch up to 24 hours of readings (288 at 5-minute cadence) for
+ * the Data tab. One attempt; throws a user-ready Error.
+ */
+export async function fetchGlucoseHistory(login, fetchImpl = globalThis.fetch) {
+  const payload = await fetchGlucosePayload(
+    login, { minutes: 1440, maxCount: 288 }, fetchImpl
+  );
+  const readings = parseGlucoseReadings(payload);
+  if (!readings.length) throw new Error(NO_GLUCOSE);
+  return readings;
 }
 
 /* --------------------------------- encrypted login in family shares */

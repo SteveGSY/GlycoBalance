@@ -80,12 +80,35 @@ import {
   dexcomStatusText,
   encryptDexcomLogin,
   extractDexcomShareBlock,
+  fetchGlucoseHistory,
   fetchLatestGlucose,
   isStaleReading,
   loadDexcomLogin,
   normalizeDexcomRegion,
   saveDexcomLogin
 } from './dexcom.js';
+import {
+  bestWorstDays,
+  chartGeometry,
+  clearGlucoseHistory,
+  glucoseStats,
+  gmiReliability,
+  hypoEpisodes,
+  loadGlucoseHistory,
+  logbookAverages,
+  logbookGlucoseEstimate,
+  markersInWindow,
+  mergeReadings,
+  overnightStats,
+  readingsInWindow,
+  saveGlucoseHistory
+} from './glucose-data.js';
+import {
+  applyGlookoImport,
+  glookoImportPreview,
+  parseGlookoFiles,
+  readZipCsvFiles
+} from './glooko-import.js';
 import {
   buildSetupSettings,
   needsFirstSetup,
@@ -168,6 +191,13 @@ let installState = loadInstallState();
 let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
+// Glucose history for the Data tab: readings, SMBG and imported
+// markers on this device only, under their own storage key — never
+// in state, family shares, backups or exports.
+let glucoseHistory = loadGlucoseHistory();
+let dataChartHours = 24;
+let dataStatsDays = 1;
+let pendingGlookoImport = null;
 // First-use setup: pending only on a genuinely new device; deferred
 // while the user imports a family share instead (settings arrive
 // with the share, which completes setup).
@@ -324,7 +354,7 @@ function cycleTheme() {
 
 /* ------------------------------------------------------------------- tabs */
 
-const TABS = ['calc', 'log', 'sync', 'settings'];
+const TABS = ['calc', 'data', 'log', 'sync', 'settings'];
 
 function switchTab(tab) {
   if (!TABS.includes(tab)) tab = 'calc';
@@ -361,6 +391,10 @@ function switchTab(tab) {
   if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
 
   if (tab === 'calc') recalculate();
+  if (tab === 'data') {
+    renderDataTab();
+    maybeAutoRefreshData();
+  }
   if (tab === 'log') {
     // Logbook is the log alone, with the slim sync reminder on top;
     // renderSyncStatus keeps that reminder's count current.
@@ -534,13 +568,15 @@ async function connectDexcom() {
       region,
       shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
     };
-    const reading = await fetchLatestGlucose(login);
+    const fetched = await fetchGlucoseHistory(login);
+    const reading = fetched[fetched.length - 1];
     // Only a login that actually worked is remembered.
     if (!saveDexcomLogin(login)) {
       throw new Error('Dexcom worked, but this phone would not save the login.');
     }
     dexcomLogin = login;
     dexcomReading = reading;
+    storeFetchedReadings(fetched);
     renderDexcomSettings(
       `Connected — ${dexcomStatusText(reading)}. Login saved on this phone only.`
     );
@@ -565,8 +601,11 @@ function disconnectDexcom() {
   clearDexcomLogin();
   dexcomLogin = null;
   dexcomReading = null;
+  clearGlucoseHistory();
+  glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
+  pendingGlookoImport = null;
   renderDexcomStatus();
-  renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone.');
+  renderDexcomSettings('Disconnected — the saved Dexcom login has been wiped from this phone. Saved glucose history stays on the Data tab; Clear all data wipes it.');
   toast('Dexcom disconnected');
 }
 
@@ -674,6 +713,7 @@ async function fetchDexcomGlucose() {
   try {
     const reading = await fetchLatestGlucose(dexcomLogin);
     dexcomReading = reading;
+    storeFetchedReadings([reading]);
     $('bgInput').value = reading.mmolText;
     showFieldError('bgError', '');
     renderDexcomStatus();
@@ -686,6 +726,438 @@ async function fetchDexcomGlucose() {
     if (btn) { btn.disabled = false; btn.textContent = 'Get from Dexcom'; }
   }
 }
+
+/* ------------------------------------------------------------- Data tab */
+
+function persistGlucoseHistory() {
+  const saved = saveGlucoseHistory(
+    glucoseHistory.readings,
+    glucoseHistory.lastFetch,
+    undefined,
+    Date.now(),
+    { smbg: glucoseHistory.smbg, markers: glucoseHistory.markers }
+  );
+  glucoseHistory.readings = saved.readings;
+  return saved;
+}
+
+function storeFetchedReadings(readings) {
+  glucoseHistory.readings = mergeReadings(glucoseHistory.readings, readings);
+  glucoseHistory.lastFetch = Date.now();
+  persistGlucoseHistory();
+}
+
+function fmtDateTime(ts) {
+  return new Date(ts).toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
+}
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+function fmtDate(ts) {
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+const pctText = (v) => (v === null || v === undefined ? '—' : `${Math.round(v)}%`);
+
+function latestStoredReading() {
+  const rows = glucoseHistory.readings;
+  return rows.length ? rows[rows.length - 1] : null;
+}
+
+function renderDataCurrent() {
+  const node = $('dataCurrent');
+  if (!node) return;
+  const latest = latestStoredReading();
+  if (!latest) {
+    node.textContent = dexcomLogin
+      ? 'No readings saved yet — tap Refresh from Dexcom.'
+      : 'No Dexcom readings saved yet.';
+    return;
+  }
+  const trend = dexcomReading &&
+    Math.abs((dexcomReading.timestamp || 0) - latest.timestamp) < 6 * 60000
+    ? ` · ${dexcomReading.trendLabel}`
+    : '';
+  const ageMs = Math.max(0, Date.now() - latest.timestamp);
+  const age = ageMs < 60000 ? 'just now' : `${Math.round(ageMs / 60000)} min ago`;
+  node.textContent = `${latest.mmol.toFixed(1)} mmol/L${trend} · ${fmtTime(latest.timestamp)} (${age})`;
+  node.classList.toggle('data-stale-wrap', ageMs > 15 * 60000);
+}
+
+function chartWindow() {
+  const now = Date.now();
+  const latest = latestStoredReading();
+  // If the newest reading is old (e.g. just imported), end the chart
+  // at that reading so the data is visible instead of an empty day.
+  const end = latest && now - latest.timestamp > dataChartHours * 3600000
+    ? latest.timestamp + 5 * 60000
+    : now;
+  return { start: end - dataChartHours * 3600000, end };
+}
+
+function renderDataChart() {
+  const container = $('dataChart');
+  if (!container) return;
+  const { start, end } = chartWindow();
+  const rows = readingsInWindow(glucoseHistory.readings, start, end);
+  if (!rows.length) {
+    container.innerHTML = '<p class="data-empty">No readings in this window yet.<br>Refresh from Dexcom, or import a Glooko export below.</p>';
+    $('dataMarkers').replaceChildren();
+    return;
+  }
+  const geo = chartGeometry(rows, { start, end, width: 640, height: 300 });
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${geo.width} ${geo.height}" aria-hidden="true">`);
+  parts.push(`<rect class="chart-band" x="${geo.pad.left}" y="${geo.targetBand.top}" width="${geo.width - geo.pad.left - geo.pad.right}" height="${Math.max(0, geo.targetBand.bottom - geo.targetBand.top)}"></rect>`);
+  for (const tick of geo.yTicks) {
+    parts.push(`<line class="chart-grid" x1="${geo.pad.left}" x2="${geo.width - geo.pad.right}" y1="${tick.y}" y2="${tick.y}"></line>`);
+    parts.push(`<text class="chart-axis" x="${geo.pad.left - 5}" y="${tick.y + 4}" text-anchor="end">${tick.value}</text>`);
+  }
+  parts.push(`<line class="chart-hypo" x1="${geo.pad.left}" x2="${geo.width - geo.pad.right}" y1="${geo.hypoY}" y2="${geo.hypoY}"></line>`);
+  // Time labels: 5 evenly spaced.
+  for (let i = 0; i <= 4; i += 1) {
+    const t = start + ((end - start) * i) / 4;
+    const anchor = i === 0 ? 'start' : i === 4 ? 'end' : 'middle';
+    parts.push(`<text class="chart-axis" x="${geo.xForTime(t)}" y="${geo.height - 6}" text-anchor="${anchor}">${fmtTime(t)}</text>`);
+  }
+  // Line segments split by range so colour follows the reading.
+  for (const segment of geo.segments) {
+    for (let i = 1; i < segment.length; i += 1) {
+      const a = segment[i - 1];
+      const b = segment[i];
+      parts.push(`<line class="chart-line chart-line-${b.range}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"></line>`);
+    }
+    if (segment.length === 1) {
+      const p = segment[0];
+      parts.push(`<circle class="chart-dot-${p.range}" cx="${p.x}" cy="${p.y}" r="3.5"></circle>`);
+    }
+  }
+  const last = geo.segments[geo.segments.length - 1];
+  if (last && last.length) {
+    const p = last[last.length - 1];
+    parts.push(`<circle class="chart-dot-${p.range}" cx="${p.x}" cy="${p.y}" r="4.5"></circle>`);
+  }
+  // Insulin (diamond, top) and carbs (circle, bottom) markers.
+  const markers = [
+    ...markersInWindow(state.history, start, end).map((m) => ({ ...m, imported: false })),
+    ...glucoseHistory.markers
+      .filter((m) => m.timestamp >= start && m.timestamp <= end)
+      .map((m) => ({ ...m, imported: true }))
+  ].sort((a, b) => a.timestamp - b.timestamp);
+  for (const marker of markers) {
+    const x = geo.xForTime(marker.timestamp);
+    const cls = marker.imported ? ' chart-marker-imported' : '';
+    const label = `${fmtTime(marker.timestamp)}${marker.units ? ` · ${marker.units} U insulin` : ''}${marker.carbs ? ` · ${marker.carbs} g carbs` : ''}${marker.imported ? ' (imported)' : ''}`;
+    if (marker.units > 0) {
+      const y = geo.pad.top + 8;
+      parts.push(`<path class="chart-marker-dose${cls}" d="M ${x} ${y - 6} L ${x + 6} ${y} L ${x} ${y + 6} L ${x - 6} ${y} Z"><title>${label}</title></path>`);
+    }
+    if (marker.carbs > 0) {
+      const y = geo.height - geo.pad.bottom - 8;
+      parts.push(`<circle class="chart-marker-carbs${cls}" cx="${x}" cy="${y}" r="5"><title>${label}</title></circle>`);
+    }
+  }
+  parts.push('</svg>');
+  container.innerHTML = parts.join('');
+  container.setAttribute(
+    'aria-label',
+    `Glucose chart, last ${dataChartHours} hours, ${rows.length} readings, ` +
+    `latest ${rows[rows.length - 1].mmol.toFixed(1)} mmol/L`
+  );
+  // Marker list under the chart (tap targets on SVG are tiny).
+  const listNode = $('dataMarkers');
+  if (!markers.length) {
+    listNode.replaceChildren(el('p', {
+      className: 'share-note',
+      textContent: 'No insulin or carbs logged in this window.'
+    }));
+    return;
+  }
+  const shown = markers.slice(-30);
+  const list = el('ul', { className: 'data-marker-list' });
+  for (const marker of shown) {
+    const bits = [fmtDateTime(marker.timestamp)];
+    if (marker.units > 0) bits.push(`${marker.units} U insulin`);
+    if (marker.carbs > 0) bits.push(`${marker.carbs} g carbs`);
+    if (marker.window) bits.push(marker.window);
+    if (marker.imported) bits.push('imported');
+    list.append(el('li', { textContent: bits.join(' · ') }));
+  }
+  listNode.replaceChildren(list);
+  if (markers.length > shown.length) {
+    listNode.append(el('p', {
+      className: 'share-note',
+      textContent: `Showing the latest ${shown.length} of ${markers.length} markers in this window.`
+    }));
+  }
+}
+
+function statCard(label, value, sub = '', extraClass = '') {
+  return el('div', { className: `data-stat ${extraClass}`.trim() }, [
+    el('div', { className: 'data-stat-label', textContent: label }),
+    el('div', { className: 'data-stat-value', textContent: value }),
+    ...(sub ? [el('div', { className: 'data-stat-sub', textContent: sub })] : [])
+  ]);
+}
+
+function renderDataStats() {
+  const grid = $('dataStats');
+  const coverage = $('dataStatsCoverage');
+  const insights = $('dataInsights');
+  if (!grid || !coverage || !insights) return;
+  const now = Date.now();
+  const start = now - dataStatsDays * 24 * 3600000;
+  const rows = readingsInWindow(glucoseHistory.readings, start, now);
+  const stats = glucoseStats(rows, { start, end: now });
+  grid.replaceChildren();
+  insights.replaceChildren();
+  if (!stats || stats.count < 12) {
+    coverage.textContent = stats
+      ? `Only ${stats.count} reading${stats.count === 1 ? '' : 's'} in this period — not enough for statistics yet. History builds as you use it, or import a Glooko export below.`
+      : 'Not enough data yet — history builds as you use it, or import a Glooko export below to populate it straight away.';
+    return;
+  }
+  const coveredDays = Math.max(0, (stats.lastAt - stats.firstAt) / 86400000);
+  coverage.textContent =
+    `${stats.count} readings · ${fmtDateTime(stats.firstAt)} to ${fmtDateTime(stats.lastAt)}` +
+    (coveredDays < dataStatsDays - 0.5
+      ? ` — covers about ${coveredDays < 1 ? 'part of a day' : `${coveredDays.toFixed(1)} days`} of the ${dataStatsDays === 1 ? '24 hours' : `${dataStatsDays} days`}.`
+      : '.');
+  const reliability = gmiReliability({
+    days: Math.min(dataStatsDays, coveredDays + 1),
+    activePercent: stats.activePercent
+  });
+  grid.append(
+    statCard('Time in range', pctText(stats.inRangePercent), '3.9–10.0 mmol/L'),
+    statCard('Below range', pctText(stats.belowPercent), `under 3.9 · very low ${pctText(stats.veryLowPercent)}`),
+    statCard('Above range', pctText(stats.abovePercent), `over 10.0 · very high ${pctText(stats.veryHighPercent)}`),
+    statCard('Average glucose', `${stats.meanMmol.toFixed(1)}`, 'mmol/L'),
+    statCard(
+      'Estimated HbA1c (GMI)',
+      `${Math.round(stats.gmiMmolMol)}`,
+      `mmol/mol · ${stats.gmiPercent.toFixed(1)}% · ${reliability.level === 'good' ? 'good coverage' : 'early estimate'}`,
+      'data-gmi'
+    ),
+    statCard('Variability (CV)', pctText(stats.cvPercent), 'lower is steadier'),
+    statCard('Sensor active', pctText(stats.activePercent), 'of the period'),
+    statCard('Lowest', stats.lowestMmol.toFixed(1), 'mmol/L'),
+    statCard('Highest', stats.highestMmol.toFixed(1), 'mmol/L')
+  );
+  const notes = [];
+  notes.push(`Estimated HbA1c (GMI) ${Math.round(stats.gmiMmolMol)} mmol/mol (${stats.gmiPercent.toFixed(1)}%) from average glucose ${stats.meanMmol.toFixed(1)} mmol/L with sensor active ${pctText(stats.activePercent)}. ${reliability.text}`);
+  const hypos = hypoEpisodes(rows);
+  const hypoMinutes = hypos.reduce((sum, e) => sum + e.minutes, 0);
+  notes.push(hypos.length
+    ? `${hypos.length} hypo episode${hypos.length === 1 ? '' : 's'} below 3.9 mmol/L in this period, about ${hypoMinutes} minutes in total.`
+    : 'No hypo episodes below 3.9 mmol/L in this period.');
+  const overnight = overnightStats(rows);
+  if (overnight && overnight.count >= 12) {
+    notes.push(`Overnight (midnight–6am): average ${overnight.meanMmol.toFixed(1)} mmol/L, ${pctText(overnight.inRangePercent)} in range, ${pctText(overnight.belowPercent)} below.`);
+  }
+  const { best, worst, days } = bestWorstDays(rows);
+  if (best && worst && days >= 2 && best.date.getTime() !== worst.date.getTime()) {
+    notes.push(`Best day ${fmtDate(best.date)} at ${pctText(best.inRangePercent)} in range; hardest day ${fmtDate(worst.date)} at ${pctText(worst.inRangePercent)}.`);
+  }
+  const averages = logbookAverages(state.history, start, now);
+  if (averages) {
+    notes.push(`From your logbook: about ${averages.unitsPerDay.toFixed(1)} units of insulin and ${Math.round(averages.carbsPerDay)} g of carbs per day (${averages.entries} entries).`);
+  }
+  const logEstimate = logbookGlucoseEstimate(state.history, start, now);
+  if (logEstimate) {
+    notes.push(`Logged glucose values alone would suggest about ${Math.round(logEstimate.gmiMmolMol)} mmol/mol (${logEstimate.gmiPercent.toFixed(1)}%) from ${logEstimate.count} readings — treat with caution, logged readings are often pre-meal and biased, so the CGM estimate above is the headline.`);
+  }
+  const list = el('ul', { className: 'data-insights' });
+  for (const note of notes) list.append(el('li', { textContent: note }));
+  insights.replaceChildren(list);
+}
+
+function renderDataTab() {
+  const prompt = $('dataConnectPrompt');
+  const main = $('dataMain');
+  const hasData = glucoseHistory.readings.length > 0;
+  if (prompt) prompt.hidden = Boolean(dexcomLogin) || hasData;
+  if (main) main.hidden = !dexcomLogin && !hasData;
+  renderDataCurrent();
+  renderDataChart();
+  renderDataStats();
+  const status = $('dataStatus');
+  if (status && !status.textContent && glucoseHistory.lastFetch) {
+    status.textContent = `Last refreshed ${fmtDateTime(glucoseHistory.lastFetch)}. History is saved on this phone only (90 days).`;
+  }
+}
+
+async function refreshDataTab() {
+  if (dexcomBusy) return;
+  if (!dexcomLogin) {
+    renderDataTab();
+    return;
+  }
+  dexcomBusy = true;
+  const btn = $('dataRefreshBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Refreshing…'; }
+  setText('dataStatus', 'Fetching the last 24 hours from Dexcom Share…');
+  try {
+    const fetched = await fetchGlucoseHistory(dexcomLogin);
+    dexcomReading = fetched[fetched.length - 1];
+    storeFetchedReadings(fetched);
+    renderDexcomStatus();
+    renderDataTab();
+    setText(
+      'dataStatus',
+      `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. History is saved on this phone only (90 days).`
+    );
+  } catch (error) {
+    setText('dataStatus', error && error.message ? error.message : 'Dexcom refresh failed.');
+    renderDataCurrent();
+    renderDataChart();
+    renderDataStats();
+  } finally {
+    dexcomBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Refresh from Dexcom'; }
+  }
+}
+
+function maybeAutoRefreshData() {
+  if (!dexcomLogin || dexcomBusy) return;
+  const last = glucoseHistory.lastFetch;
+  if (!last || Date.now() - last > 5 * 60000) refreshDataTab();
+}
+
+/* ------------------------------------------------- Glooko import UI */
+
+function renderGlookoPreview(preview) {
+  const node = $('glookoImportPreview');
+  if (!node) return;
+  node.replaceChildren();
+  if (!preview) return;
+  const box = el('div', { className: 'data-import-preview' });
+  box.append(el('strong', { textContent: 'Import preview — nothing merged yet' }));
+  const list = el('ul');
+  const fileSummary = preview.files
+    .filter((f) => f.count > 0)
+    .map((f) => `${f.name.split(/[\\/]/).pop()} (${f.count})`)
+    .join(', ');
+  list.append(el('li', { textContent: `Files with data: ${fileSummary || 'none'}` }));
+  if (preview.firstAt) {
+    list.append(el('li', {
+      textContent: `Date range: ${fmtDateTime(preview.firstAt)} to ${fmtDateTime(preview.lastAt)}`
+    }));
+  }
+  list.append(el('li', {
+    textContent: `CGM readings: ${preview.readingsNew} new, ${preview.readingsDuplicate} already saved (duplicates skipped)`
+  }));
+  if (preview.smbgTotal) {
+    list.append(el('li', {
+      textContent: `Fingerprick (SMBG) readings: ${preview.smbgNew} new — kept separate from CGM statistics`
+    }));
+  }
+  if (preview.markersTotal) {
+    list.append(el('li', {
+      textContent: `Insulin/carbs markers: ${preview.markersNew} new — chart markers only, never added to your dose logbook`
+    }));
+  }
+  list.append(el('li', {
+    textContent: `Units detected: ${preview.units.length ? preview.units.join(', ') : 'none'}. ${preview.timezoneNote}`
+  }));
+  if (preview.outsideCap) {
+    list.append(el('li', {
+      textContent: `${preview.outsideCap} older item${preview.outsideCap === 1 ? '' : 's'} fall outside the ${preview.retentionDays}-day history kept on this phone and will not be imported.`
+    }));
+  }
+  box.append(list);
+  const confirm = el('button', {
+    type: 'button', className: 'btn-primary', textContent: 'Import these readings'
+  });
+  confirm.addEventListener('click', confirmGlookoImport);
+  const cancel = el('button', {
+    type: 'button', className: 'btn-secondary', textContent: 'Cancel'
+  });
+  cancel.addEventListener('click', () => {
+    pendingGlookoImport = null;
+    renderGlookoPreview(null);
+    setText('glookoImportStatus', 'Import cancelled — nothing was merged.');
+  });
+  box.append(confirm, cancel);
+  node.append(box);
+}
+
+function confirmGlookoImport() {
+  if (!pendingGlookoImport) return;
+  const merged = applyGlookoImport(glucoseHistory, pendingGlookoImport.parsed);
+  glucoseHistory = { ...glucoseHistory, ...merged };
+  const saved = persistGlucoseHistory();
+  pendingGlookoImport = null;
+  renderGlookoPreview(null);
+  renderDataTab();
+  setText(
+    'glookoImportStatus',
+    saved.ok
+      ? 'Glooko data imported — chart and statistics now include it. It stays on this phone only.'
+      : 'Imported for this session, but this phone would not save the full history (storage full).'
+  );
+  toast('Glooko data imported');
+}
+
+async function handleGlookoFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  setText('glookoImportStatus', 'Reading the export…');
+  try {
+    const csvFiles = [];
+    for (const file of files) {
+      if (/\.zip$/i.test(file.name)) {
+        csvFiles.push(...await readZipCsvFiles(await file.arrayBuffer()));
+      } else {
+        csvFiles.push({ name: file.name, text: await file.text() });
+      }
+    }
+    const parsed = parseGlookoFiles(csvFiles);
+    if (!parsed.readings.length && !parsed.smbg.length && !parsed.markers.length) {
+      throw new Error(
+        'No glucose readings were found in that export. Check it is the Glooko CSV export zip (or its CSV files), with a date range that contains data.'
+      );
+    }
+    pendingGlookoImport = { parsed };
+    renderGlookoPreview(glookoImportPreview(parsed, glucoseHistory));
+    setText('glookoImportStatus', 'Check the preview, then confirm the import.');
+  } catch (error) {
+    pendingGlookoImport = null;
+    renderGlookoPreview(null);
+    setText('glookoImportStatus', error && error.message ? error.message : 'That import could not be read.');
+  }
+}
+
+function bindDataTab() {
+  $('dataRefreshBtn')?.addEventListener('click', refreshDataTab);
+  $('dataConnectBtn')?.addEventListener('click', () => {
+    switchTab('settings');
+    $('dexcomAccount')?.focus({ preventScroll: true });
+  });
+  document.querySelectorAll('[data-data-hours]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dataChartHours = Number(btn.dataset.dataHours) || 24;
+      document.querySelectorAll('[data-data-hours]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b === btn)));
+      renderDataChart();
+    });
+  });
+  document.querySelectorAll('[data-stats-days]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dataStatsDays = Number(btn.dataset.statsDays) || 1;
+      document.querySelectorAll('[data-stats-days]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b === btn)));
+      renderDataStats();
+    });
+  });
+  $('glookoImportBtn')?.addEventListener('click', () => $('glookoImportFile')?.click());
+  $('glookoImportFile')?.addEventListener('change', (e) => {
+    const files = e.target.files;
+    e.target.value = '';
+    handleGlookoFiles(files);
+  });
+}
+
 
 function clearCalculatorInputs() {
   for (const id of ['bgInput', 'carbsInput', 'actualDoseInput']) {
@@ -2589,7 +3061,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this device?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
+    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login and saved glucose history will be permanently deleted, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. Export a backup first if you might want them back.`,
     okLabel: 'Delete all'
   });
   if (!ok) return;
@@ -2603,6 +3075,9 @@ async function clearAll() {
   clearDexcomLogin();
   dexcomLogin = null;
   dexcomReading = null;
+  clearGlucoseHistory();
+  glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
+  pendingGlookoImport = null;
   renderDexcomStatus();
   renderDexcomSettings();
   pendingUpdateVersion = null;
@@ -3763,6 +4238,7 @@ function init() {
 
   bindTabs();
   bindCalculator();
+  bindDataTab();
   bindSettings();
   bindSetup();
   bindDisclaimer();

@@ -216,7 +216,7 @@ body {
   max-width: var(--max-width);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   padding: 8px 12px;
 }
@@ -2093,3 +2093,53 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
 @media (max-width: 430px) {
   .passphrase-actions { grid-template-columns: 1fr; }
 }
+
+/* Data tab: glucose chart, statistics and Glooko import. */
+@media (max-width: 430px) {
+  .nav-inner { padding: 8px 6px; gap: 2px; }
+  .nav-btn { font-size: 0.64rem; padding: 8px 2px 7px; }
+  .nav-btn svg { width: 18px; height: 18px; }
+}
+.segmented-4 { grid-template-columns: repeat(4, 1fr); }
+.data-current { font-size: 1.05rem; font-weight: 750; margin: 2px 0 12px; }
+.data-current .data-stale { color: var(--amber); }
+.data-chart { width: 100%; margin: 4px 0 6px; }
+.data-chart svg { display: block; width: 100%; height: auto; }
+.data-chart .chart-band { fill: color-mix(in srgb, var(--green) 14%, transparent); }
+.data-chart .chart-grid { stroke: var(--border); stroke-width: 1; }
+.data-chart .chart-hypo { stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.data-chart .chart-axis { fill: var(--muted); font-size: 11px; font-weight: 650; }
+.data-chart .chart-line { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.data-chart .chart-line-in-range { stroke: var(--status-in-range-text); }
+.data-chart .chart-line-low, .data-chart .chart-line-very-low { stroke: var(--status-hypo-text); }
+.data-chart .chart-line-high, .data-chart .chart-line-very-high { stroke: var(--status-high-text); }
+.data-chart .chart-dot-in-range { fill: var(--status-in-range-text); }
+.data-chart .chart-dot-low, .data-chart .chart-dot-very-low { fill: var(--status-hypo-text); }
+.data-chart .chart-dot-high, .data-chart .chart-dot-very-high { fill: var(--status-high-text); }
+.data-chart .chart-marker-dose { fill: var(--accent); stroke: var(--surface-solid); stroke-width: 1; }
+.data-chart .chart-marker-carbs { fill: var(--amber); stroke: var(--surface-solid); stroke-width: 1; }
+.data-chart .chart-marker-imported { opacity: 0.55; }
+.data-empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 28px 12px; }
+.data-legend { font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 6px 0 10px; }
+.legend-swatch { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.legend-in { background: var(--status-in-range-text); }
+.legend-low { background: var(--status-hypo-text); }
+.legend-high { background: var(--status-high-text); }
+.legend-dose { color: var(--accent); }
+.legend-carbs { color: var(--amber); }
+.data-marker-list { font-size: 0.84rem; color: var(--text-secondary); margin: 0 0 12px; padding-left: 18px; }
+.data-marker-list li { margin: 3px 0; }
+.data-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+@media (max-width: 430px) { .data-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.data-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; min-width: 0; }
+.data-stat-label { font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.data-stat-value { font-size: 1.12rem; font-weight: 800; margin-top: 2px; white-space: nowrap; }
+.data-stat-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+.data-gmi { border-color: var(--border-strong); }
+.data-insights { font-size: 0.9rem; color: var(--text-secondary); margin: 8px 0; padding-left: 18px; }
+.data-insights li { margin: 5px 0; }
+.data-help { margin: 12px 0; font-size: 0.88rem; color: var(--text-secondary); }
+.data-help summary { cursor: pointer; font-weight: 700; color: var(--text); min-height: 44px; display: flex; align-items: center; }
+.data-help p { margin: 8px 0; line-height: 1.5; }
+.data-import-preview { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 0.88rem; }
+.data-import-preview ul { margin: 8px 0; padding-left: 18px; }

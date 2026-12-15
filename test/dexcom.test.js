@@ -199,7 +199,7 @@ test('dexcom: UI is wired — calculator button, settings card, manual override'
   }
   assert.match(html, /Get from Dexcom/);
   assert.match(html, /remembered on this phone only/);
-  assert.match(html, /never included in family shares, backups or exports/);
+  assert.match(html, /backups and exports never include it/);
   // Manual glucose entry and steppers clear the Dexcom badge.
   assert.match(ui, /clearDexcomBadge\(\);\s*\n\s*recalculate\(\)/);
   assert.match(ui, /bgStepDown.*clearDexcomBadge/);

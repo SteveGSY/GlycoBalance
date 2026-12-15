@@ -340,6 +340,8 @@ src/setup.js        first-use setup detection + validation (no DOM)
 src/disclaimer.js   disclaimer wording + acknowledgement logic (no DOM)
 src/launch.js       launch/resume tab + scroll decisions     (no DOM)
 src/dexcom.js       optional Dexcom Share glucose fetch      (no DOM)
+src/glucose-data.js glucose history, statistics, chart maths (no DOM)
+src/glooko-import.js Glooko CSV/zip import parsing           (no DOM)
 version.json        static version marker for the update check
 src/state.js        defaults, migration, localStorage, sync state (no DOM)
 src/ui.js           the only module that touches the DOM
@@ -379,6 +381,21 @@ passphrase is asked for at share and import time and never stored,
 the encrypted block sits after the sync block so older versions
 still import the log and ignore it, and backups/exports never
 include the login in any form.
+
+The Data tab charts the last 24 hours from Dexcom Share (3/6/12/24h
+views, insulin/carbs markers from the logbook) with Glooko-style
+statistics: time in/below/above range, average, estimated HbA1c
+(GMI, from average glucose — an estimate, never used in dose
+maths), variability and sensor-active percentage. Readings are
+saved on the phone only for 90 days, under their own storage key,
+never in family shares, backups or exports; Disconnect keeps the
+history, Clear all data wipes it. A Glooko CSV export (web app →
+Export to CSV → 90 days → zip) can be imported on the Data tab to
+populate history: CGM readings join the chart history, fingerprick
+readings are kept separate from CGM statistics, and insulin/carbs
+become chart markers only — never dose-logbook entries, so active
+insulin cannot double-count. Glooko timestamps carry no timezone
+and are read as the phone's local time.
 
 ## First-use setup
 The first time the app is ever used on a device — nothing stored at
@@ -420,7 +437,7 @@ but the installed app is full-screen and reliably offline.
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
 only serves offline. The running version is shown in the header
-(e.g. `v4.34.0`). The app also checks for a newer version itself: on
+(e.g. `v4.35.0`). The app also checks for a newer version itself: on
 load, when it returns to the foreground, and every 15 minutes while
 open, it fetches the static `version.json` from the same site that
 served it (no server, no cost, nothing sent). The address is resolved

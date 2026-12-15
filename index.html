@@ -25,6 +25,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M8 16h2M14 12h2v4h-2z"/></svg>
         Calculator
       </button>
+      <button class="nav-btn" role="tab" data-tab="data" aria-selected="false" aria-controls="view-data" id="tab-data" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+        Data
+      </button>
       <button class="nav-btn" role="tab" data-tab="log" aria-selected="false" aria-controls="view-log" id="tab-log" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
         Logbook
@@ -56,7 +60,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.34.0
+          <span class="local-pill" id="appVersion" title="App version">v4.35.0
           </span>
         </div>
       </div>
@@ -220,6 +224,65 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
+    </section>
+
+    <!-- Data ------------------------------------------------------------- -->
+    <section id="view-data" class="view" role="tabpanel" aria-labelledby="tab-data" tabindex="0" hidden>
+      <div class="card">
+        <div class="card-title"><span>Glucose data</span></div>
+        <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
+        <div id="dataConnectPrompt" hidden>
+          <p class="share-note">Connect Dexcom in Settings to see your glucose chart and statistics here. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
+          <button type="button" class="btn-primary" id="dataConnectBtn">Connect Dexcom in Settings</button>
+        </div>
+        <div id="dataMain">
+          <div class="segmented segmented-4" role="group" aria-label="Chart time range">
+            <button type="button" class="seg-btn" data-data-hours="3" aria-pressed="false">3h</button>
+            <button type="button" class="seg-btn" data-data-hours="6" aria-pressed="false">6h</button>
+            <button type="button" class="seg-btn" data-data-hours="12" aria-pressed="false">12h</button>
+            <button type="button" class="seg-btn" data-data-hours="24" aria-pressed="true">24h</button>
+          </div>
+          <div class="data-chart" id="dataChart" role="img" aria-label="Glucose chart"></div>
+          <p class="data-legend"><span class="legend-swatch legend-in"></span> In range 3.9–10.0
+            <span class="legend-swatch legend-low"></span> Below
+            <span class="legend-swatch legend-high"></span> Above
+            <span class="legend-marker legend-dose">◆</span> Insulin
+            <span class="legend-marker legend-carbs">●</span> Carbs</p>
+          <div id="dataMarkers"></div>
+          <button type="button" class="btn-secondary" id="dataRefreshBtn">Refresh from Dexcom</button>
+          <p class="share-note" id="dataStatus" role="status"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Statistics</span></div>
+        <div class="segmented segmented-4" role="group" aria-label="Statistics period">
+          <button type="button" class="seg-btn" data-stats-days="1" aria-pressed="true">24h</button>
+          <button type="button" class="seg-btn" data-stats-days="7" aria-pressed="false">7 days</button>
+          <button type="button" class="seg-btn" data-stats-days="14" aria-pressed="false">14 days</button>
+          <button type="button" class="seg-btn" data-stats-days="30" aria-pressed="false">30 days</button>
+        </div>
+        <p class="share-note" id="dataStatsCoverage" role="status"></p>
+        <div class="data-stats" id="dataStats"></div>
+        <p class="share-note">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated HbA1c (GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
+        <div id="dataInsights"></div>
+        <details class="data-help">
+          <summary>What do these mean?</summary>
+          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets. Check yours with your diabetes team.</p>
+          <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated HbA1c (GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor active at least 70% of the time.</p>
+          <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period actually has readings; low coverage makes every other statistic less reliable.</p>
+          <p><strong>Hypo episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Import Glooko data</span></div>
+        <p class="share-note">Populate your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export to CSV</strong>, pick 90 days, download the zip, then pick it here. You can also unzip it and select the CSV files. CGM readings join your chart history; insulin and carbs become chart markers only — they are never added to your dose logbook, so active insulin cannot double-count. Everything stays on this phone.</p>
+        <button type="button" class="btn-secondary" id="glookoImportBtn">Import Glooko export</button>
+        <input type="file" id="glookoImportFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden />
+        <div id="glookoImportPreview"></div>
+        <p class="share-note" id="glookoImportStatus" role="status"></p>
+      </div>
     </section>
 
     <!-- Logbook ---------------------------------------------------------- -->
@@ -389,7 +452,7 @@
 
       <div class="card">
         <div class="card-title"><span>Dexcom glucose</span></div>
-        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the publisher account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. The login is remembered on this phone only — it is never included in family shares, backups or exports, and Disconnect wipes it. Manual glucose entry keeps working offline.</p>
+        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the publisher account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. The login is remembered on this phone only — backups and exports never include it, family shares only carry it encrypted if you switch that on below, and Disconnect wipes it. Glucose readings for the Data tab are also saved on this phone only and kept for 90 days; Disconnect keeps the readings, Clear all data wipes them. Manual glucose entry keeps working offline.</p>
         <div class="field">
           <label for="dexcomRegion">Region</label>
           <select id="dexcomRegion">
@@ -443,7 +506,7 @@
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.34.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.35.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
