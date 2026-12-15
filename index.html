@@ -194,7 +194,7 @@
           <label for="carbsInput">Carbohydrates (g)</label>
           <div class="stepper">
             <button type="button" class="stepper-btn" id="carbsStepDown" aria-label="Decrease carbs by 5 grams">−</button>
-            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="0" autocomplete="off" aria-describedby="carbsError" />
+            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="e.g. 45" autocomplete="off" aria-describedby="carbsError" />
             <button type="button" class="stepper-btn" id="carbsStepUp" aria-label="Increase carbs by 5 grams">+</button>
           </div>
           <span class="field-error" id="carbsError" role="alert"></span>
@@ -436,7 +436,7 @@
         <div class="sync-chooser">
           <button type="button" class="sync-choice" id="syncChoiceCloud" aria-pressed="false">
             <span class="sync-choice-title">Automatic — Google Drive <span class="recommended-badge">Recommended</span></span>
-            <span class="sync-choice-sub">Choose this if family should stay up to date by themselves. Encrypted files sync automatically.</span>
+            <span class="sync-choice-sub">Choose this if family phones should stay up to date by themselves. Encrypted files sync automatically.</span>
           </button>
           <button type="button" class="sync-choice" id="syncChoiceMessage" aria-pressed="false">
             <span class="sync-choice-title">Manual message — WhatsApp</span>
@@ -622,7 +622,7 @@
         <div class="share-log">
           <button type="button" class="btn-primary" id="shareFamilyBtn">Share update for family</button>
           <details class="sync-explainer"><summary>How sharing an update works</summary>
-          <p class="share-note">Sends only entries not yet shared (plus deletions/updates and any settings changes), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. All settings travel too — family review each change in the preview, all ticked to start, and OK imports entries and settings together. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
+          <p class="share-note">Sends only entries not yet shared (plus deletions/updates and any settings changes), as a message — pick WhatsApp in the share sheet. Fastest import for family: on iPhone, copy the whole message in WhatsApp → open GlycoBalance → Sync tab → Paste from clipboard → check the preview → Merge. On Android, share the message to the installed GlycoBalance app and the preview opens. All settings travel too — family members review each change in the preview, all ticked to start, and OK imports entries and settings together. Both logs become one continuous log with no duplicates, so family can track active insulin. WhatsApp cannot be read by the app automatically — copying/sharing, previewing and merging is the sync step.</p>
           </details>
           <button type="button" class="btn-secondary" id="shareFullBtn">Share full log</button>
           <details class="sync-explainer"><summary>When to share the full log</summary>
@@ -792,6 +792,12 @@
       <div class="card" id="settings-appearance">
         <div class="card-title"><span>Appearance</span></div>
         <div class="field">
+          <label id="ageModeLabel">Who uses this phone?</label>
+          <div class="segmented" role="group" aria-labelledby="ageModeLabel">
+            <button type="button" class="seg-btn" data-age-mode="adult" aria-pressed="true">Adult (18+)</button>
+            <button type="button" class="seg-btn" data-age-mode="child" aria-pressed="false">Child (under 18)</button>
+          </div>
+          <p class="share-note">Child uses plain, simple words on this phone only — it does not sync to family phones, so a parent phone can stay Adult.</p>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
             <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match system</button>
@@ -865,14 +871,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.42.4</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.43.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.42.4</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.43.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1034,6 +1040,20 @@
       <h2 class="install-title" id="setupTitle" tabindex="-1">Set up your insulin ratios</h2>
       <p class="setup-progress" id="setupProgress" role="status"></p>
       <p class="install-intro" id="setupIntro">Before your first calculation, enter the insulin ratios agreed with your diabetes team. The values shown are examples to replace with your own. You can change everything later in Settings.</p>
+
+      <fieldset class="setup-choice">
+        <legend>Who uses this phone?</legend>
+        <label class="setup-choice-option">
+          <input type="radio" name="setupAgeMode" id="setupAgeAdult" value="adult" checked />
+          <span><strong>Adult (18+)</strong><br />
+          <span class="muted">Standard diabetes words.</span></span>
+        </label>
+        <label class="setup-choice-option">
+          <input type="radio" name="setupAgeMode" id="setupAgeChild" value="child" />
+          <span><strong>Child (under 18)</strong><br />
+          <span class="muted">Plain, simple words. A grown-up should do this setup.</span></span>
+        </label>
+      </fieldset>
 
       <fieldset class="setup-choice">
         <legend>Do your ratios change through the day?</legend>

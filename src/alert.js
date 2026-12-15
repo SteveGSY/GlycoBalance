@@ -25,7 +25,7 @@ export function alertForResult(result, bg, dia) {
       return {
         cls: 'hypo',
         title: `Low glucose — ${reading}`,
-        sub: 'Treat with 15–20 g fast carbs, re-test in 15 minutes. No bolus is calculated while you are low.'
+        sub: 'Treat with 15–20 g fast carbs, test again in 15 minutes. No bolus is calculated while you are low.'
       };
     case 'high': {
       const over = (bg - result.targetBg).toFixed(1);

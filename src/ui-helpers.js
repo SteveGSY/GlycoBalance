@@ -521,6 +521,14 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.43.0',
+    summary:
+      'Who uses this phone? Choose Adult (18+) standard words or ' +
+      'Child (under 18) plain simple words in setup or Settings. ' +
+      'Child safety screens start with Tell a grown-up now. The ' +
+      'choice stays on this phone and does not sync to family.'
+  },
+  {
     version: '4.42.4',
     summary:
       'Dose card is clearer: before you enter anything it shows ' +

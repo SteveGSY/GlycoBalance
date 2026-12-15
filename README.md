@@ -8,11 +8,11 @@ connection when used as an installed PWA. Optional family cloud sync
 family's own Google Drive; see Family cloud sync below and
 [privacy.html](privacy.html). Settings, dose history,
 quick-carb presets and family-sync bookkeeping live in this browser's
-local storage on this device. Calculating, logging, checking what is
+local storage on this phone. Calculating, logging, checking what is
 unsynced and merging an imported sync message all work fully
 offline. The only step that needs a connection is sending the sync
 message itself (e.g. WhatsApp); until then, unsynced entries simply
-wait safely on the device. To move data to another device wholesale,
+wait safely on the device. To move data to another phone wholesale,
 export a JSON backup (Settings → Data) and import it there.
 
 GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
@@ -117,7 +117,7 @@ to be excluded.
 - Forced ketone check over 14 mmol/L: the log-ketones card appears only
   while glucose is over 14 and disappears again at or below 14 — there is
   no other way to open it. A dose cannot be logged for a reading over 14
-  (either Log dose button, any carbs, dose override included) until
+  (any carbs, dose override included) until
   ketones are logged for that exact reading or the check is explicitly
   declined via "I understand — I don't want to do a ketone test".
   Attempting to log opens a full-screen prompt where ketones can be
@@ -157,12 +157,11 @@ to be excluded.
   side it came from, so an older backup can never resurrect a deleted
   dose into insulin on board. Undo straight after logging is different:
   it removes the just-logged entry entirely.
-- Phone-friendly calculator: glucose/carbs steppers, a sticky recommended-
-  dose bar, and a live refresh every 30 seconds as insulin on board decays.
+- Phone-friendly calculator: glucose/carbs steppers, a big Log dose button in the dose card, and a live refresh every 30 seconds as insulin on board decays.
   The bolus calculation shows the meal window in force in large text in
   the recommended-dose panel — e.g. "Lunch", "Tea" or "Supper" with its
   time range and the carb ratio, correction factor and target the dose
-  was calculated with — and names it in the sticky dose bar too.
+  was calculated with — and names it in the dose card too.
   All-day (24-hour flat) mode shows "All day"; if no meal window covers
   the current time it says so and names the fallback window being used.
   The label follows window boundaries and settings changes on the live
@@ -226,7 +225,7 @@ to be excluded.
 - Family sync by message (Sync tab): the same continuous log on
   family phones — for example a parent tracking a child who takes
   insulin — synchronised by message, with no server. "Share update
-  for family" sends only entries not yet shared from this device
+  for family" sends only entries not yet shared from this phone
   (plus deletions/updates, so they propagate), as a WhatsApp-ready
   message: a readable summary on top and a compact importable block
   underneath. Fastest import: on iPhone, copy the whole message in
@@ -255,7 +254,7 @@ to be excluded.
   message the app says so and points to the backup file rather than
   truncating sync data. The Family sync card on the Sync tab shows last synced
   (when, how many added/updated/already present) and how many
-  entries are not yet shared from this device. Sharing sends health
+  entries are not yet shared from this phone. Sharing sends health
   data to whoever is picked in the share sheet, so check the
   recipient. WhatsApp does not import anything automatically —
   pasting, previewing and merging is the sync step.

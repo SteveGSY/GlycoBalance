@@ -227,6 +227,7 @@ import {
   saveState,
   saveTheme
 } from './state.js';
+import { applyWording, exampleConfirmLabel, loadAgeMode, normalizeAgeMode, plainText, safetyLead, saveAgeMode } from './wording.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -250,6 +251,15 @@ let deferredInstall = null;
 let lastSuggestion = '';
 let lastToast = { message: '', kind: 'info' };
 let currentTab = 'calc';
+let ageMode = loadAgeMode();
+let wordingObserver = null;
+function refreshWording() {
+  document.documentElement.dataset.ageMode = ageMode;
+  document.querySelectorAll('[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
+  const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
+  applyWording(document.body, ageMode);
+}
+function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); refreshWording(); }
 let undoTimer = null;
 let lastLoggedId = null;
 let logGuardUntil = 0;
@@ -2008,7 +2018,7 @@ function renderAlert(result) {
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
-  setText('alertTitle', title);
+  setText('alertTitle', (result.status==='hypo'||result.status==='high' ? safetyLead(ageMode) : '') + title);
   setSegmentedText('alertSub', sub);
   renderKetoneCard(bg, result.status);
 }
@@ -2073,7 +2083,7 @@ function showKetoneGuidance(entry) {
   guidanceEscapeDismisses = guidance.escapeDismisses;
   guidanceReturnFocus = document.activeElement;
   panel.className = 'ketone-guidance ' + guidance.cls;
-  setText('ketoneGuidanceTitle', guidance.title);
+  setText('ketoneGuidanceTitle', safetyLead(ageMode) + guidance.title);
   setText('ketoneGuidanceBody', guidance.body);
   const retest = $('ketoneGuidanceRetest');
   if (retest) {
@@ -3608,7 +3618,7 @@ async function shareFamilyUpdate({ full = false } = {}) {
       title: 'Encrypt Dexcom login for family?',
       body:
         'Type the family passphrase to include the Dexcom login, encrypted, ' +
-        'in this share. Family need the same passphrase to unlock it, so share ' +
+        'in this share. Family members need the same passphrase to unlock it, so share ' +
         'the passphrase separately from this message. Anyone with both gets ' +
         'the full Dexcom account login. The passphrase is not stored.',
       confirm: true,
@@ -4745,7 +4755,7 @@ async function joinCloudSync(invite = null) {
     `${plan.added} new ${plan.added === 1 ? 'entry' : 'entries'}, ` +
       `${plan.updated} updated/deleted, ${plan.duplicates} already present. ` +
       (glucoseFile
-        ? 'Glucose history file picked too — Data and Insights will match family. '
+        ? 'Glucose history file picked too — Data and Insights will match the family's. '
         : 'No glucose history file picked — you can pick it later from this card. ') +
       (preview.meta.canEdit
         ? 'This phone will be able to upload its own logs.'
@@ -5872,6 +5882,9 @@ function bindSettings() {
       jumpToSettingsSection(btn.dataset.settingsJump);
     });
   });
+  document.querySelectorAll('[data-age-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setAgeMode(btn.dataset.ageMode));
+  });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
     btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
   });
@@ -6198,6 +6211,7 @@ function finishSetup() {
   }
   setText('setupError', '');
   // The single setup tick covers own values AND the disclaimer.
+  setAgeMode(document.querySelector('input[name="setupAgeMode"]:checked')?.value || 'adult');
   markDisclaimerAcknowledged();
   saveSettingsConfirmed();
   state.settings = settings;
@@ -6976,6 +6990,8 @@ function init() {
   // Persist sync bookkeeping (device ID on first run).
   saveSyncState(syncState);
   applyTheme(loadTheme());
+  refreshWording();
+  if (window.MutationObserver && !wordingObserver) { let queued=false; wordingObserver=new MutationObserver(()=>{ if(queued) return; queued=true; requestAnimationFrame(()=>{queued=false; applyWording(document.body, ageMode);}); }); wordingObserver.observe(document.body,{childList:true,subtree:true,characterData:true}); }
   applyTextSize(loadTextSize());
   $('themeToggle').addEventListener('click', cycleTheme);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
