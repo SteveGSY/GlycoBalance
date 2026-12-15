@@ -2505,3 +2505,18 @@ html[data-text-size="extra-large"] .nav-label { white-space: normal; }
 .family-sync-pill[data-tone="error"] { border-color: var(--status-hypo-text); font-weight: 600; }
 #familySyncText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-text-size="extra-large"] #familySyncText { white-space: normal; }
+
+/* v4.40.1 dark-mode tab halo fix ---------------------------------------
+   The selected pill had an inset top highlight in the accent-ink
+   colour: white in light mode (glossy), near-black navy in dark,
+   where it sat between the bright top border and the sky fill and
+   detached the border into a floating arc (Stephen's halo). The
+   filled pill + border + bold label already mark selection, so the
+   highlight goes in both themes. Phone pill gets a little more
+   clearance from the bar's top border line, and no box-shadow in
+   either state means transitions cannot leave a ghost pill. */
+.nav-btn[aria-selected="true"] { box-shadow: none; }
+.nav-btn { transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+@media (max-width: 700px) {
+  .nav-inner { padding: 8px 6px 6px; }
+}

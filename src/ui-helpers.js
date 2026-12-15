@@ -469,6 +469,12 @@ export function exampleChartSvg(kind = 'data') {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.40.1',
+    summary:
+      'Dark-mode tab bar halo fixed: the selected tab pill no longer has ' +
+      'the dark inset strip that made its top border look detached.'
+  },
+  {
     version: '4.40.0',
     summary:
       'Family invite link and QR code: share the sync files by email from ' +

@@ -12,7 +12,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 // container/header must carry the top safe-area inset itself.
 test('phone container clears the status bar with safe-area insets', () => {
   assert.match(html, /viewport-fit=cover/);
-  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  const phone = css.slice(css.indexOf('17. v4.38.1 phone layout'));
   assert.match(phone, /\.container \{[^}]*padding-top: calc\(12px \+ env\(safe-area-inset-top\)\)/s);
   assert.match(phone, /\.container \{[^}]*padding-left: max\(14px, env\(safe-area-inset-left\)\)/s);
   assert.match(phone, /\.container \{[^}]*padding-right: max\(14px, env\(safe-area-inset-right\)\)/s);
@@ -32,12 +32,23 @@ test('bottom tab buttons share icon and label baselines', () => {
   const labels = [...html.matchAll(/<span class="nav-label">(\w+)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(labels, ['Calc', 'Data', 'Insights', 'Log', 'Sync', 'Settings']);
   // Phone size: same structure, 19px icon row, 56px minimum target.
-  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  const phone = css.slice(css.indexOf('17. v4.38.1 phone layout'));
   assert.match(phone, /\.nav-btn \{[^}]*grid-template-rows: 19px auto;[^}]*min-height: 56px;/s);
 });
 
 test('no floating dose bar; calc padding normal', () => {
-  const phone = css.slice(css.lastIndexOf('@media (max-width: 700px)'));
+  const phone = css.slice(css.indexOf('17. v4.38.1 phone layout'));
   assert.doesNotMatch(phone, /\.sticky-dose/);
   assert.match(phone, /#view-calc \{ padding-bottom: 16px; \}/);
+});
+
+test('dark tab halo: selected pill has no inset highlight strip', () => {
+  // The halo fix is the last word on selected-pill shadow: none, in
+  // both themes (accent-ink is white in light, near-black in dark).
+  const halo = css.slice(css.indexOf('v4.40.1 dark-mode tab halo fix'));
+  assert.match(halo, /\.nav-btn\[aria-selected="true"\] \{ box-shadow: none; \}/);
+  assert.match(halo, /\.nav-inner \{ padding: 8px 6px 6px; \}/);
+  // Selected vs unselected share geometry: 1px border in both states
+  // (transparent when unselected), same fixed rows from the test above.
+  assert.match(css, /\.nav-btn \{[^}]*border: 1px solid transparent;/s);
 });
