@@ -61,5 +61,24 @@ for (const tab of ['data','log','settings','calc']) {
 }
 result.storedState = JSON.parse(window.localStorage.getItem('glycobalance_state_v4') || 'null');
 result.storedCloud = JSON.parse(window.localStorage.getItem('glycobalance_cloudsync_v1') || 'null');
+
+const hypoBox = doc.getElementById('hypoBox');
+const bgInput = doc.getElementById('bgInput');
+const setBg = async (value) => {
+  bgInput.value = value;
+  bgInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return hypoBox.hidden;
+};
+result.hypo = {};
+result.hypo.initialHidden = hypoBox.hidden;
+result.hypo.at39Hidden = await setBg('3.9');
+result.hypo.at38Hidden = await setBg('3.8');
+result.hypo.inRangeHidden = await setBg('6.5');
+await setBg('3.5');
+doc.getElementById('hypoTreatBtn').click();
+await new Promise((resolve) => setTimeout(resolve, 20));
+result.hypo.timerVisibleAfterClear = !hypoBox.hidden && bgInput.value === '';
+result.hypo.countdownVisible = !doc.getElementById('hypoTimerPanel').hidden;
 console.log(JSON.stringify(result));
 process.exit(0);

@@ -26,7 +26,7 @@ import {
   validateClinicalSettings
 } from './calc.js';
 import { alertForResult } from './alert.js';
-import { HYPO_TREATMENT_CARBS_G, clearHypoTimer, createHypoTimer, formatHypoCountdown, hypoTimerState, loadHypoTimer, saveHypoTimer } from './hypo-timer.js';
+import { HYPO_TREATMENT_CARBS_G, clearHypoTimer, createHypoTimer, formatHypoCountdown, hypoTimerState, loadHypoTimer, saveHypoTimer, shouldShowHypoBox } from './hypo-timer.js';
 import {
   KETONE_BAND_LABELS,
   KETONE_MAX,
@@ -2454,6 +2454,7 @@ function recalculate() {
   );
 
   renderAlert(result);
+  renderHypoTimer();
   setText('targetBgLabel', result.targetBg.toFixed(1));
   setText('diaLabel', Number(state.settings.dia).toFixed(1));
   // Meal window in force, prominent in the hero panel (and named in
@@ -2832,6 +2833,9 @@ function renderHypoTimer(){
   setText('hypoBoxText', (ageMode==='child'?'Tell a grown-up now. ':'') +
     `Fixed ${HYPO_TREATMENT_CARBS_G}g fast carbs, such as glucose tablets or juice. ` +
     'It is logged on its own and never goes into meal carbs or the dose.');
+  const showBox=shouldShowHypoBox(num($('bgInput')?.value), stateNow.status);
+  box.hidden=!showBox;
+  box.classList.toggle('is-visible', showBox);
   box.classList.toggle('is-counting', stateNow.status==='counting');
   box.classList.toggle('is-due', stateNow.status==='due');
   if(panel) panel.hidden=stateNow.status==='none';
@@ -3180,6 +3184,7 @@ function renderHistory() {
     ];
     const isKetone = item.type === 'ketone';
     const isDeclined = item.type === 'ketone-declined';
+    const isHypoTreatment = item.type === 'hypo-treatment';
     let main;
     if (isDeclined) {
       if (item.bg !== null && item.bg !== undefined) {
@@ -3192,8 +3197,12 @@ function renderHistory() {
       }
       if (item.band && KETONE_BAND_LABELS[item.band]) details.push(KETONE_BAND_LABELS[item.band]);
       main = el('div', { className: 'log-main' }, [`Ketones ${item.ketones.toFixed(1)} mmol/L`]);
+    } else if (isHypoTreatment) {
+      if (item.bg !== null && item.bg !== undefined) details.push(`glucose ${Number(item.bg).toFixed(1)} mmol/L`);
+      details.push('no insulin dose for this');
+      main = el('div', { className: 'log-main' }, [`Hypo treatment ${Number(item.carbs) || 15}g fast carbs`]);
     } else {
-      if (item.bg !== null) details.push(`BG ${item.bg.toFixed(1)} mmol/L`);
+      if (item.bg !== null && item.bg !== undefined) details.push(`BG ${item.bg.toFixed(1)} mmol/L`);
       if (item.carbs > 0) details.push(`${item.carbs} g carbs`);
       main = el('div', { className: 'log-main' }, [`${item.units.toFixed(2)} U `]);
       if (item.window) main.append(el('span', { className: 'log-window', textContent: `(${item.window})` }));
@@ -3225,7 +3234,9 @@ function renderHistory() {
           ? `Restore deleted ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
           : isDeclined
             ? `Restore deleted ketone check decline from ${details[0]}`
-            : `Restore deleted ${item.units.toFixed(2)} unit dose from ${details[0]}`
+            : isHypoTreatment
+              ? `Restore deleted hypo treatment from ${details[0]}`
+              : `Restore deleted ${item.units.toFixed(2)} unit dose from ${details[0]}`
       );
       restore.addEventListener('click', () => restoreEntry(item.id));
       actions.append(restore);
@@ -3243,7 +3254,9 @@ function renderHistory() {
           ? `Delete ketone reading ${item.ketones.toFixed(1)} mmol/L from ${details[0]}`
           : isDeclined
             ? `Delete ketone check decline from ${details[0]}`
-            : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
+            : isHypoTreatment
+              ? `Delete hypo treatment from ${details[0]}`
+              : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
     );
     del.addEventListener('click', () => deleteEntry(item.id));
     actions.append(del);

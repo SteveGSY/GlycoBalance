@@ -2,6 +2,9 @@
 export const HYPO_TREATMENT_CARBS_G = 15;
 export const HYPO_RECHECK_MS = 15 * 60 * 1000;
 export const HYPO_TIMER_KEY = 'glycobalance_hypo_timer_v1';
+// Same hypo line as calc.js LIMITS.hypoThreshold / TARGET_LOW_MMOL:
+// below 3.9 mmol/L is hypo; 3.9 itself is in range.
+export const HYPO_SHOW_BELOW_MMOL = 3.9;
 
 function storageOrDefault(storage) {
   if (storage) return storage;
@@ -71,4 +74,18 @@ export function formatHypoCountdown(remainingMs) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+/**
+ * The treatment box stays out of the way until it is needed: show it
+ * only for a hypo glucose (entered or Dexcom-filled, both land in the
+ * glucose field), or while a treatment countdown / recheck prompt is
+ * still pending — even if the glucose field is then cleared or rises.
+ * After the timer is dismissed and glucose is back in range it hides.
+ */
+export function shouldShowHypoBox(glucoseMmol, timerStatus = 'none') {
+  if (timerStatus === 'counting' || timerStatus === 'due') return true;
+  const bg = Number(glucoseMmol);
+  return glucoseMmol !== null && glucoseMmol !== '' &&
+    Number.isFinite(bg) && bg > 0 && bg < HYPO_SHOW_BELOW_MMOL;
 }

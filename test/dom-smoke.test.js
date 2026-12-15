@@ -17,6 +17,10 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
   assert.equal(result.setupVisible, true);
   assert.ok(result.quickCarbs > 0);
   assert.deepEqual(result.tabs, { data: true, log: true, settings: true, calc: true });
+  assert.deepEqual(result.hypo, {
+    initialHidden: true, at39Hidden: true, at38Hidden: false,
+    inRangeHidden: true, timerVisibleAfterClear: true, countdownVisible: true
+  });
 });
 
 test('DOM smoke: existing cloud/settings/log state survives init', () => {

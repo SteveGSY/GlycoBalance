@@ -9,7 +9,8 @@ import {
   formatHypoCountdown,
   hypoTimerState,
   loadHypoTimer,
-  saveHypoTimer
+  saveHypoTimer,
+  shouldShowHypoBox
 } from '../src/hypo-timer.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -65,4 +66,31 @@ test('hypo box labels, repeat and recheck actions are present; log type stays se
   assert.match(ui, /type:'hypo-treatment'.*carbs:HYPO_TREATMENT_CARBS_G/s);
   assert.match(ui, /createHypoTimer\(now,entry\.id\)/);
   assert.doesNotMatch(html + ui, /10g fast carbs|another 10g/);
+});
+
+test('hypo box hidden until hypo glucose; timer keeps it visible', () => {
+  assert.equal(shouldShowHypoBox(null), false);
+  assert.equal(shouldShowHypoBox(''), false);
+  assert.equal(shouldShowHypoBox(7.2), false);
+  assert.equal(shouldShowHypoBox(4.0), false);
+  assert.equal(shouldShowHypoBox(3.9), false); // 3.9 is in range
+  assert.equal(shouldShowHypoBox(3.8), true);
+  assert.equal(shouldShowHypoBox(3.5), true);
+  // Countdown / recheck pending: stays even if field cleared or back in range.
+  assert.equal(shouldShowHypoBox(null, 'counting'), true);
+  assert.equal(shouldShowHypoBox(6.5, 'counting'), true);
+  assert.equal(shouldShowHypoBox(null, 'due'), true);
+  assert.equal(shouldShowHypoBox(6.5, 'due'), true);
+  // Dismissed (none) + back in range hides again; still low re-shows.
+  assert.equal(shouldShowHypoBox(6.5, 'none'), false);
+  assert.equal(shouldShowHypoBox(3.6, 'none'), true);
+});
+
+test('hypo box starts hidden in HTML and CSS honours hidden', () => {
+  const html = read('index.html');
+  const css = read('css/app.css');
+  const ui = read('src/ui.js');
+  assert.match(html, /id="hypoBox"[^>]* hidden>/);
+  assert.match(css, /\.hypo-box\[hidden\]\{display:none!important\}/);
+  assert.match(ui, /shouldShowHypoBox\(num\(\$\('bgInput'\)\?\.value\), stateNow\.status\)/);
 });

@@ -528,6 +528,14 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.48.1',
+    summary:
+      'The hypo treatment box now stays hidden until glucose is below 3.9 mmol/L ' +
+      '(a hypo), so it is not in the way the rest of the time. Once treatment is ' +
+      'logged it stays showing for the 15-minute countdown and recheck prompt, ' +
+      'then hides again after you dismiss it and glucose is back in range.'
+  },
+  {
     version: '4.48.0',
     summary:
       'New hypo treatment box: one tap logs a fixed 15g of fast carbs (never dosed for) ' +
