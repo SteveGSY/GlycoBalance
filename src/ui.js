@@ -1496,18 +1496,21 @@ function renderInsightsTab() {
   // Time blocks table.
   const blocksNode = $('insightsBlocks');
   if (blocksNode) {
-    const table = el('table', { className: 'insights-table' });
+    const table = el('table', { className: 'insights-table insights-table--blocks' });
     const head = el('tr');
-    for (const label of ['Time of day', 'Average', 'In range', 'Below', 'Above']) {
+    for (const label of ['Time', 'Avg', 'In', 'Below', 'Above']) {
       head.append(el('th', { textContent: label }));
     }
     table.append(head);
     for (const block of blocks) {
       const tr = el('tr');
-      tr.append(el('td', { textContent: `${block.label} (${block.detail})` }));
+      tr.append(el('td', { className: 'insights-cell-label' }, [
+        el('span', { className: 'insights-block-name', textContent: block.label }),
+        el('span', { className: 'insights-block-detail', textContent: block.detail })
+      ]));
       if (block.stats && block.stats.count >= 24) {
         tr.append(
-          el('td', { textContent: `${block.stats.meanMmol.toFixed(1)} mmol/L` }),
+          el('td', { textContent: block.stats.meanMmol.toFixed(1) }),
           el('td', { textContent: pctText(block.stats.inRangePercent) }),
           el('td', { textContent: pctText(block.stats.belowPercent) }),
           el('td', { textContent: pctText(block.stats.abovePercent) })
@@ -1519,7 +1522,11 @@ function renderInsightsTab() {
       }
       table.append(tr);
     }
-    blocksNode.replaceChildren(table);
+    const note = el('p', {
+      className: 'share-note',
+      textContent: 'Avg is average glucose in mmol/L. In, Below and Above are the share of readings in range (3.9–10.0), below 3.9 and above 10.0 mmol/L.'
+    });
+    blocksNode.replaceChildren(table, note);
   }
 
   // Hypo episodes.
@@ -1564,24 +1571,28 @@ function renderInsightsTab() {
         textContent: 'Weekly trend appears once there are at least two weeks with enough readings.'
       }));
     } else {
-      const table = el('table', { className: 'insights-table' });
+      const table = el('table', { className: 'insights-table insights-table--weekly' });
       const head = el('tr');
-      for (const label of ['Week from', 'In range', 'Average', 'Est. HbA1c (GMI)', 'Days']) {
+      for (const label of ['Week from', 'In', 'Avg', 'GMI', 'Days']) {
         head.append(el('th', { textContent: label }));
       }
       table.append(head);
       for (const week of [...weeks].reverse()) {
         const tr = el('tr');
         tr.append(
-          el('td', { textContent: fmtDate(week.weekStart) }),
+          el('td', { className: 'insights-cell-label', textContent: fmtDate(week.weekStart) }),
           el('td', { textContent: pctText(week.stats.inRangePercent) }),
-          el('td', { textContent: `${week.stats.meanMmol.toFixed(1)} mmol/L` }),
-          el('td', { textContent: `${Math.round(week.stats.gmiMmolMol)} mmol/mol` }),
+          el('td', { textContent: week.stats.meanMmol.toFixed(1) }),
+          el('td', { textContent: String(Math.round(week.stats.gmiMmolMol)) }),
           el('td', { textContent: String(week.daysWithData) })
         );
         table.append(tr);
       }
-      weeklyNode.replaceChildren(table);
+      const note = el('p', {
+        className: 'share-note',
+        textContent: 'In is time in range (3.9–10.0 mmol/L), Avg is average glucose in mmol/L, and GMI is estimated HbA1c in mmol/mol.'
+      });
+      weeklyNode.replaceChildren(table, note);
     }
   }
 

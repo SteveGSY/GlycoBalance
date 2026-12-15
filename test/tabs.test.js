@@ -113,3 +113,22 @@ test('insights tab has period selector and report sections', () => {
   assert.match(ui, /if \(tab === 'insights'\) renderInsightsTab\(\);/);
   assert.match(ui, /from '.\/glucose-insights\.js';/);
 });
+
+test('insights tables cannot overflow their card on a narrow phone', () => {
+  // Stephen reported the Patterns by time card overlapping at the left
+  // edge: every cell was nowrap, so the table's minimum content width
+  // exceeded the card. Fixed layout with column shares caps it.
+  assert.match(css, /\.insights-table \{[^}]*table-layout: fixed;/s);
+  assert.match(css, /\.insights-table \{[^}]*max-width: 100%;/s);
+  assert.match(css, /\.insights-table--blocks td:nth-child\(1\) \{ width: 32%; \}/);
+  assert.match(css, /\.insights-table--weekly td:nth-child\(1\) \{ width: 30%; \}/);
+  assert.match(css, /\.insights-table \.insights-cell-label \{ white-space: normal;/);
+  // Compact headers and unit-free numeric cells keep columns narrow;
+  // units are explained in the note under each table instead.
+  assert.match(ui, /\['Time', 'Avg', 'In', 'Below', 'Above'\]/);
+  assert.match(ui, /\['Week from', 'In', 'Avg', 'GMI', 'Days'\]/);
+  assert.ok(!ui.includes("`${block.stats.meanMmol.toFixed(1)} mmol/L`"), 'no unit in block average cell');
+  // Heatmap fits the card too: no minimum width forcing sideways scroll.
+  assert.match(css, /\.insights-heatmap \{[^}]*table-layout: fixed;/s);
+  assert.ok(!/\.insights-heatmap \{[^}]*min-width/s.test(css), 'heatmap has no min-width');
+});
