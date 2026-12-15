@@ -1,9 +1,12 @@
 # GlycoBalance v4
 
-UK insulin bolus calculator (mmol/L). Offline-first, **local-only** PWA:
-there is no account, no server and no cloud copy — deliberately, so
+UK insulin bolus calculator (mmol/L). Offline-first PWA: local by
+default, with no GlycoBalance account and no GlycoBalance server, so
 there is no server cost and the app is independent of an internet
-connection when used as an installed PWA. Settings, dose history,
+connection when used as an installed PWA. Optional family cloud sync
+(off unless switched on) stores two passphrase-encrypted files in the
+family's own Google Drive; see Family cloud sync below and
+[privacy.html](privacy.html). Settings, dose history,
 quick-carb presets and family-sync bookkeeping live in this browser's
 local storage on this device. Calculating, logging, checking what is
 unsynced and merging an imported sync message all work fully
@@ -11,6 +14,8 @@ offline. The only step that needs a connection is sending the sync
 message itself (e.g. WhatsApp); until then, unsynced entries simply
 wait safely on the device. To move data to another device wholesale,
 export a JSON backup (Settings → Data) and import it there.
+
+GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
 
 ## Disclaimer
 
@@ -188,7 +193,23 @@ to be excluded.
   "Log is synced" state with the last sync/share time. Tapping it
   opens the Sync tab, which holds all family-sync, share and
   import controls.
-- Family sync (Sync tab): the same continuous log on
+- Family cloud sync (Sync tab, optional, off by default): family
+  phones sync automatically through two encrypted files in Google
+  Drive — log/settings and glucose history — encrypted on the phone
+  with a family passphrase (AES-GCM-256, PBKDF2-SHA256) so Google
+  cannot read them. Each person signs in with their own Google
+  account; the app asks only for the drive.file permission (files it
+  created or the user picked). The first phone sets up and shares
+  both files in Drive; other phones Join, pick the shared files,
+  enter the passphrase and check a merge preview. Log entries then
+  merge automatically on app open, after logging, when a connection
+  returns, or via Sync now; settings changes from another phone wait
+  for tick-box review, never applied silently. View-only sharing
+  receives updates without uploading. The Dexcom login travels only
+  if explicitly switched on, encrypted inside the cloud file. The
+  passphrase is never uploaded; a derived key is remembered on each
+  phone and Disconnect wipes it. Sync is on-open, not instant push.
+- Family sync by message (Sync tab): the same continuous log on
   family phones — for example a parent tracking a child who takes
   insulin — synchronised by message, with no server. "Share update
   for family" sends only entries not yet shared from this device

@@ -55,6 +55,35 @@ import {
 } from './familyshare.js';
 import { buildLogSummary } from './share.js';
 import {
+  CLOUD_GLUCOSE_FILE_NAME,
+  CLOUD_MAIN_FILE_NAME,
+  CloudToken,
+  DriveClient,
+  GOOGLE_API_KEY,
+  GOOGLE_APP_ID,
+  GOOGLE_CLIENT_ID,
+  GOOGLE_SCOPE,
+  b64urlEncode,
+  buildCloudGlucosePlaintext,
+  buildCloudMainPlaintext,
+  clearCloudState,
+  cloudStatusText,
+  createCloudFiles,
+  decryptCloudEnvelope,
+  deriveMasterSecret,
+  driveFileLink,
+  encryptCloudEnvelope,
+  joinedCloudState,
+  loadCloudState,
+  newFamilySalt,
+  parseCloudEnvelopeText,
+  passphraseStrength,
+  previewCloudJoin,
+  saveCloudState,
+  syncCloudOnce,
+  validateCloudGlucosePlaintext
+} from './cloudsync.js';
+import {
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_SNOOZE_MS,
   buildVersionCheckUrl,
@@ -214,6 +243,18 @@ let dataChartHours = 24;
 let dataStatsDays = 1;
 let insightsDays = 14;
 let pendingGlookoImport = null;
+// Family cloud sync (optional, off by default): remembered derived
+// key + file IDs under their own storage key; Google token memory-only.
+let cloudState = loadCloudState();
+let cloudToken = new CloudToken();
+let cloudBusy = false;
+let cloudError = null;
+let cloudJoinPreview = null;
+let cloudSyncTimer = null;
+let cloudSettingsRenderedHash = null;
+let googleTokenClient = null;
+let googleTokenResolver = null;
+const googleScriptPromises = {};
 // First-use setup: pending only on a genuinely new device; deferred
 // while the user imports a family share instead (settings arrive
 // with the share, which completes setup).
@@ -297,6 +338,12 @@ function confirmAction({ title, body, okLabel = 'Confirm' }) {
  */
 function queueShareReminder(entry) {
   if (!entry) return;
+  // With cloud sync on, the log uploads by itself — no WhatsApp
+  // reminder needed for this entry.
+  if (cloudState.enabled) {
+    scheduleCloudSync();
+    return;
+  }
   const action = shareReminderAction({
     entryType: entry.type,
     guidanceOpen: guidanceIsOpen(),
@@ -418,7 +465,7 @@ function switchTab(tab) {
     renderSyncStatus();
     renderHistory();
   }
-  if (tab === 'sync') renderSyncStatus();
+  if (tab === 'sync') { renderSyncStatus(); renderCloudSync(); }
   if (tab === 'settings') renderSettings();
 }
 
@@ -617,6 +664,12 @@ function renderDexcomSettingsKeepStatus() {
 function disconnectDexcom() {
   clearDexcomLogin();
   dexcomLogin = null;
+  clearTimeout(cloudSyncTimer);
+  cloudState = clearCloudState();
+  cloudToken.clear();
+  cloudError = null;
+  cloudJoinPreview = null;
+  cloudSettingsRenderedHash = null;
   dexcomReading = null;
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
@@ -2932,6 +2985,7 @@ function persist() {
     toast('Could not save — storage is full or blocked', 'error');
   }
   renderSyncStatus();
+  if (cloudState.enabled && !cloudBusy) scheduleCloudSync(4000);
 }
 
 function persistSync() {
@@ -2978,6 +3032,7 @@ function renderSyncStatus() {
     parts.push('Settings have also changed since the last share.');
   }
   if (node) node.textContent = parts.join(' ');
+  renderCloudSync();
 
   // Slim reminder at the top of the Logbook tab: unsynced count when
   // anything is waiting, calm synced state otherwise. Tapping it
@@ -3157,6 +3212,686 @@ async function shareBackupFile() {
   }
   exportData();
 }
+
+
+/* --------------------------------------------------- family cloud sync */
+
+function persistCloud() {
+  if (!saveCloudState(cloudState)) {
+    toast('Could not save cloud sync state — storage is full or blocked', 'error');
+  }
+  renderCloudSync();
+}
+
+function cloudLocalSnapshot() {
+  return {
+    history: state.history,
+    settings: state.settings,
+    quickCarbs: state.quickCarbs,
+    syncState,
+    glucose: { readings: glucoseHistory.readings, smbg: glucoseHistory.smbg },
+    dexcomLogin
+  };
+}
+
+function applyCloudLocal(merged, info = {}) {
+  state.history = merged.history;
+  syncState.tombstones = merged.syncState.tombstones;
+  if (merged.glucose) {
+    glucoseHistory.readings = merged.glucose.readings;
+    glucoseHistory.smbg = merged.glucose.smbg;
+    persistGlucoseHistory();
+  }
+  if (info.dexcomLogin) {
+    const incoming = info.dexcomLogin;
+    const changed = !dexcomLogin ||
+      dexcomLogin.account !== incoming.account ||
+      dexcomLogin.password !== incoming.password ||
+      dexcomLogin.region !== incoming.region;
+    if (changed) {
+      // Saved to this phone's separate Dexcom key only. Re-sharing /
+      // cloud inclusion stays as this phone already had it.
+      dexcomLogin = {
+        ...incoming,
+        shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
+      };
+      saveDexcomLogin(dexcomLogin);
+      renderDexcomSettings(`Dexcom login received by cloud sync and saved on this phone only (${dexcomLogin.account}).`);
+    }
+  }
+  ketoneRequirement = null;
+  saveState(state);
+  saveSyncState(syncState);
+  renderSettings();
+  renderSlotOptions();
+  renderQuickCarbs();
+  renderHistory();
+  recalculate();
+  renderSyncStatus();
+}
+
+function renderCloudSettingsReview() {
+  const panel = $('cloudSettingsReview');
+  const list = $('cloudSettingsList');
+  if (!panel || !list) return;
+  const pending = cloudState.enabled ? cloudState.pendingSettings : null;
+  panel.hidden = !pending;
+  if (!pending) {
+    cloudSettingsRenderedHash = null;
+    return;
+  }
+  const renderKey = `${pending.hash}:${sharedSettingsHash(state.settings, state.quickCarbs)}`;
+  if (cloudSettingsRenderedHash === renderKey) return;
+  cloudSettingsRenderedHash = renderKey;
+  list.replaceChildren();
+  const diff = diffSharedSettings(state.settings, state.quickCarbs, pending.settings);
+  if (!diff.changes.length) {
+    list.append(el('p', {
+      className: 'share-note',
+      textContent: 'Settings already match — tap OK to clear this notice.'
+    }));
+    return;
+  }
+  for (const change of diff.changes) {
+    const box = el('input', { type: 'checkbox', checked: true });
+    box.dataset.settingId = change.id;
+    box.setAttribute('aria-label', `Accept setting change: ${change.label}`);
+    list.append(el('label', { className: 'sync-setting-change' }, [
+      box,
+      el('span', { textContent: change.label })
+    ]));
+  }
+}
+
+function renderCloudSync() {
+  const status = $('cloudStatus');
+  if (!status) return;
+  const view = cloudStatusText(cloudState, {
+    online: navigator.onLine !== false,
+    signedIn: Boolean(cloudToken.get()),
+    busy: cloudBusy,
+    error: cloudError
+  });
+  status.textContent = view.text;
+  status.className = `share-note cloud-tone-${view.tone}`;
+  const off = $('cloudOffPanel');
+  const on = $('cloudOnPanel');
+  if (off) off.hidden = cloudState.enabled;
+  if (on) on.hidden = !cloudState.enabled;
+  const signIn = $('cloudSignInBtn');
+  if (signIn) signIn.hidden = Boolean(cloudToken.get());
+  const syncNow = $('cloudSyncNowBtn');
+  if (syncNow) {
+    syncNow.disabled = cloudBusy;
+    syncNow.textContent = cloudBusy ? 'Syncing…' : 'Sync now';
+  }
+  const toggle = $('cloudDexcomToggle');
+  if (toggle) toggle.checked = Boolean(cloudState.includeDexcom);
+  const mainLink = $('cloudShareMainLink');
+  if (mainLink) mainLink.href = driveFileLink(cloudState.mainFileId);
+  const glucoseLink = $('cloudShareGlucoseLink');
+  if (glucoseLink) {
+    glucoseLink.href = driveFileLink(cloudState.glucoseFileId);
+    glucoseLink.hidden = !cloudState.glucoseFileId;
+  }
+  const pick = $('cloudPickGlucoseBtn');
+  if (pick) pick.hidden = !cloudState.enabled || Boolean(cloudState.glucoseFileId);
+  renderCloudSettingsReview();
+}
+
+function loadGoogleScript(src) {
+  if (!googleScriptPromises[src]) {
+    googleScriptPromises[src] = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => {
+        delete googleScriptPromises[src];
+        reject(new Error('Could not load Google sign-in. Check the connection and try again.'));
+      };
+      document.head.append(script);
+    });
+  }
+  return googleScriptPromises[src];
+}
+
+async function requestGoogleToken({ interactive = false } = {}) {
+  const existing = cloudToken.get();
+  if (existing) return existing;
+  await loadGoogleScript('https://accounts.google.com/gsi/client');
+  if (!window.google?.accounts?.oauth2) {
+    throw new Error('Google sign-in is not available in this browser.');
+  }
+  if (!googleTokenClient) {
+    googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: GOOGLE_SCOPE,
+      callback: (response) => {
+        const done = googleTokenResolver;
+        googleTokenResolver = null;
+        if (!done) return;
+        if (response && response.access_token) {
+          cloudToken.set(response.access_token, Number(response.expires_in));
+          done.resolve(cloudToken.get());
+        } else {
+          done.reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+        }
+      },
+      error_callback: () => {
+        const done = googleTokenResolver;
+        googleTokenResolver = null;
+        if (done) done.reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+      }
+    });
+  }
+  return new Promise((resolve, reject) => {
+    googleTokenResolver = { resolve, reject };
+    try {
+      googleTokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
+    } catch {
+      googleTokenResolver = null;
+      reject(new Error('Sign in again to sync. Your log on this phone is safe.'));
+    }
+  });
+}
+
+function cloudDrive() {
+  return new DriveClient({ getToken: () => cloudToken.get() });
+}
+
+async function runCloudSync({ interactive = false, announce = false } = {}) {
+  if (!cloudState.enabled || cloudBusy) return false;
+  if (navigator.onLine === false) {
+    cloudState.pending = true;
+    cloudError = null;
+    persistCloud();
+    if (announce) toast('Offline — changes are queued on this phone');
+    return false;
+  }
+  cloudBusy = true;
+  cloudError = null;
+  renderCloudSync();
+  try {
+    try {
+      await requestGoogleToken({ interactive: false });
+    } catch {
+      if (!interactive) throw new Error('Sign in again to sync. Your log on this phone is safe.');
+      await requestGoogleToken({ interactive: true });
+    }
+    const summary = await syncCloudOnce({
+      drive: cloudDrive(),
+      cloudState,
+      getLocal: cloudLocalSnapshot,
+      applyLocal: applyCloudLocal
+    });
+    if (summary.glucoseError) cloudError = summary.glucoseError;
+    persistCloud();
+    if (announce && !summary.glucoseError) {
+      toast(summary.viewOnly
+        ? 'Family updates received (view-only — this phone cannot upload)'
+        : 'Synced with Google Drive');
+    }
+    return true;
+  } catch (error) {
+    if (error && error.code === 'auth') cloudToken.clear();
+    cloudState.pending = true;
+    cloudError = error && error.message ? error.message : 'Cloud sync failed. Changes stay queued on this phone.';
+    persistCloud();
+    if (announce) toast(cloudError, 'error');
+    return false;
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+    renderSyncStatus();
+  }
+}
+
+/** Queue a sync after a local change; never blocks logging. */
+function scheduleCloudSync(delay = 3000) {
+  if (!cloudState.enabled || cloudBusy) return;
+  cloudState.pending = true;
+  saveCloudState(cloudState);
+  renderCloudSync();
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => runCloudSync(), delay);
+}
+
+async function setupCloudSync() {
+  if (cloudBusy) return;
+  try {
+    await requestGoogleToken({ interactive: true });
+  } catch (error) {
+    toast(error.message, 'error');
+    return;
+  }
+  const prompt = await promptPassphrase({
+    title: 'Choose a family passphrase',
+    body:
+      'Family phones need this passphrase to join. It encrypts the sync files ' +
+      'so Google cannot read them, and it is remembered on each phone after joining. ' +
+      'Share it with family separately. If it is forgotten, the cloud copy cannot be ' +
+      'unlocked — phones keep their own data and sync can be reset with a new passphrase.',
+    confirm: true,
+    okLabel: 'Create encrypted sync files',
+    validate: (passphrase) => {
+      const strength = passphraseStrength(passphrase);
+      return strength.ok ? null : strength.label;
+    }
+  });
+  if (prompt.action !== 'ok') return;
+  cloudBusy = true;
+  cloudError = null;
+  renderCloudSync();
+  try {
+    cloudState = await createCloudFiles({
+      drive: cloudDrive(),
+      passphrase: prompt.passphrase,
+      local: cloudLocalSnapshot(),
+      includeDexcom: false
+    });
+    persistCloud();
+    toast('Cloud sync is on. Share both files in Drive with family, then they tap Join.');
+    switchTab('sync');
+  } catch (error) {
+    if (error && error.code === 'auth') cloudToken.clear();
+    toast(error && error.message ? error.message : 'Cloud sync setup failed.', 'error');
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+  }
+}
+
+async function pickDriveFiles({ multi = true } = {}) {
+  await requestGoogleToken({ interactive: true });
+  await loadGoogleScript('https://apis.google.com/js/api.js');
+  await new Promise((resolve, reject) => {
+    window.gapi.load('picker', { callback: resolve, onerror: reject });
+  });
+  const token = cloudToken.get();
+  if (!token || !window.google?.picker) {
+    throw new Error('Google file picker is not available. Sign in again and try again.');
+  }
+  return new Promise((resolve) => {
+    const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+      .setMimeTypes('application/json')
+      .setSelectFolderEnabled(false)
+      .setOwnedByMe(false)
+      .setQuery('GlycoBalance');
+    const builder = new window.google.picker.PickerBuilder()
+      .addView(view)
+      .setOAuthToken(token)
+      .setDeveloperKey(GOOGLE_API_KEY)
+      .setAppId(GOOGLE_APP_ID)
+      .setTitle(multi ? 'Pick both GlycoBalance sync files' : 'Pick the glucose history file')
+      .setCallback((data) => {
+        if (data.action === window.google.picker.Action.PICKED) {
+          resolve((data.docs || []).map((doc) => ({ id: doc.id, name: doc.name || '' })));
+        } else if (data.action === window.google.picker.Action.CANCEL) {
+          resolve([]);
+        }
+      });
+    if (multi) builder.enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED);
+    builder.build().setVisible(true);
+  });
+}
+
+function identifyPickedFiles(docs) {
+  let main = docs.find((d) => d.name === CLOUD_MAIN_FILE_NAME) || null;
+  let glucose = docs.find((d) => d.name === CLOUD_GLUCOSE_FILE_NAME) || null;
+  if (!main && docs.length) {
+    main = docs.find((d) => d !== glucose) || null;
+  }
+  if (!glucose && docs.length > 1) {
+    glucose = docs.find((d) => d !== main) || null;
+  }
+  return { main, glucose };
+}
+
+async function joinCloudSync() {
+  if (cloudBusy) return;
+  let docs;
+  try {
+    docs = await pickDriveFiles({ multi: true });
+  } catch (error) {
+    toast(error && error.message ? error.message : 'Could not open the Google file picker.', 'error');
+    return;
+  }
+  if (!docs.length) return;
+  const { main, glucose } = identifyPickedFiles(docs);
+  if (!main) {
+    toast(`Pick the file named “${CLOUD_MAIN_FILE_NAME}”.`, 'error');
+    return;
+  }
+  let preview = null;
+  const prompt = await promptPassphrase({
+    title: 'Enter the family passphrase',
+    body:
+      'This unlocks the encrypted family sync file on this phone. ' +
+      'Nothing merges until you check the preview and tap Merge.',
+    okLabel: 'Unlock and preview',
+    validate: async (passphrase) => {
+      try {
+        preview = await previewCloudJoin({
+          drive: cloudDrive(),
+          mainFileId: main.id,
+          passphrase
+        });
+        return null;
+      } catch (error) {
+        if (error && error.code === 'auth') cloudToken.clear();
+        return error && error.message ? error.message : 'That passphrase did not unlock it.';
+      }
+    }
+  });
+  if (prompt.action !== 'ok' || !preview) return;
+  let glucoseFile = glucose;
+  if (glucoseFile) {
+    try {
+      const drive = cloudDrive();
+      const envelope = parseCloudEnvelopeText(await drive.downloadText(glucoseFile.id), 'glucose');
+      validateCloudGlucosePlaintext(await decryptCloudEnvelope(envelope, preview.masterSecret));
+    } catch {
+      toast('That glucose file could not be unlocked — joining without it. Pick it later from the cloud sync card.', 'error');
+      glucoseFile = null;
+    }
+  }
+  const plan = planSyncMerge(state.history, preview.incoming.share, syncState.tombstones);
+  cloudJoinPreview = { ...preview, mainFileId: main.id, glucoseFileId: glucoseFile ? glucoseFile.id : null, plan };
+  setText(
+    'cloudJoinBody',
+    `${plan.added} new ${plan.added === 1 ? 'entry' : 'entries'}, ` +
+      `${plan.updated} updated/deleted, ${plan.duplicates} already present. ` +
+      (glucoseFile
+        ? 'Glucose history file picked too — Data and Insights will match family. '
+        : 'No glucose history file picked — you can pick it later from this card. ') +
+      (preview.meta.canEdit
+        ? 'This phone will be able to upload its own logs.'
+        : 'This is view-only access — this phone can receive updates but cannot upload.')
+  );
+  const list = $('cloudJoinSettingsList');
+  if (list) {
+    list.replaceChildren();
+    const diff = diffSharedSettings(state.settings, state.quickCarbs, preview.incoming.share.settings);
+    if (!diff.changes.length) {
+      list.append(el('p', { className: 'share-note', textContent: 'Settings already match.' }));
+    }
+    for (const change of diff.changes) {
+      const box = el('input', { type: 'checkbox', checked: true });
+      box.dataset.settingId = change.id;
+      box.setAttribute('aria-label', `Accept setting change: ${change.label}`);
+      list.append(el('label', { className: 'sync-setting-change' }, [
+        box,
+        el('span', { textContent: change.label })
+      ]));
+    }
+  }
+  const dexcomRow = $('cloudJoinDexcomRow');
+  if (dexcomRow) dexcomRow.hidden = !preview.incoming.dexcom;
+  const accept = $('cloudJoinDexcomAccept');
+  if (accept) accept.checked = true;
+  const panel = $('cloudJoinPreview');
+  if (panel) panel.hidden = false;
+  panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('cloudJoinTitle')?.focus({ preventScroll: true });
+}
+
+async function mergeCloudJoin() {
+  if (!cloudJoinPreview || cloudBusy) return;
+  const preview = cloudJoinPreview;
+  const share = preview.incoming.share;
+  const fresh = planSyncMerge(state.history, share, syncState.tombstones);
+  state.history = fresh.merged;
+  syncState.tombstones = fresh.tombstones;
+  const acceptedIds = [
+    ...document.querySelectorAll('#cloudJoinSettingsList input[type="checkbox"]:checked')
+  ].map((box) => box.dataset.settingId);
+  const applied = applySharedSettings(state.settings, state.quickCarbs, share.settings, acceptedIds);
+  state.settings = applied.settings;
+  state.quickCarbs = applied.quickCarbs;
+  const resultHash = sharedSettingsHash(state.settings, state.quickCarbs);
+  cloudState = joinedCloudState({
+    mainFileId: preview.mainFileId,
+    glucoseFileId: preview.glucoseFileId,
+    envelope: preview.envelope,
+    masterSecret: preview.masterSecret,
+    canEdit: preview.meta.canEdit,
+    settingsBaseHash: resultHash === share.settingsHash ? share.settingsHash : null
+  });
+  if (resultHash !== share.settingsHash) {
+    cloudState.settingsRejectedHash = share.settingsHash;
+    cloudState.settingsRejectedLocalHash = resultHash;
+  }
+  if (preview.incoming.dexcom && $('cloudJoinDexcomAccept')?.checked) {
+    dexcomLogin = {
+      ...preview.incoming.dexcom,
+      shareLogin: Boolean(dexcomLogin && dexcomLogin.shareLogin)
+    };
+    saveDexcomLogin(dexcomLogin);
+    renderDexcomSettings(`Dexcom login saved on this phone only (${dexcomLogin.account}).`);
+  }
+  cloudJoinPreview = null;
+  const panel = $('cloudJoinPreview');
+  if (panel) panel.hidden = true;
+  ketoneRequirement = null;
+  saveState(state);
+  saveSyncState(syncState);
+  persistCloud();
+  renderSettings();
+  renderSlotOptions();
+  renderQuickCarbs();
+  renderHistory();
+  recalculate();
+  toast(`Joined family cloud sync: ${fresh.added} added, ${fresh.updated} updated/deleted.`);
+  if (setupPending && resultHash === share.settingsHash) {
+    markSetupCompleted();
+    switchTab('calc');
+  }
+  runCloudSync({ announce: false });
+}
+
+async function applyCloudSettingsReview() {
+  const pending = cloudState.pendingSettings;
+  if (!pending) return;
+  const acceptedIds = [
+    ...document.querySelectorAll('#cloudSettingsList input[type="checkbox"]:checked')
+  ].map((box) => box.dataset.settingId);
+  const applied = applySharedSettings(state.settings, state.quickCarbs, pending.settings, acceptedIds);
+  state.settings = applied.settings;
+  state.quickCarbs = applied.quickCarbs;
+  const resultHash = sharedSettingsHash(state.settings, state.quickCarbs);
+  if (resultHash === pending.hash) {
+    cloudState.settingsBaseHash = pending.hash;
+    cloudState.settingsRejectedHash = null;
+    cloudState.settingsRejectedLocalHash = null;
+  } else {
+    cloudState.settingsRejectedHash = pending.hash;
+    cloudState.settingsRejectedLocalHash = resultHash;
+  }
+  cloudState.pendingSettings = null;
+  cloudSettingsRenderedHash = null;
+  cloudState.pending = true;
+  saveState(state);
+  persistCloud();
+  renderSettings();
+  renderSlotOptions();
+  renderQuickCarbs();
+  recalculate();
+  toast('Settings review saved');
+  runCloudSync();
+}
+
+async function changeCloudPassphrase() {
+  if (!cloudState.enabled || cloudBusy) return;
+  if (!cloudState.canEdit) {
+    toast('This phone has view-only access. The file owner must change the passphrase.', 'error');
+    return;
+  }
+  const ok = await confirmAction({
+    title: 'Change the family passphrase?',
+    body:
+      'The cloud files will be re-encrypted with the new passphrase. Every other ' +
+      'family phone must disconnect and join again with the new passphrase. ' +
+      'Anyone removed from sharing keeps whatever is already on their phone.',
+    okLabel: 'Change passphrase'
+  });
+  if (!ok) return;
+  const prompt = await promptPassphrase({
+    title: 'Choose the new family passphrase',
+    body: 'Share it with family separately. It is remembered on this phone after the change.',
+    confirm: true,
+    okLabel: 'Re-encrypt cloud files',
+    validate: (passphrase) => {
+      const strength = passphraseStrength(passphrase);
+      return strength.ok ? null : strength.label;
+    }
+  });
+  if (prompt.action !== 'ok') return;
+  // Merge the latest cloud data first, under the old key.
+  if (!(await runCloudSync({ interactive: true }))) return;
+  if (cloudState.pendingSettings) {
+    toast('Review the settings change from another phone first, then change the passphrase.', 'error');
+    return;
+  }
+  cloudBusy = true;
+  renderCloudSync();
+  try {
+    const familySalt = newFamilySalt();
+    const masterSecret = await deriveMasterSecret(prompt.passphrase, familySalt);
+    const local = cloudLocalSnapshot();
+    const drive = cloudDrive();
+    if (cloudState.glucoseFileId) {
+      const glucoseEnvelope = await encryptCloudEnvelope({
+        kind: 'glucose',
+        plaintext: buildCloudGlucosePlaintext(local.glucose, { deviceId: syncState.deviceId }),
+        masterSecret,
+        familySalt,
+        deviceId: syncState.deviceId,
+        revision: cloudState.lastRevision + 1
+      });
+      await drive.updateFile(cloudState.glucoseFileId, JSON.stringify(glucoseEnvelope));
+    }
+    const built = buildCloudMainPlaintext(local, {
+      dexcomLogin: cloudState.includeDexcom ? dexcomLogin : null,
+      glucoseFileId: cloudState.glucoseFileId
+    });
+    const mainEnvelope = await encryptCloudEnvelope({
+      kind: 'main',
+      plaintext: built.plaintext,
+      masterSecret,
+      familySalt,
+      deviceId: syncState.deviceId,
+      revision: cloudState.lastRevision + 1
+    });
+    await drive.updateFile(cloudState.mainFileId, JSON.stringify(mainEnvelope));
+    cloudState.familySalt = familySalt;
+    cloudState.masterKey = b64urlEncode(masterSecret);
+    cloudState.settingsBaseHash = built.settingsHash;
+    cloudState.pendingSettings = null;
+    cloudState.pending = false;
+    cloudState.lastSyncedAt = Date.now();
+    cloudError = null;
+    persistCloud();
+    toast('Passphrase changed. Family phones must join again with the new passphrase.');
+  } catch (error) {
+    if (error && error.code === 'auth') cloudToken.clear();
+    cloudError = error && error.message ? error.message : 'Passphrase change failed.';
+    persistCloud();
+    toast(cloudError, 'error');
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+  }
+}
+
+async function disconnectCloudSync() {
+  if (!cloudState.enabled) return;
+  const ok = await confirmAction({
+    title: 'Disconnect cloud sync on this phone?',
+    body:
+      'The remembered passphrase key and file links will be wiped from this phone. ' +
+      'Your log, settings and glucose history stay here, and the encrypted files ' +
+      'stay in Google Drive for family. You can join again later with the passphrase.',
+    okLabel: 'Disconnect'
+  });
+  if (!ok) return;
+  clearTimeout(cloudSyncTimer);
+  cloudState = clearCloudState();
+  cloudToken.clear();
+  cloudError = null;
+  cloudJoinPreview = null;
+  cloudSettingsRenderedHash = null;
+  const panel = $('cloudJoinPreview');
+  if (panel) panel.hidden = true;
+  renderCloudSync();
+  toast('Cloud sync disconnected on this phone');
+}
+
+function bindCloudSync() {
+  $('cloudSetupBtn')?.addEventListener('click', setupCloudSync);
+  $('cloudJoinBtn')?.addEventListener('click', joinCloudSync);
+  $('cloudSyncNowBtn')?.addEventListener('click', () => runCloudSync({ interactive: true, announce: true }));
+  $('cloudSignInBtn')?.addEventListener('click', async () => {
+    try {
+      await requestGoogleToken({ interactive: true });
+      cloudError = null;
+      renderCloudSync();
+      runCloudSync({ announce: true });
+    } catch (error) {
+      cloudError = error.message;
+      renderCloudSync();
+    }
+  });
+  $('cloudSettingsAcceptAll')?.addEventListener('click', () => {
+    document.querySelectorAll('#cloudSettingsList input[type="checkbox"]')
+      .forEach((box) => { box.checked = true; });
+  });
+  $('cloudSettingsAcceptNone')?.addEventListener('click', () => {
+    document.querySelectorAll('#cloudSettingsList input[type="checkbox"]')
+      .forEach((box) => { box.checked = false; });
+  });
+  $('cloudSettingsApplyBtn')?.addEventListener('click', applyCloudSettingsReview);
+  $('cloudDexcomToggle')?.addEventListener('change', () => {
+    const toggle = $('cloudDexcomToggle');
+    if (toggle?.checked && !dexcomLogin) {
+      toggle.checked = false;
+      toast('Connect Dexcom in Settings first, then switch this on.', 'error');
+      return;
+    }
+    cloudState.includeDexcom = Boolean(toggle?.checked);
+    cloudState.removeDexcom = !cloudState.includeDexcom;
+    persistCloud();
+    toast(cloudState.includeDexcom
+      ? 'Dexcom login will be included, encrypted, in cloud sync.'
+      : 'Dexcom login will be removed from cloud sync on the next sync.');
+    scheduleCloudSync(1000);
+  });
+  $('cloudPickGlucoseBtn')?.addEventListener('click', async () => {
+    try {
+      const docs = await pickDriveFiles({ multi: false });
+      if (!docs.length) return;
+      cloudState.glucoseFileId = docs[0].id;
+      persistCloud();
+      runCloudSync({ announce: true });
+    } catch (error) {
+      toast(error && error.message ? error.message : 'Could not pick the glucose file.', 'error');
+    }
+  });
+  $('cloudChangePassBtn')?.addEventListener('click', changeCloudPassphrase);
+  $('cloudDisconnectBtn')?.addEventListener('click', disconnectCloudSync);
+  $('cloudJoinMergeBtn')?.addEventListener('click', mergeCloudJoin);
+  $('cloudJoinCancelBtn')?.addEventListener('click', () => {
+    cloudJoinPreview = null;
+    const panel = $('cloudJoinPreview');
+    if (panel) panel.hidden = true;
+  });
+  window.addEventListener('online', () => {
+    renderCloudSync();
+    if (cloudState.enabled) scheduleCloudSync(1000);
+  });
+  window.addEventListener('offline', renderCloudSync);
+}
+
 
 /* ----------------------------------------------------- family sync merge */
 
@@ -3543,6 +4278,12 @@ async function clearAll() {
   clearInstallState();
   clearDexcomLogin();
   dexcomLogin = null;
+  clearTimeout(cloudSyncTimer);
+  cloudState = clearCloudState();
+  cloudToken.clear();
+  cloudError = null;
+  cloudJoinPreview = null;
+  cloudSettingsRenderedHash = null;
   dexcomReading = null;
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
@@ -4710,6 +5451,7 @@ function init() {
   bindDataTab();
   bindInsightsTab();
   bindSettings();
+  bindCloudSync();
   bindSetup();
   bindDisclaimer();
   renderDisclaimerText();
@@ -4719,6 +5461,7 @@ function init() {
   renderQuickCarbs();
   renderDexcomSettings();
   renderSyncStatus();
+  renderCloudSync();
   renderHistory();
   updateIOBDisplay();
 
@@ -4767,6 +5510,11 @@ function init() {
   // install) and the share-target preview own focus when they open.
   if (plan.focusTop && !anyOverlayOpen()) focusAppTop();
 
+  // App-open cloud sync trigger: silent sign-in attempt only, never
+  // a popup on load. Failure just shows "Sign in again to sync".
+  if (cloudState.enabled) {
+    cloudSyncTimer = setTimeout(() => runCloudSync(), 1500);
+  }
   window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

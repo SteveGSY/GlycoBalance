@@ -663,6 +663,30 @@ export function buildSyncShareMessage(history, settings, syncState, options = {}
   };
 }
 
+/** Full-log compact payload for encrypted cloud sync (no message text). */
+export function buildFullSyncPayload(history, settings, syncState, options = {}) {
+  const now = finite(options.now) ?? Date.now();
+  const canonicalSettings = canonicalSharedSettings(settings, options.quickCarbs);
+  const settingsHash = shareHash(JSON.stringify(canonicalSettings));
+  const all = (Array.isArray(history) ? history : [])
+    .filter((e) => validSenderEntry(e) && e.timestamp <= now)
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const tombstones = ((syncState && syncState.tombstones) || []).filter((t) => t && t.id);
+  const payload = compactPayload(all, tombstones, {
+    app: typeof options.appVersion === 'string' ? options.appVersion : APP_VERSION,
+    at: now,
+    dev: typeof (syncState && syncState.deviceId) === 'string' ? syncState.deviceId.slice(0, 64) : 'unknown',
+    full: true,
+    total: all.length,
+    latest: all.length ? all[0].timestamp : null,
+    dia: canonicalSettings.dia,
+    target: canonicalSettings.targetBg,
+    settings: canonicalSettings,
+    settingsHash
+  });
+  return { payload, settingsHash, entries: all, tombstones };
+}
+
 /* ------------------------------------------------------------ validating */
 
 function fail(message) {
@@ -699,6 +723,12 @@ function checkId(value) {
  */
 export function validateSyncPayload(payload, options = {}) {
   const now = finite(options.now) ?? Date.now();
+  // Cloud sync reuses this validation for its encrypted payload, but
+  // a cloud file may legitimately be older than a WhatsApp share and
+  // hold a longer log, so those two limits are options there. Every
+  // other strict check is identical.
+  const maxAgeMs = options.maxAgeMs === null ? null : (finite(options.maxAgeMs) ?? MAX_IMPORT_AGE_MS);
+  const maxEntries = Number.isInteger(options.maxEntries) ? options.maxEntries : MAX_PAYLOAD_ENTRIES;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     fail('That shared message could not be read.');
   }
@@ -719,7 +749,7 @@ export function validateSyncPayload(payload, options = {}) {
   if (sharedAt > now + MAX_FUTURE_MS) {
     fail('That share is dated in the future — check this phone’s clock, or ask for a fresh share.');
   }
-  if (now - sharedAt > MAX_IMPORT_AGE_MS) {
+  if (maxAgeMs !== null && now - sharedAt > maxAgeMs) {
     fail('That share is too old to import — ask for a fresh share.');
   }
   if (typeof payload.dev !== 'string' || !payload.dev || payload.dev.length > 64) {
@@ -764,10 +794,10 @@ export function validateSyncPayload(payload, options = {}) {
   const windows = checkNames(payload.w, 'slot names');
   const devices = checkNames(payload.d, 'device list');
 
-  if (!Array.isArray(payload.e) || payload.e.length > MAX_PAYLOAD_ENTRIES) {
+  if (!Array.isArray(payload.e) || payload.e.length > maxEntries) {
     fail('Shared data has an invalid number of entries.');
   }
-  if (!Array.isArray(payload.del) || payload.del.length > MAX_PAYLOAD_ENTRIES) {
+  if (!Array.isArray(payload.del) || payload.del.length > maxEntries) {
     fail('Shared data has an invalid number of deletions.');
   }
   if (!payload.e.length && !payload.del.length && payload.v === 1) {

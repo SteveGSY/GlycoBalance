@@ -2194,3 +2194,23 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
 .insights-heatmap .heat-ok { background: color-mix(in srgb, var(--status-in-range-text) 45%, var(--amber)); }
 .insights-heatmap .heat-high { background: var(--status-high-text); }
 .insights-heatmap .heat-very-high { background: color-mix(in srgb, var(--status-high-text) 70%, var(--status-hypo-text)); }
+
+/* Family cloud sync (Google Drive, optional) */
+#cloudStatus { font-weight: 600; }
+#cloudStatus.cloud-tone-synced { color: var(--status-in-range-text); }
+#cloudStatus.cloud-tone-pending,
+#cloudStatus.cloud-tone-busy { color: var(--status-below-target-text); }
+#cloudStatus.cloud-tone-error { color: var(--status-hypo-text); }
+.cloud-link-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+#cloudSyncCard .btn-primary,
+#cloudSyncCard .btn-secondary { width: 100%; }
+#cloudSyncCard .grid-2 .btn-primary,
+#cloudSyncCard .grid-2 .btn-secondary { width: auto; }

@@ -367,9 +367,11 @@ test('preview UI: tick boxes only for settings, all ticked, OK wording', () => {
   assert.match(html, /id="syncSettingsAcceptAll"[^>]*>Accept all</);
   assert.match(html, /id="syncSettingsAcceptNone"[^>]*>Accept none</);
   assert.match(html, /id="syncMergeBtn"[^>]*>OK — merge log and settings</);
-  // Checkboxes are created only in the settings review, checked=true.
+  // Checkboxes are created only in settings reviews (message preview,
+  // cloud settings review, cloud join preview), always checked=true.
   const checkboxCreations = ui.match(/type: 'checkbox'/g) || [];
-  assert.equal(checkboxCreations.length, 1);
+  assert.equal(checkboxCreations.length, 3);
+  assert.equal((ui.match(/type: 'checkbox', checked: true/g) || []).length, 3);
   assert.match(ui, /el\('input', \{ type: 'checkbox', checked: true \}\)/);
   assert.match(ui, /dataset\.settingId = change\.id/);
   assert.match(ui, /all ticked to start, so OK imports/);

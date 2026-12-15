@@ -177,7 +177,7 @@ function normalizeHistory(list) {
  * never carry credentials even if state is ever polluted with one.
  */
 export function buildExport(state, exportedAt = new Date().toISOString()) {
-  const { sync, deletedIds, dexcom, ...rest } = state || {};
+  const { sync, deletedIds, dexcom, cloud, cloudsync, google, ...rest } = state || {};
   if (rest.settings && typeof rest.settings === 'object' && 'dexcom' in rest.settings) {
     const { dexcom: _settingsDexcom, ...settings } = rest.settings;
     rest.settings = settings;

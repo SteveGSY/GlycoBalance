@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GlycoBalance — UK insulin bolus calculator</title>
-  <meta name="description" content="Offline-first, local-only UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this device." />
+  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this device unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#070c16" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -64,7 +64,7 @@
             <span class="local-dot"></span>
             <span>Saved on this device</span>
           </span>
-          <span class="local-pill" id="appVersion" title="App version">v4.36.1
+          <span class="local-pill" id="appVersion" title="App version">v4.37.0
           </span>
         </div>
       </div>
@@ -375,9 +375,68 @@
 
     <!-- Sync ------------------------------------------------------------- -->
     <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
+      <div class="card" id="cloudSyncCard">
+        <div class="card-title">
+          <span>Family cloud sync</span>
+        </div>
+        <p class="share-note" id="cloudStatus" role="status"></p>
+        <div id="cloudOffPanel">
+          <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
+          <button type="button" class="btn-primary" id="cloudSetupBtn">Set up cloud sync on this phone</button>
+          <p class="share-note">First phone: sign in with Google and choose a family passphrase (at least 10 characters). GlycoBalance creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
+          <button type="button" class="btn-secondary" id="cloudJoinBtn">Join family cloud sync</button>
+          <p class="share-note">Other phones: sign in with your own Google account, pick the shared GlycoBalance files, then enter the family passphrase. You will see a preview before anything merges. <a href="privacy.html">Privacy</a></p>
+        </div>
+        <div id="cloudOnPanel" hidden>
+          <div class="grid-2">
+            <button type="button" class="btn-primary" id="cloudSyncNowBtn">Sync now</button>
+            <button type="button" class="btn-secondary" id="cloudSignInBtn">Sign in with Google</button>
+          </div>
+          <div class="sync-preview" id="cloudSettingsReview" hidden>
+            <div class="card-title card-title--spaced"><span>Settings changed on another phone</span></div>
+            <p class="share-note">Log entries have merged automatically. These settings need your review — all ticked to start, so OK applies them together. Untick any you do not want.</p>
+            <div class="grid-2">
+              <button type="button" class="btn-secondary" id="cloudSettingsAcceptAll">Accept all</button>
+              <button type="button" class="btn-secondary" id="cloudSettingsAcceptNone">Accept none</button>
+            </div>
+            <div id="cloudSettingsList"></div>
+            <button type="button" class="btn-primary" id="cloudSettingsApplyBtn">OK — apply ticked settings</button>
+          </div>
+          <label class="sync-setting-change dexcom-share-toggle">
+            <input type="checkbox" id="cloudDexcomToggle" />
+            <span>Include Dexcom login in cloud sync (encrypted)</span>
+          </label>
+          <p class="share-note">Off unless you switch it on. The Dexcom publisher password gives full control of the Dexcom account, not just glucose viewing — only include it if family need it, and keep the family passphrase private. It is only ever inside the encrypted cloud file, never in backups or exports.</p>
+          <p class="share-note" id="cloudShareNote">To add family: open the sync files in Google Drive and share both with each person's own Google account (edit access to upload, view-only to just receive). To remove someone, unshare the files and change the family passphrase — they keep whatever is already on their phone.</p>
+          <div class="grid-2">
+            <a class="btn-secondary cloud-link-btn" id="cloudShareMainLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share log file in Drive</a>
+            <a class="btn-secondary cloud-link-btn" id="cloudShareGlucoseLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share glucose file in Drive</a>
+          </div>
+          <button type="button" class="btn-secondary" id="cloudPickGlucoseBtn" hidden>Pick glucose history file</button>
+          <div class="grid-2">
+            <button type="button" class="btn-secondary" id="cloudChangePassBtn">Change family passphrase</button>
+            <button type="button" class="btn-secondary text-danger" id="cloudDisconnectBtn">Disconnect cloud sync</button>
+          </div>
+          <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here. <a href="privacy.html">Privacy</a></p>
+        </div>
+        <div class="sync-preview" id="cloudJoinPreview" hidden>
+          <div class="card-title card-title--spaced"><span id="cloudJoinTitle" tabindex="-1">Join preview</span></div>
+          <p class="share-note" id="cloudJoinBody"></p>
+          <div id="cloudJoinSettingsList"></div>
+          <label class="sync-setting-change" id="cloudJoinDexcomRow" hidden>
+            <input type="checkbox" id="cloudJoinDexcomAccept" checked />
+            <span>Dexcom login included (encrypted) — save it on this phone</span>
+          </label>
+          <div class="grid-2">
+            <button type="button" class="btn-primary" id="cloudJoinMergeBtn">OK — merge and join</button>
+            <button type="button" class="btn-secondary" id="cloudJoinCancelBtn">Cancel</button>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-title">
-          <span>Family sync</span>
+          <span>Family sync by message</span>
         </div>
         <p class="share-note" id="syncStatus" role="status"></p>
         <div class="share-log">
@@ -559,7 +618,7 @@
       <div class="card">
         <div class="card-title"><span>Install as an app</span></div>
         <div class="pwa-box" id="settingsInstallBox">
-          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device either way — there is no account and no server.</p>
+          <p id="settingsInstallText" class="note-text">Installing gives GlycoBalance its own Home Screen icon, full-screen use and reliable offline access. Your data stays on this device unless you switch on optional encrypted family cloud sync — there is no GlycoBalance account and no GlycoBalance server.</p>
           <ol class="install-steps" id="settingsInstallSteps"></ol>
           <button type="button" class="btn-secondary" id="settingsInstallBtn" hidden>Install GlycoBalance</button>
           <p class="share-note" id="settingsInstallNote"></p>
@@ -570,12 +629,14 @@
         <div class="card-title"><span>About &amp; disclaimer</span></div>
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
+        <p class="share-note"><a href="privacy.html">Privacy — what stays on this phone and what optional sync sends</a></p>
+        <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.36.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.37.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this device.</p>
           <button type="button" class="btn-secondary" id="checkUpdatesBtn">Check for updates</button>
@@ -849,7 +910,7 @@
     <div class="install-card">
       <p class="install-eyebrow">Welcome to GlycoBalance</p>
       <h2 class="install-title" id="installTitle" tabindex="-1">Install GlycoBalance as an app</h2>
-      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this device. There is no account, no server and nothing to pay for.</p>
+      <p class="install-intro" id="installIntro">Installing puts GlycoBalance on your Home Screen as a proper app: full-screen, works offline with no internet connection, and your data stays on this device unless you switch on optional encrypted family cloud sync. There is no GlycoBalance account, no GlycoBalance server and nothing to pay for.</p>
       <ol class="install-steps" id="installSteps"></ol>
       <p class="install-note" id="installNote"></p>
       <div class="install-actions">
