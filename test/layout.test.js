@@ -152,3 +152,18 @@ test('bottom tab pill stays inside screen edge (v4.47.1)', () => {
     assert.ok(col > 50, `${w}px column ${col}`);
   }
 });
+
+test('balance band + dose poster (v4.52.0)', () => {
+  const stage2 = css.slice(css.indexOf('19. Balance-line identity stage 2'));
+  assert.match(html, /id="balanceBand" aria-hidden="true"/);
+  assert.match(html, /In range 3\.9–10\.0/);
+  assert.match(stage2, /\.balance-band-dot \{[^}]*transition: left 0\.45s/s);
+  assert.match(stage2, /prefers-reduced-motion: reduce\) \{\s*\.balance-band-dot \{ transition: none; \}/);
+  assert.match(stage2, /\.dose-hero \{[^}]*background: var\(--ink\);[^}]*border-top: 6px solid var\(--mint\);/s);
+  assert.match(stage2, /\.dose-hero\.hypo \{ background: var\(--status-hypo-bg\);/);
+  assert.match(stage2, /\.dose-hero\.ketone \{ background: var\(--status-ketone-bg\);/);
+  assert.match(stage2, /\.dose-hero-value \{[^}]*font-family: var\(--mono\);/s);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /function renderBalanceBand\(bg, cls\)/);
+  assert.match(ui, /Nothing on board/);
+});

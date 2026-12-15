@@ -534,6 +534,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.52.0',
+    summary:
+      'New balance-line look, part 2: the Calc page now shows your glucose as a dot settling on the balance band, the dose is a big ink poster with its working underneath, and inputs sit in tidy editorial rows. Steady, a bit high, nothing on board — plainer words, same safety wording and dose maths.'
+  },
+  {
     version: '4.51.0',
     summary:
       'New balance-line look, part 1: paper and ink-teal colours with one mint accent, lowercase glyco balance wordmark with the balance line and dot, and calm monochrome tabs. Nothing about doses, safety wording or sync has changed.'

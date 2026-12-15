@@ -44,7 +44,7 @@ export function alertForResult(result, bg, dia) {
       }
       return {
         cls: 'high',
-        title: `Over target — ${reading}`,
+        title: `A bit high — over target — ${reading}`,
         sub: `+${over} mmol/L over your ${target} target · correction included, minus insulin on board.`
       };
     }
@@ -66,7 +66,7 @@ export function alertForResult(result, bg, dia) {
     case 'in-range':
       return {
         cls: 'in-range',
-        title: `In target — ${reading}`,
+        title: `Steady — in target — ${reading}`,
         sub: `Meal bolus only · target ${target} mmol/L`
       };
     default:

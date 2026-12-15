@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
-const glass = css.slice(css.indexOf('/* 14. Prominent card titles'));
+const glass = css.slice(css.indexOf('/* 14. Prominent card titles'), css.indexOf('18. Balance-line identity'));
 
 test('glass: card titles are prominent with an accent bar', () => {
   assert.ok(glass.length > 0, 'glass section exists');

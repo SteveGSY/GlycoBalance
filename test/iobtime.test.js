@@ -115,5 +115,5 @@ test('IOB card markup has summary timing and collapsible per-dose list', () => {
   assert.match(html, /id="iobTimingCell"/);
   assert.match(ui, /All finished in/);
   assert.match(ui, /active for/);
-  assert.match(ui, /No insulin on board/);
+  assert.match(ui, /Nothing on board/);
 });

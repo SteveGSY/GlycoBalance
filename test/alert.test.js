@@ -34,14 +34,14 @@ test('at target still says in target', () => {
   const result = calculateBolus({ bg: 5.5, carbs: 60 }, settings);
   const alert = alertForResult(result, 5.5, settings.dia);
   assert.equal(alert.cls, 'in-range');
-  assert.match(alert.title, /^In target — 5\.5 mmol\/L$/);
+  assert.match(alert.title, /^Steady — in target — 5\.5 mmol\/L$/);
 });
 
 test('over target says over target and how far over', () => {
   const result = calculateBolus({ bg: 9.0, carbs: 60 }, settings);
   const alert = alertForResult(result, 9.0, settings.dia);
   assert.equal(alert.cls, 'high');
-  assert.match(alert.title, /^Over target — 9\.0 mmol\/L$/);
+  assert.match(alert.title, /^A bit high — over target — 9\.0 mmol\/L$/);
   assert.match(alert.sub, /\+3\.5 mmol\/L over your 5\.5 target/);
   assert.match(alert.sub, /correction included, minus insulin on board/);
   assert.doesNotMatch(alert.title + alert.sub, /ketone/i);

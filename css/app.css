@@ -3208,3 +3208,102 @@ input[type="number"], .meal-window-range, .log-main {
   font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
 }
 .iob-value { color: var(--text); font-weight: 750; }
+
+/* 19. Balance-line identity stage 2 (v4.52.0): Calc hero + band.
+   Dose is the poster: full-bleed ink block, huge mono numerals,
+   quiet equation rows, mint Log dose. Status banner above keeps the
+   saturated colour + words; hero carries a status edge. Hypo and
+   ketone heroes stay fully saturated — prominence unchanged. */
+.balance-band { padding: 4px 2px 0; margin: -6px 0 18px; }
+.balance-band-track {
+  position: relative; height: 12px; border-radius: 99px;
+  background: linear-gradient(90deg,
+    var(--status-hypo-bg) 0 13.6%, var(--status-below-target-bg) 13.6% 13.6%,
+    var(--mint) 13.6% 57.1%, #ffb020 57.1% 85.7%, var(--status-hypo-bg) 85.7% 100%);
+  opacity: 0.92;
+}
+.balance-band-range { display: none; }
+.balance-band-target {
+  position: absolute; top: -4px; width: 3px; height: 20px;
+  background: var(--text); border-radius: 2px; transform: translateX(-50%);
+  opacity: 0.75;
+}
+.balance-band-dot {
+  position: absolute; top: 50%; left: 25%; width: 24px; height: 24px;
+  border-radius: 50%; background: #ffffff; border: 6px solid var(--ink);
+  transform: translate(-50%, -50%);
+  transition: left 0.45s cubic-bezier(0.22, 1.2, 0.36, 1);
+  box-shadow: 0 2px 8px rgba(11, 46, 42, 0.35);
+}
+.balance-band.is-empty .balance-band-dot { border-color: var(--muted); opacity: 0.75; }
+.balance-band-labels {
+  display: flex; justify-content: space-between; margin-top: 8px;
+  font-size: 0.72rem; color: var(--muted); font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .balance-band-dot { transition: none; }
+}
+
+/* Editorial Calc: hairlines and space instead of a stack of cards.
+   Safety surfaces (ketone, hypo) keep their boxed prominence. */
+#view-calc .card {
+  background: transparent; border: none; box-shadow: none;
+  border-radius: 0; padding: 6px 0 18px; margin-bottom: 10px;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#view-calc .card.ketone-card {
+  border: 3px solid var(--status-ketone-edge); border-radius: var(--radius);
+  padding: 16px; background: var(--surface);
+}
+#view-calc .iob-card {
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  padding: 14px 0; align-items: center;
+}
+#view-calc .card-title { font-size: 1.14rem; font-weight: 700; }
+.alert-banner { border-radius: 20px; border-left-width: 3px; }
+.alert-title { font-weight: 800; letter-spacing: -0.01em; }
+input, select { background: var(--surface-2); border-radius: 14px; }
+.stepper-btn { border-radius: 14px; background: transparent; }
+
+/* Dose poster. */
+.dose-hero {
+  background: var(--ink); color: #eafff8;
+  border: none; border-top: 6px solid var(--mint);
+  border-radius: 24px; padding: 22px 20px 18px;
+  margin-inline: -4px; text-align: left;
+  box-shadow: 0 16px 36px rgba(11, 46, 42, 0.28);
+}
+.dose-hero.in-range { background: var(--ink); color: #eafff8; border: none; border-top: 6px solid var(--mint); }
+.dose-hero.below-target { background: var(--ink); color: #eafff8; border: none; border-top: 6px solid var(--status-below-target-bg); }
+.dose-hero.high { background: var(--ink); color: #eafff8; border: none; border-top: 6px solid var(--status-high-bg); }
+.dose-hero.hypo { background: var(--status-hypo-bg); color: #ffffff; border: 3px solid var(--status-hypo-edge); }
+.dose-hero.ketone { background: var(--status-ketone-bg); color: #ffffff; border: 3px solid var(--status-ketone-edge); }
+.dose-hero-centre { align-items: flex-start; padding: 10px 0 8px; }
+.dose-hero-label { opacity: 0.78; font-weight: 650; }
+.dose-hero-value {
+  font-family: var(--mono); font-size: clamp(3.2rem, 15vw, 4.6rem);
+  font-weight: 800; letter-spacing: -0.06em; line-height: 1.02;
+}
+.dose-hero-value.is-empty { font-size: clamp(1.9rem, 9vw, 2.6rem); letter-spacing: -0.03em; }
+.dose-entered { justify-content: flex-start; }
+.dose-entered-title { text-align: left; color: inherit; opacity: 0.78; font-weight: 650; }
+.dose-entered-chip {
+  border-color: rgba(234, 255, 248, 0.4); background: rgba(25, 227, 162, 0.14);
+  color: inherit; font-weight: 650;
+}
+.dose-entered-chip.is-missing { border-color: rgba(234, 255, 248, 0.35); color: inherit; opacity: 0.75; }
+.dose-breakdown { border-top-color: rgba(234, 255, 248, 0.28); }
+.dose-breakdown-row { border-bottom-color: rgba(234, 255, 248, 0.16); }
+.dose-breakdown dt { font-weight: 550; opacity: 0.88; }
+.dose-breakdown dd { font-size: 1.08rem; font-weight: 750; }
+.meal-window-title { font-weight: 750; }
+.adjust-dose-link { margin-left: 0; }
+.log-dose-btn {
+  min-height: 58px; font-size: 1.05rem; border-radius: 16px; margin-top: 14px;
+}
+.log-dose-btn.is-disabled, .log-dose-btn[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--mint) 45%, var(--surface-2));
+  color: var(--muted); box-shadow: none;
+}
+html[data-text-size="extra-large"] .dose-hero-value { font-size: clamp(2.6rem, 13vw, 3.8rem); }
+html[data-text-size="extra-large"] .dose-hero-value.is-empty { font-size: 1.9rem; }

@@ -2454,6 +2454,23 @@ function showFieldError(id, message) {
   }
 }
 
+/**
+ * Balance band dot (identity): scale 2–16 mmol/L, in-range band
+ * 3.9–10.0, tick at the personal target. Empty state rests the dot
+ * on the target. Purely visual — the banner wording carries meaning.
+ */
+function renderBalanceBand(bg, cls) {
+  const band = $('balanceBand');
+  const dot = $('balanceBandDot');
+  const tick = $('balanceBandTarget');
+  if (!band || !dot) return;
+  const pct = (v) => Math.min(100, Math.max(0, ((v - 2) / 14) * 100));
+  if (tick) tick.style.left = pct(state.settings.targetBg) + '%';
+  const has = bg !== null && bg !== undefined && Number.isFinite(bg);
+  band.className = 'balance-band' + (has ? (cls ? ' ' + cls : '') : ' is-empty');
+  dot.style.left = pct(has ? bg : state.settings.targetBg) + '%';
+}
+
 function renderAlert(result) {
   const banner = $('alertBanner');
   if (!banner) return;
@@ -2463,6 +2480,7 @@ function renderAlert(result) {
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
   setText('alertTitle', (result.status==='hypo'||result.status==='high' ? safetyLead(ageMode) : '') + title);
+  renderBalanceBand(bg, cls);
   const hypoState = hypoTimerState(hypoTimer);
   const timerNote = hypoState.status === 'counting'
     ? ` Hypo recheck in ${formatHypoCountdown(hypoState.remainingMs)}.`
@@ -2979,7 +2997,7 @@ function updateIOBDisplay() {
   if (!breakdown.doses.length) {
     setSegmentedText(
       'iobMeta',
-      `No insulin on board · ${breakdown.diaHours.toFixed(1)} h action · Updated ${clock(now.getTime())}`
+      `Nothing on board · ${breakdown.diaHours.toFixed(1)} h action · Updated ${clock(now.getTime())}`
     );
     setText('iobTimingCell', 'None active');
   } else {
