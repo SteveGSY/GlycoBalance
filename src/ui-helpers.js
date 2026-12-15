@@ -528,6 +528,13 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.48.0',
+    summary:
+      'New hypo treatment box: one tap logs a fixed 15g of fast carbs (never dosed for) ' +
+      'and starts a 15-minute countdown to check glucose again. The timer stays if you ' +
+      'switch tabs or reopen the app, then prompts you to recheck or repeat treatment if still low.'
+  },
+  {
     version: '4.47.1',
     summary:
       'Bottom tab buttons now stay inside the screen edge, including Settings. ' +

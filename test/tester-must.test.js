@@ -51,7 +51,7 @@ test('parent PIN format and gate wiring', () => {
 
 test('hypo treatment separate, log confirm, setup grown-up', () => {
   const html = read('index.html'); const ui = read('src/ui.js');
-  assert.match(html, /I treated a hypo — do NOT dose for this/);
+  assert.match(html, /I took 15g fast carbs/);
   assert.match(ui, /logHypoTreatment/);
   assert.match(ui, /Have you given/);
   assert.match(html, /A grown-up must do this setup/);

@@ -26,6 +26,7 @@ import {
   validateClinicalSettings
 } from './calc.js';
 import { alertForResult } from './alert.js';
+import { HYPO_TREATMENT_CARBS_G, clearHypoTimer, createHypoTimer, formatHypoCountdown, hypoTimerState, loadHypoTimer, saveHypoTimer } from './hypo-timer.js';
 import {
   KETONE_BAND_LABELS,
   KETONE_MAX,
@@ -276,6 +277,7 @@ function refreshWording() {
   document.querySelectorAll('[data-age-mode]').forEach((n)=>n.setAttribute('aria-pressed', String(n.dataset.ageMode===ageMode)));
   const confirmBtn=$('exampleSettingsConfirmBtn'); if(confirmBtn) confirmBtn.textContent=exampleConfirmLabel(ageMode);
   applyWording(document.body, ageMode);
+  if (typeof renderHypoTimer === 'function') renderHypoTimer();
 }
 function setAgeMode(mode){ ageMode=saveAgeMode(normalizeAgeMode(mode)); agePrefs=loadAgePrefs(); refreshWording(); }
 function renderAgeSettings(){ const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
@@ -292,6 +294,8 @@ async function maybeAgePrompt(){ const kind=agePrompt(agePrefs); if(!kind) retur
   agePrefs=saveAgePrefs(agePrefs);
   if(adult) setAgeMode('adult'); }
 let undoTimer = null;
+let hypoTimer = loadHypoTimer();
+let hypoTimerInterval = null;
 let lastLoggedId = null;
 let logGuardUntil = 0;
 // Forced ketone check (glucose over 14): null until ketones are logged
@@ -2025,8 +2029,6 @@ function renderQuickCarbs() {
   clear.setAttribute('aria-label', 'Clear blood glucose, carbohydrates and any adjusted dose');
   clear.addEventListener('click', clearCalculatorInputs);
   row.append(clear);
-  const hypoBtn=$('hypoTreatBtn');
-  if(hypoBtn && !hypoBtn.dataset.bound){ hypoBtn.dataset.bound='1'; hypoBtn.addEventListener('click', logHypoTreatment); }
 }
 
 function showFieldError(id, message) {
@@ -2057,7 +2059,11 @@ function renderAlert(result) {
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
   setText('alertTitle', (result.status==='hypo'||result.status==='high' ? safetyLead(ageMode) : '') + title);
-  setSegmentedText('alertSub', sub);
+  const hypoState = hypoTimerState(hypoTimer);
+  const timerNote = hypoState.status === 'counting'
+    ? ` Hypo recheck in ${formatHypoCountdown(hypoState.remainingMs)}.`
+    : hypoState.status === 'due' ? ' Hypo recheck due — check glucose again now.' : '';
+  setSegmentedText('alertSub', sub + timerNote);
   renderKetoneCard(bg, result.status);
 }
 
@@ -2668,6 +2674,9 @@ function undoLog() {
   // Undoing a ketone log also dismisses its guidance, since the reading
   // it was based on has been removed.
   if (entry && entry.type === 'ketone') hideKetoneGuidance();
+  if (entry && entry.type === 'hypo-treatment' && hypoTimer?.entryId === entry.id) {
+    hypoTimer = clearHypoTimer(); renderHypoTimer();
+  }
   persist();
   renderHistory();
   recalculate();
@@ -2804,15 +2813,70 @@ function confirmStackingAndLog() {
   logDose({ stackingAcknowledged: true, givenConfirmed: true });
 }
 
+function hypoClock(ms){ return new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function notifyHypoRecheckDue(){
+  try { navigator.vibrate?.([200,100,200]); } catch { /* unsupported */ }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Check glucose again now', { body: '15 minutes since hypo treatment. Recheck your glucose.' });
+    }
+  } catch { /* in-app due state remains primary */ }
+}
+function renderHypoTimer(){
+  const box=$('hypoBox'); if(!box) return;
+  const stateNow=hypoTimerState(hypoTimer);
+  hypoTimer=stateNow.timer;
+  const panel=$('hypoTimerPanel'), countdown=$('hypoCountdown'), text=$('hypoTimerText');
+  const treat=$('hypoTreatBtn'), actions=$('hypoDueActions'), dismiss=$('hypoDismissBtn');
+  setText('hypoBoxTitle', `Hypo treatment — ${HYPO_TREATMENT_CARBS_G}g fast carbs`);
+  setText('hypoBoxText', (ageMode==='child'?'Tell a grown-up now. ':'') +
+    `Fixed ${HYPO_TREATMENT_CARBS_G}g fast carbs, such as glucose tablets or juice. ` +
+    'It is logged on its own and never goes into meal carbs or the dose.');
+  box.classList.toggle('is-counting', stateNow.status==='counting');
+  box.classList.toggle('is-due', stateNow.status==='due');
+  if(panel) panel.hidden=stateNow.status==='none';
+  if(treat) treat.hidden=stateNow.status!=='none';
+  if(actions) actions.hidden=stateNow.status!=='due';
+  if(stateNow.status==='counting'){
+    setText('hypoCountdown', formatHypoCountdown(stateNow.remainingMs));
+    setText('hypoTimerText', `15g taken at ${hypoClock(hypoTimer.startedAt)}. Check glucose again at ${hypoClock(hypoTimer.dueAt)}.`);
+  } else if(stateNow.status==='due'){
+    setText('hypoCountdown', '00:00');
+    setText('hypoTimerText', hypoTimer.acknowledged
+      ? 'Recheck prompt acknowledged. Dismiss the timer, or take another 15g if still low.'
+      : (ageMode==='child'?'Tell a grown-up now. ':'')+'Check glucose again now. If still low, take another 15g fast carbs.');
+    if(dismiss) dismiss.hidden=!hypoTimer.acknowledged;
+    if(!hypoTimer.notified){
+      hypoTimer=saveHypoTimer({...hypoTimer,notified:true});
+      notifyHypoRecheckDue();
+      toast((ageMode==='child'?'Tell a grown-up now. ':'')+'Check glucose again now — 15 minutes since hypo treatment.', 'error');
+    }
+  }
+  if(hypoTimer && !hypoTimerInterval){
+    hypoTimerInterval=setInterval(()=>{ renderHypoTimer(); if(currentTab==='calc') recalculate(); },1000);
+  } else if(!hypoTimer && hypoTimerInterval){
+    clearInterval(hypoTimerInterval); hypoTimerInterval=null;
+  }
+}
 function logHypoTreatment(){
   const now=Date.now(); const bg=num($('bgInput')?.value);
-  const entry={type:'hypo-treatment',timestamp:now,carbs:15,bg:bg===null?null:Number(bg.toFixed(1))};
+  const entry={type:'hypo-treatment',timestamp:now,carbs:HYPO_TREATMENT_CARBS_G,bg:bg===null?null:Number(bg.toFixed(1))};
   Object.assign(entry,nextEntryIdentity(syncState,'hypo-treatment',now)); persistSync();
   state.history.unshift(entry); persist(); renderHistory();
+  hypoTimer=saveHypoTimer(createHypoTimer(now,entry.id));
   $('bgInput').value=''; $('carbsInput').value=''; resetDoseAdjustment();
-  recalculate(); showUndo(entry,'Hypo treatment logged — no insulin dose for this');
-  toast((ageMode==='child'?'Tell a grown-up now. ':'')+'Hypo treatment logged. Test again in 15 minutes. Do NOT dose for this.');
+  recalculate(); renderHypoTimer(); showUndo(entry,'15g hypo treatment logged — no insulin dose for this');
+  toast((ageMode==='child'?'Tell a grown-up now. ':'')+'15g hypo treatment logged. Countdown started — check glucose again in 15 minutes. Do NOT dose for this.');
   queueShareReminder(entry);
+}
+function checkHypoGlucoseNow(){
+  if(hypoTimer) hypoTimer=saveHypoTimer({...hypoTimer,acknowledged:true});
+  switchTab('calc'); renderHypoTimer(); recalculate();
+  $('bgInput')?.focus({preventScroll:false}); $('bgInput')?.select?.();
+}
+function dismissHypoTimer(){
+  if(!hypoTimer?.acknowledged) return;
+  hypoTimer=clearHypoTimer(); renderHypoTimer(); recalculate();
 }
 async function logDose({ stackingAcknowledged = false, givenConfirmed = false } = {}) {
   if (setupPending) {
@@ -5771,6 +5835,7 @@ async function clearAll() {
   cloudJoinPreview = null;
   cloudSettingsRenderedHash = null;
   dexcomReading = null;
+  hypoTimer=clearHypoTimer(); renderHypoTimer();
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
   pendingGlookoImport = null;
@@ -5918,6 +5983,10 @@ function bindCalculator() {
   $('ketoneGuidanceDismiss').addEventListener('click', hideKetoneGuidance);
   $('ketoneGuidanceUndo').addEventListener('click', undoLog);
   document.addEventListener('keydown', onGuidanceKeydown, true);
+  $('hypoTreatBtn')?.addEventListener('click', logHypoTreatment);
+  $('hypoRepeatBtn')?.addEventListener('click', logHypoTreatment);
+  $('hypoCheckBtn')?.addEventListener('click', checkHypoGlucoseNow);
+  $('hypoDismissBtn')?.addEventListener('click', dismissHypoTimer);
   $('logDoseBtn').addEventListener('click', () => logDose());
   $('stackingCancelBtn').addEventListener('click', () => hideStackingPrompt());
   $('stackingConfirmBtn').addEventListener('click', confirmStackingAndLog);
@@ -7170,6 +7239,7 @@ function init() {
 
   renderSlotOptions();
   renderQuickCarbs();
+  renderHypoTimer();
   renderDexcomSettings();
   renderSyncStatus();
   renderCloudSync();
@@ -7292,6 +7362,7 @@ function init() {
         switchTab(resume.tab);
         window.scrollTo(0, 0);
       }
+      renderHypoTimer();
       recalculate();
       renderSyncStatus();
       // Returning to the foreground: check for a newer version and

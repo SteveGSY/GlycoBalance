@@ -200,8 +200,24 @@
           <span class="field-error" id="carbsError" role="alert"></span>
           <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
-          <button type="button" class="btn-secondary hypo-treat-btn" id="hypoTreatBtn">I treated a hypo — do NOT dose for this</button>
-          <p class="share-note">Hypo treatment (fast sugar, e.g. glucose tablets or juice) is logged on its own. It never goes into the meal carbs or the dose.</p>
+          <section class="hypo-box" id="hypoBox" aria-labelledby="hypoBoxTitle">
+            <div class="hypo-box-head">
+              <strong id="hypoBoxTitle">Hypo treatment — 15g fast carbs</strong>
+              <span class="hypo-box-badge">Do NOT dose for this</span>
+            </div>
+            <p class="hypo-box-text" id="hypoBoxText">Fixed 15g fast carbs, such as glucose tablets or juice. It is logged on its own and never goes into meal carbs or the dose.</p>
+            <div class="hypo-timer" id="hypoTimerPanel" hidden>
+              <div class="hypo-countdown" id="hypoCountdown" role="timer" aria-live="off">15:00</div>
+              <p class="hypo-timer-text" id="hypoTimerText" role="status"></p>
+            </div>
+            <button type="button" class="btn-secondary hypo-treat-btn" id="hypoTreatBtn">I took 15g fast carbs</button>
+            <div class="hypo-box-actions" id="hypoDueActions" hidden>
+              <button type="button" class="btn-primary" id="hypoCheckBtn">Check glucose now</button>
+              <button type="button" class="btn-secondary" id="hypoRepeatBtn">Still low — I took another 15g</button>
+              <button type="button" class="btn-secondary" id="hypoDismissBtn" hidden>Dismiss timer</button>
+            </div>
+            <p class="share-note hypo-box-note">Recheck after 15 minutes. The countdown stays on this phone if you switch tabs or reopen the app; keep the app open for the in-app alert.</p>
+          </section>
         </div>
 
         <!-- Recommended dose summary: one card, each fact once.
@@ -263,7 +279,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.47.1. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.47.1</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="GlycoBalance version v4.48.0. Open Settings About and updates.">GlycoBalance <span id="homeVersion">v4.48.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -909,14 +925,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.47.1</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.48.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.47.1</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.48.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
