@@ -97,19 +97,25 @@ test('discreet return-to-top button (v4.42.1)', () => {
   assert.match(ui, /addEventListener\('scroll', updateBackToTop, \{ passive: true \}\)/);
 });
 
-test('subtle colour accents, meaning preserved (v4.42.2)', () => {
-  for (const tab of ['calc', 'data', 'insights', 'log', 'sync', 'settings']) {
-    assert.match(css, new RegExp(`#tab-${tab} svg \\{ color: var\\(--tab-${tab}\\); \\}`));
-  }
-  // Selected tab icon overrides to accent-ink on filled accent.
-  assert.match(css, /\.nav-btn\[aria-selected="true"\] svg \{ color: var\(--accent-ink\); \}/);
-  // Light + dark palette variants both defined.
-  assert.match(css, /--tab-insights: #a78bfa;/);
-  assert.match(css, /--tab-insights: #6d28d9;/);
-  // Invite/status/chart tints; status line colours untouched.
-  assert.match(css, /#cloudInvitePanel \{[^}]*--tint-violet/s);
-  assert.match(css, /\.agp-median \{ stroke: var\(--tint-violet\); \}/);
-  assert.match(css, /\.chart-line-in-range \{ stroke: var\(--status-in-range-text\); \}/);
+test('balance-line identity: monochrome tabs, mint/ink selected (v4.51.0)', () => {
+  const identity = css.slice(css.indexOf('18. Balance-line identity'));
+  assert.match(identity, /--paper: #f6f3ec;/);
+  assert.match(identity, /--ink: #0b2e2a;/);
+  assert.match(identity, /--mint: #19e3a2;/);
+  // No rainbow tab icons: every tab inherits the monochrome ink colour.
+  assert.match(identity, /#tab-calc svg, #tab-data svg, #tab-insights svg,/);
+  assert.match(identity, /color: currentColor;/);
+  assert.doesNotMatch(identity, /--tab-calc: #/);
+  // Selected pill is mint/ink (dark) and ink/mint (light), shadow-free.
+  assert.match(identity, /\.nav-btn\[aria-selected="true"\] \{[^}]*background: var\(--mint\);[^}]*color: var\(--ink\);[^}]*box-shadow: none;/s);
+  assert.match(identity, /:root\[data-theme="light"\] \.nav-btn\[aria-selected="true"\] \{[^}]*background: var\(--ink\);[^}]*color: var\(--mint\);/s);
+  // Royal blue retired as brand/high colour in the identity layer.
+  assert.doesNotMatch(identity, /#2563eb|#38bdf8|#0369a1/);
+  assert.match(identity, /--status-high-bg: #c2410c;/);
+  // Wordmark + balance line in the header markup.
+  assert.match(html, /class="wordmark" aria-hidden="true">glyco<strong>balance<\/strong>/);
+  assert.match(html, /class="balance-line" aria-hidden="true"><span class="balance-line-dot">/);
+  assert.doesNotMatch(html, />GB</);
 });
 
 test('invite instructions as numbered steps (v4.42.3)', () => {

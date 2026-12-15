@@ -534,6 +534,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.51.0',
+    summary:
+      'New balance-line look, part 1: paper and ink-teal colours with one mint accent, lowercase glyco balance wordmark with the balance line and dot, and calm monochrome tabs. Nothing about doses, safety wording or sync has changed.'
+  },
+  {
     version: '4.50.0',
     summary:
       'Finger-prick vs Dexcom accuracy: typing a manual glucose compares it with Dexcom, ' +

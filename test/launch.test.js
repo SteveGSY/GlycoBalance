@@ -34,6 +34,6 @@ test('launch ignores saved hash tab and disables scroll restoration', () => {
 });
 
 test('app heading is the launch focus target, launch module is cached', () => {
-  assert.match(html, /<h1 id="appTitle" tabindex="-1">/);
+  assert.match(html, /<h1 id="appTitle" tabindex="-1" aria-label="GlycoBalance">/);
   assert.match(sw, /\.\/src\/launch\.js/);
 });
