@@ -85,7 +85,7 @@ test('all-day setup saves flat mode and values, meal times skipped', () => {
     settings,
     new Date('2026-12-14T08:00:00')
   );
-  assert.equal(result.slot.name, '24-hour flat');
+  assert.equal(result.slot.name, 'Same ratios all day');
   assert.equal(result.mealUnits, 8);
 });
 

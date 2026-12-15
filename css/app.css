@@ -2891,3 +2891,19 @@ html[data-text-size="extra-large"] .family-sync-pill { max-width: 72vw; }
   background: transparent; color: var(--muted); font-weight: 650;
 }
 .dose-breakdown[hidden], .meal-window-detail[hidden] { display: none; }
+
+/* v4.45 tester tidy-up */
+input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.dose-worked-out{display:block;font-size:.85em;opacity:.75;margin-top:2px}
+.hypo-treat-btn{margin-top:10px;width:100%}
+@media (max-width:480px){.slot-box .grid-2,.targets-grid{grid-template-columns:minmax(0,1fr)} .targets-grid .field>label{white-space:normal}}
+html[data-theme="dark"] .nav-btn[aria-selected="true"]{color:#082f49}
+html[data-theme="dark"] .nav-btn[aria-selected="true"] svg{color:#082f49;stroke:#082f49}
+html[data-text-size="extra-large"] .nav-label{font-size:.72rem;line-height:1.1}
+.toast{z-index:900}
+.ketone-guidance,.install-overlay{z-index:4000}
+.disclaimer-footer{margin-bottom:84px}
+.privacy-back a{min-height:44px}
+html[data-text-size="extra-large"] body{font-size:1.15rem}
+.meal-window-range{font-size:.85em;opacity:.8}

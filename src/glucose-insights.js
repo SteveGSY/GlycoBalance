@@ -187,7 +187,7 @@ export function dayBars(readings, { maxDays = 14 } = {}) {
 }
 
 /**
- * Hypo episodes with the Insights definition: readings below
+ * Low-glucose episodes with the Insights definition: readings below
  * 3.9 mmol/L, where a brief recovery (next low within 15 minutes
  * of the previous low) counts as the same episode. Duration runs
  * from the first low reading to 5 minutes after the last.
@@ -249,7 +249,7 @@ export function weeklyTrend(readings, { maxWeeks = 13 } = {}) {
  * closest to the carb time (within 15 min before to 10 min after),
  * peak is the highest reading 30–180 minutes after. Events closer
  * than 60 minutes to the previous counted event are skipped so one
- * meal is not double-counted. Returns null with fewer than 3 meals.
+ * meal is not count insulin twiceed. Returns null with fewer than 3 meals.
  */
 export function postMealRise(readings, carbEvents, { minCarbs = 10, minMeals = 3 } = {}) {
   const rows = normalizeReadings(readings);
@@ -308,7 +308,7 @@ export function postMealRise(readings, carbEvents, { minCarbs = 10, minMeals = 3
 }
 
 /**
- * Insulin/carbs totals per day for one source. Logbook entries and
+ * Insulin/carbs totals per day for one source. Log entries and
  * imported markers are summarised separately by the caller so the
  * sources stay labelled; imported insulin never joins the dose log.
  * The history model stores one combined units figure per dose, so
@@ -337,7 +337,7 @@ export function insulinCarbSummary(events, start, end) {
   };
 }
 
-export function logbookEventsInWindow(history, start, end) {
+export function logEventsInWindow(history, start, end) {
   return markersInWindow(history, start, end);
 }
 

@@ -155,7 +155,7 @@ export function resolveActiveSlot(settings, date = new Date(), selectedId = 'aut
   if (s.scheduleMode === '24h') {
     return {
       id: '24h',
-      name: '24-hour flat',
+      name: 'Same ratios all day',
       start: '00:00',
       end: '00:00',
       selection: 'all-day',
@@ -506,7 +506,7 @@ export function calculateBolus(input, settings, now = new Date()) {
   const warnings = [];
   if (capped) {
     warnings.push(
-      `Capped at ${LIMITS.maxRecommendedBolus} U — check the inputs (a single bolus this large is unusual).`
+      `Capped at ${LIMITS.maxRecommendedBolus} U — check the inputs with a grown-up (a single dose this large is unusual).`
     );
   }
   if (bg === null && mealUnits > 0) {

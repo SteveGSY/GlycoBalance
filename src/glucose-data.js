@@ -304,7 +304,7 @@ export function chartGeometry(readings, { start, end, width = 640, height = 300 
   };
 }
 
-/** Insulin/carbs markers from the logbook for a chart window. */
+/** Insulin/carbs markers from the log for a chart window. */
 export function markersInWindow(history, start, end) {
   return (Array.isArray(history) ? history : [])
     .filter((h) =>
@@ -324,7 +324,7 @@ export function markersInWindow(history, start, end) {
 
 /* ------------------------------------------- informative summaries */
 
-/** Hypo episodes: runs below 3.9, broken by recovery or a data gap. */
+/** Low-glucose episodes: runs below 3.9, broken by recovery or a data gap. */
 export function hypoEpisodes(readings) {
   const rows = normalizeReadings(readings);
   const episodes = [];
@@ -387,7 +387,7 @@ export function overnightStats(readings) {
   return rows.length ? glucoseStats(rows) : null;
 }
 
-/** Insulin/carbs per day from the dose logbook over a window. */
+/** Insulin/carbs per day from the dose log over a window. */
 export function logbookAverages(history, start, end) {
   const entries = markersInWindow(history, start, end);
   if (!entries.length) return null;

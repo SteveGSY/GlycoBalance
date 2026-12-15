@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GlycoBalance — UK insulin bolus calculator</title>
-  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose logbook. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
+  <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose log. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#070c16" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -110,8 +110,8 @@
         </div>
       </div>
       <details class="safety-note safety-compact">
-        <summary><strong>Check every dose</strong> — arithmetic helper, not medical advice. <span class="safety-more">Full warning ›</span></summary>
-        <div>This is an arithmetic helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
+        <summary><strong>Check every dose</strong> — dose calculator helper, not medical advice. <span class="safety-more">Full warning ›</span></summary>
+        <div>This is an dose calculator helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
       </details>
 
       <div id="alertBanner" class="alert-banner" role="status" aria-live="polite">
@@ -168,7 +168,7 @@
             <label for="bgInput">Blood glucose (mmol/L)</label>
             <div class="stepper">
               <button type="button" class="stepper-btn" id="bgStepDown" aria-label="Decrease glucose by 0.1 mmol/L">−</button>
-              <input type="number" id="bgInput" inputmode="decimal" step="0.1" min="1" max="40" placeholder="e.g. 6.4" autocomplete="off" aria-describedby="bgError" />
+              <input type="number" id="bgInput" inputmode="decimal" step="0.1" min="1" max="40" placeholder="Type your reading" autocomplete="off" aria-describedby="bgError" />
               <button type="button" class="stepper-btn" id="bgStepUp" aria-label="Increase glucose by 0.1 mmol/L">+</button>
             </div>
             <span class="field-error" id="bgError" role="alert"></span>
@@ -194,7 +194,7 @@
           <label for="carbsInput">Carbohydrates (g)</label>
           <div class="stepper">
             <button type="button" class="stepper-btn" id="carbsStepDown" aria-label="Decrease carbs by 5 grams">−</button>
-            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="e.g. 45" autocomplete="off" aria-describedby="carbsError" />
+            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="Grams of carbs" autocomplete="off" aria-describedby="carbsError" />
             <button type="button" class="stepper-btn" id="carbsStepUp" aria-label="Increase carbs by 5 grams">+</button>
           </div>
           <span class="field-error" id="carbsError" role="alert"></span>
@@ -261,6 +261,7 @@
     <section id="view-data" class="view" role="tabpanel" aria-labelledby="tab-data" tabindex="0" hidden>
       <div class="card">
         <div class="card-title"><span>Glucose data</span></div>
+        <p class="share-note">Your sensor readings and patterns. You can always type glucose by hand on Calc — no sensor needed.</p>
         <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
         <div id="dataConnectPrompt" hidden>
           <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.</p>
@@ -301,7 +302,7 @@
           <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets. Check yours with your diabetes team.</p>
           <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated HbA1c (GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor active at least 70% of the time.</p>
           <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period actually has readings; low coverage makes every other statistic less reliable.</p>
-          <p><strong>Hypo episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
+          <p><strong>Low-glucose episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
         </details>
         <div class="data-stats" id="dataStats"></div>
         <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated HbA1c (GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
@@ -310,7 +311,7 @@
 
       <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
-        <p class="share-note">Populate your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export to CSV</strong>, pick 90 days, download the zip, then pick it here. You can also unzip it and select the CSV files. CGM readings join your chart history; insulin and carbs become chart markers only — they are never added to your dose logbook, so active insulin cannot double-count. Everything stays on this phone.</p>
+        <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only — they are never added to your dose log, so active insulin cannot count insulin twice. Everything stays on this phone.</p>
         <button type="button" class="btn-secondary" id="glookoImportBtn">Import Glooko export</button>
         <input type="file" id="glookoImportFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden />
         <div id="glookoImportPreview"></div>
@@ -339,7 +340,7 @@
       </div>
 
       <div class="card insights-detail-card" id="insightsAgpCard">
-        <div class="card-title"><span>Daily profile (AGP)</span></div>
+        <div class="card-title"><span>Typical day pattern (AGP)</span></div>
         <p class="share-note">How to read this: the dark line is your typical (median) glucose at each time of day. The inner band is where the middle half of readings fell; the outer band covers most readings. The green band is the 3.9–10.0 mmol/L target range. A wide band means that time of day varies a lot.</p>
         <div class="data-chart" id="insightsAgp" role="img" aria-label="Ambulatory glucose profile chart"></div>
         <p class="data-legend"><span class="legend-swatch legend-median"></span> Median
@@ -363,7 +364,7 @@
       </div>
 
       <div class="card insights-detail-card" id="insightsHyposCard">
-        <div class="card-title"><span>Hypo episodes</span></div>
+        <div class="card-title"><span>Low-glucose episodes</span></div>
         <p class="share-note">An episode is a run below 3.9 mmol/L; a brief recovery under 15 minutes still counts as the same episode. Duration runs from the first low reading to 5 minutes after the last.</p>
         <div id="insightsHypos"></div>
       </div>
@@ -382,16 +383,16 @@
           <p><strong>Estimated HbA1c (GMI)</strong> converts average glucose into the HbA1c it roughly corresponds to. It is most meaningful with at least 14 days of data and the sensor active at least 70% of the time, and it is not a lab HbA1c.</p>
           <p><strong>Variability (CV)</strong> shows how much glucose swings around the average — lower is steadier, under 36% is a commonly used general aim. <strong>Sensor active</strong> is how much of the period has readings; low coverage makes every pattern less reliable.</p>
           <p><strong>Post-meal rise</strong> compares glucose just before logged carbs with the highest reading in the next 3 hours. It describes what was observed; meals, insulin timing and activity all affect it.</p>
-          <p>Imported Glooko insulin and carbs are summarised separately from your GlycoBalance logbook and are never added to your dose log, so active insulin cannot double-count.</p>
+          <p>Imported Glooko insulin and carbs are summarised separately from your GlycoBalance log and are never added to your dose log, so active insulin cannot count insulin twice.</p>
         </details>
       </div>
     </section>
 
-    <!-- Logbook ---------------------------------------------------------- -->
+    <!-- Log ---------------------------------------------------------- -->
     <section id="view-log" class="view" role="tabpanel" aria-labelledby="tab-log" tabindex="0" hidden>
-      <!-- Quick sync reminder: one slim line at the top of the logbook.
+      <!-- Quick sync reminder: one slim line at the top of the log.
            Tapping it opens the Sync tab. Text/count are set by
-           renderSyncStatus via logbookSyncReminder(). -->
+           renderSyncStatus via logSyncReminder(). -->
       <button type="button" class="log-sync-reminder" id="logSyncReminder" hidden>
         <span id="logSyncReminderText">Remember to sync</span>
         <span class="log-sync-reminder-chevron" aria-hidden="true">›</span>
@@ -399,7 +400,8 @@
 
       <div class="card">
         <div class="card-title">
-          <span>Logbook</span>
+          <span>Log</span>
+          <p class="share-note">Every dose and ketone check, newest first.</p>
         </div>
         <p class="sync-times" id="logSyncTimes"></p>
         <div class="stat-row" id="logStats"></div>
@@ -489,11 +491,11 @@
         <div id="cloudOffPanel">
           <details class="sync-explainer">
             <summary>How automatic sync works</summary>
-            <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and logbook keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
+            <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and log keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
           </details>
           <div class="sync-preview" id="cloudFoundPanel" hidden>
           <div class="card-title card-title--spaced"><span>Family sync files found</span></div>
-          <p class="share-note" id="cloudFoundBody">This Google account already has GlycoBalance family sync files, so this device should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
+          <p class="share-note" id="cloudFoundBody">This Google account already has GlycoBalance family sync files, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
           <button type="button" class="btn-primary" id="cloudFoundJoinBtn">Join this family sync</button>
           <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
           <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
@@ -532,7 +534,7 @@
             <div id="cloudSettingsList"></div>
             <button type="button" class="btn-primary" id="cloudSettingsApplyBtn">OK — apply ticked settings</button>
           </div>
-          <p class="share-note"><strong>Dexcom login is part of family cloud sync.</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it — there is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the publisher password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
+          <p class="share-note"><strong>Dexcom login is part of family cloud sync.</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it — there is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the main Dexcom password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
           <div class="sync-preview" id="cloudInvitePanel">
             <div class="card-title card-title--spaced"><span>Invite a family member</span></div>
             <ol class="invite-steps">
@@ -688,7 +690,7 @@
         <strong>Example settings.</strong> Fields marked EXAMPLE still match the app's example values — replace them with your own, agreed with your diabetes team, or confirm below on the Calc tab.
       </div>
       <nav class="settings-jump" aria-label="Settings sections">
-        <button type="button" class="chip" data-settings-jump="settings-clinical">Clinical</button>
+        <button type="button" class="chip" data-settings-jump="settings-clinical">Dose settings</button>
         <button type="button" class="chip" data-settings-jump="settings-ratios">Ratios</button>
         <button type="button" class="chip" data-settings-jump="settings-presets">Presets</button>
         <button type="button" class="chip" data-settings-jump="settings-appearance">Appearance</button>
@@ -697,10 +699,10 @@
         <button type="button" class="chip" data-settings-jump="settings-install">Install</button>
         <button type="button" class="chip" data-settings-jump="settings-about">About</button>
         <button type="button" class="chip" data-settings-jump="settings-updates">Updates</button>
-        <button type="button" class="chip chip-danger" data-settings-jump="settings-danger">Danger zone</button>
+        <button type="button" class="chip chip-danger" data-settings-jump="settings-danger">Delete data</button>
       </nav>
       <div class="card" id="settings-clinical">
-        <div class="card-title"><span>Clinical targets &amp; rounding</span></div>
+        <div class="card-title"><span>Dose settings</span></div>
 
         <div class="grid-3 targets-grid">
           <div class="field">
@@ -761,7 +763,7 @@
         <div class="card-title"><span>Insulin ratios</span></div>
         <div class="segmented" role="group" aria-label="Ratio schedule">
           <button type="button" class="seg-btn" id="modeBtnSlots" aria-pressed="true">Time of day</button>
-          <button type="button" class="seg-btn" id="modeBtn24h" aria-pressed="false">24-hour flat</button>
+          <button type="button" class="seg-btn" id="modeBtn24h" aria-pressed="false">Same ratios all day</button>
         </div>
 
         <div id="panel24h" hidden>
@@ -788,7 +790,7 @@
         <div id="panelSlots">
           <div id="slotsEditorList"></div>
           <p class="field-error" id="slotWarning" role="status"></p>
-          <button type="button" class="btn-secondary" id="addSlotBtn">+ Add time slot</button>
+          <button type="button" class="btn-secondary" id="addSlotBtn">+ Add meal time</button>
         </div>
       </div>
 
@@ -820,11 +822,11 @@
           <p class="share-note" id="parentPinStatus" role="status"></p></div>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
-            <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match system</button>
+            <button type="button" class="seg-btn" data-theme-pref="system" aria-pressed="true">Match my phone</button>
             <button type="button" class="seg-btn" data-theme-pref="light" aria-pressed="false">Light</button>
             <button type="button" class="seg-btn" data-theme-pref="dark" aria-pressed="false">Dark</button>
           </div>
-          <p class="share-note">Match system follows your phone's light/dark setting. Light or Dark stays as you choose it on this phone.</p>
+          <p class="share-note">Match my phone follows your phone's light/dark setting. Light or Dark stays as you choose it on this phone.</p>
         </div>
         <div class="field">
           <label id="textSizeLabel">Text size</label>
@@ -839,8 +841,8 @@
 
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
-        <p class="dexcom-publisher-warning"><strong>Publisher account warning:</strong> use the Dexcom publisher account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
-        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the publisher account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline.</p>
+        <p class="dexcom-publisher-warning"><strong>Main Dexcom account warning:</strong> use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
+        <p class="muted note-text">Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="field">
           <label for="dexcomRegion">Region</label>
@@ -872,8 +874,8 @@
       <div class="card" id="settings-data">
         <div class="card-title"><span>Data</span></div>
         <p class="muted note-text">Everything is stored on this phone. Export a backup before clearing your browser data.</p>
-        <button type="button" class="btn-secondary" id="exportBtn">Export data (JSON)</button>
-        <button type="button" class="btn-secondary" id="importBtn">Import data…</button>
+        <button type="button" class="btn-secondary" id="exportBtn">Export backup file</button>
+        <button type="button" class="btn-secondary" id="importBtn">Import backup file</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden />
       </div>
 
@@ -892,14 +894,14 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.44.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.45.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">GlycoBalance was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.44.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.45.0</strong>. GlycoBalance checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no GlycoBalance server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -909,7 +911,7 @@
       </div>
 
       <div class="card danger-zone" id="settings-danger">
-        <div class="card-title"><span>Danger zone</span></div>
+        <div class="card-title"><span>Delete data</span></div>
         <p class="muted note-text">Clearing deletes everything GlycoBalance holds on this phone. Export a backup first if you might want it back.</p>
         <button type="button" class="btn-danger-outline" id="clearBtn">Clear all data…</button>
       </div>

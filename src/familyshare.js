@@ -1,7 +1,7 @@
 /**
  * Family sync via share messages: a readable summary plus a compact,
  * machine-readable block that MERGES into the recipient's main
- * logbook as one continuous log (e.g. family tracking a child who
+ * log as one continuous log (e.g. family tracking a child who
  * takes insulin). Pure: no DOM, no storage — unit-tested in
  * test/familyshare.test.js. WhatsApp is only the transport; there is
  * no server and nothing imports automatically — paste + preview +
@@ -16,7 +16,7 @@
  *   --- END GLYCOBALANCE SHARE ---
  *
  * v2/v3 also carry ALL calculation/logging settings (target, insulin
- * action, dose step, schedule mode, flat ratios, every time slot,
+ * action, dose step, schedule mode, flat ratios, every meal time,
  * quick-carb presets and, from v3, the stacking-warning level —
  * there are no credentials in settings, and the
  * light/dark theme is deliberately excluded as a device-local
@@ -246,10 +246,10 @@ function validateSharedSettings(raw, payloadVersion = 3) {
       stackingWarnIobU = round(stackingRaw, 2);
     } else failSettings('stacking warning level');
   }
-  if (!Array.isArray(slots) || !slots.length || slots.length > MAX_SHARED_SLOTS) failSettings('time slots');
+  if (!Array.isArray(slots) || !slots.length || slots.length > MAX_SHARED_SLOTS) failSettings('meal times');
   const slotIds = new Set();
   const cleanSlots = slots.map((row) => {
-    if (!Array.isArray(row) || row.length !== 6) failSettings('time slot');
+    if (!Array.isArray(row) || row.length !== 6) failSettings('meal time');
     const [id, name, start, end, icr, isf] = row;
     if (typeof id !== 'string' || !id || id.length > 64 || /[\s<>"']/.test(id)) failSettings('slot ID');
     if (slotIds.has(id)) failSettings('duplicated slot ID');
@@ -313,10 +313,10 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
     'Ratio schedule',
     current.scheduleMode,
     next.scheduleMode,
-    (v) => (v === '24h' ? '24-hour flat' : 'Time-of-day slots')
+    (v) => (v === '24h' ? 'Same ratios all day' : 'Meal times')
   );
-  compare('flatIcr', '24-hour carb ratio (ICR, g per unit)', current.flatIcr, next.flatIcr);
-  compare('flatIsf', '24-hour correction ratio (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
+  compare('flatIcr', 'All-day carb ratio (ICR, g per unit)', current.flatIcr, next.flatIcr);
+  compare('flatIsf', 'All-day correction ratio (ISF, mmol/L per unit)', current.flatIsf, next.flatIsf);
   // Absent on v2 shares: skip entirely rather than invent a change.
   if (next.stackingWarnIobU !== undefined) {
     compare(
@@ -343,7 +343,7 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
       changes.push({
         id: `slot-added:${slot.id}`,
         label:
-          `New time slot “${slot.name}” ${slot.start}–${slot.end}, ` +
+          `New meal time “${slot.name}” ${slot.start}–${slot.end}, ` +
           `ICR ${fmtSettingNum(slot.icr)} g per unit, ISF ${fmtSettingNum(slot.isf)} mmol/L per unit — add it`
       });
       continue;
@@ -371,7 +371,7 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
     if (!nextById.has(slot.id)) {
       changes.push({
         id: `slot-removed:${slot.id}`,
-        label: `Remove time slot “${slot.name}” ${slot.start}–${slot.end}`
+        label: `Remove meal time “${slot.name}” ${slot.start}–${slot.end}`
       });
     }
   }
@@ -781,7 +781,7 @@ export function validateSyncPayload(payload, options = {}) {
     sharedSettings = validateSharedSettings(payload.set, payload.v);
     settingsHash = shareHash(JSON.stringify(sharedSettings));
     if (payload.setHash !== settingsHash) {
-      fail('That shared message failed its settings integrity check — nothing was merged; ask for a fresh share.');
+      fail('That shared message looks damaged or incomplete — ask family to send it again. Nothing was added.');
     }
     if (sharedSettings.dia !== round(dia, 3) || sharedSettings.targetBg !== round(targetBg, 3)) {
       failSettings('insulin action/target mismatch');
@@ -900,7 +900,7 @@ export function validateSyncPayload(payload, options = {}) {
 
   // Manifest integrity: the ID hash must match the payload contents.
   if (typeof payload.ids !== 'string' || payload.ids !== idsHash([...seenIds])) {
-    fail('That shared message failed its integrity check — it may be truncated or damaged. Nothing was merged; ask for a fresh share.');
+    fail('That shared message looks damaged or incomplete — ask family to send it again. Nothing was added.');
   }
 
   entries.sort((a, b) => b.timestamp - a.timestamp);
@@ -1094,7 +1094,7 @@ export function detectSyncGap(existingHistory, share) {
     return {
       gap: true,
       message:
-        'This looks like an update, not a full log — your logbook is empty and ' +
+        'This looks like an update, not a full log — your log is empty and ' +
         'the sender log has more entries, so you may be missing earlier entries. ' +
         'Ask the sender for a full sync share.'
     };
@@ -1225,7 +1225,7 @@ export function shareReminderAction({ entryType, guidanceOpen = false, promptOpe
 
 /**
  * Quick sync reminder shown as one slim line at the top of the
- * Logbook tab (the sync controls themselves live on the Sync tab).
+ * Log tab (the sync controls themselves live on the Sync tab).
  * Pure: the caller supplies the unsynced count and, when everything
  * is shared, a pre-formatted last-activity label (last merge or last
  * share sent) so wording is testable without clock/locale effects.

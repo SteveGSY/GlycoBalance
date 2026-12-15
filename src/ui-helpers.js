@@ -137,7 +137,7 @@ export function sharingInUse({
 }
 
 /**
- * Logbook reminder wording. Saved-here and not-shared-yet are kept
+ * Log reminder wording. Saved-here and not-shared-yet are kept
  * distinct: the log is always saved on this phone first; sharing is
  * the separate step that may still be owed.
  */
@@ -302,7 +302,7 @@ const DOSE_BANDS = {
 };
 
 /**
- * Filter logbook entries by free text, one calendar date
+ * Filter log entries by free text, one calendar date
  * (YYYY-MM-DD, local) and/or dose band. Pure: input order preserved,
  * input array untouched.
  */
@@ -520,6 +520,14 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.45.0',
+    summary:
+      'Tester tidy-up: one name for everything (meal time, Log, ' +
+      'Same ratios all day, Match my phone, backup file), plain ' +
+      'Data/Insights headings, finger-prick/sensor words, no ' +
+      'mouse-wheel dose changes, clearer placeholders and layout.'
+  },
   {
     version: '4.44.0',
     summary:

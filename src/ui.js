@@ -183,7 +183,7 @@ import {
   hourlyStats,
   hypoEpisodeDetails,
   insulinCarbSummary,
-  logbookEventsInWindow,
+  logEventsInWindow,
   postMealRise,
   timeBlockStats,
   weekdayHourHeatmap,
@@ -620,7 +620,7 @@ async function switchTab(tab) {
   }
   if (tab === 'insights') renderInsightsTab();
   if (tab === 'log') {
-    // Logbook is the log alone, with the slim sync reminder on top;
+    // Log is the log alone, with the slim sync reminder on top;
     // renderSyncStatus keeps that reminder's count current.
     renderSyncStatus();
     renderHistory();
@@ -1291,7 +1291,7 @@ function renderDataStats() {
   }
   const averages = logbookAverages(state.history, start, now);
   if (averages) {
-    notes.push(`From your logbook: about ${averages.unitsPerDay.toFixed(1)} units of insulin and ${Math.round(averages.carbsPerDay)} g of carbs per day (${averages.entries} entries).`);
+    notes.push(`From your log: about ${averages.unitsPerDay.toFixed(1)} units of insulin and ${Math.round(averages.carbsPerDay)} g of carbs per day (${averages.entries} entries).`);
   }
   const logEstimate = logbookGlucoseEstimate(state.history, start, now);
   if (logEstimate) {
@@ -1398,16 +1398,16 @@ function renderGlookoPreview(preview) {
     }));
   }
   list.append(el('li', {
-    textContent: `CGM readings: ${preview.readingsNew} new, ${preview.readingsDuplicate} already saved (duplicates skipped)`
+    textContent: `Sensor readings: ${preview.readingsNew} new, ${preview.readingsDuplicate} already saved (duplicates skipped)`
   }));
   if (preview.smbgTotal) {
     list.append(el('li', {
-      textContent: `Fingerprick (SMBG) readings: ${preview.smbgNew} new — kept separate from CGM statistics`
+      textContent: `Finger-prick readings: ${preview.smbgNew} new — kept separate from sensor statistics`
     }));
   }
   if (preview.markersTotal) {
     list.append(el('li', {
-      textContent: `Insulin/carbs markers: ${preview.markersNew} new — chart markers only, never added to your dose logbook`
+      textContent: `Insulin/carbs markers: ${preview.markersNew} new — chart symbols only, never added to your dose log`
     }));
   }
   list.append(el('li', {
@@ -1823,13 +1823,13 @@ function renderInsightsTab() {
   if (best && worst && days >= 3 && best.date.getTime() !== worst.date.getTime()) {
     notes.push(`Best day ${fmtDate(best.date)} at ${pctText(best.inRangePercent)} in range; hardest day ${fmtDate(worst.date)} at ${pctText(worst.inRangePercent)} (${days} days with enough data).`);
   }
-  const logCarbs = logbookEventsInWindow(state.history, start, end);
+  const logCarbs = logEventsInWindow(state.history, start, end);
   const importedCarbs = glucoseHistory.markers.filter(
     (m) => m.timestamp >= start && m.timestamp <= end);
   const logMealRise = postMealRise(rows, logCarbs);
   const mealRise = logMealRise || postMealRise(rows, importedCarbs);
   if (mealRise) {
-    const source = logMealRise ? 'your logbook' : 'imported Glooko markers';
+    const source = logMealRise ? 'your log' : 'imported Glooko markers';
     notes.push(`After carbs (${source}, ${mealRise.meals} meals averaging ${Math.round(mealRise.meanCarbs)} g): glucose rose from about ${mealRise.meanBaselineMmol.toFixed(1)} to a peak of ${mealRise.meanPeakMmol.toFixed(1)} mmol/L within 3 hours — an observed rise of about ${mealRise.meanRise.toFixed(1)} mmol/L, peaking above 10.0 in ${pctText(mealRise.peakAbovePercent)} of meals.`);
   }
   if (!notes.length) {
@@ -1878,7 +1878,7 @@ function renderInsightsTab() {
     blocksNode.replaceChildren(table, note);
   }
 
-  // Hypo episodes.
+  // Low-glucose episodes.
   const hyposNode = $('insightsHypos');
   if (hyposNode) {
     const episodes = hypoEpisodeDetails(rows);
@@ -1951,7 +1951,7 @@ function renderInsightsTab() {
     const icNotes = [];
     const logSummary = insulinCarbSummary(logCarbs, start, end);
     if (logSummary) {
-      icNotes.push(`Your GlycoBalance logbook: about ${logSummary.unitsPerDay.toFixed(1)} units of insulin per day (${logSummary.bolusesPerDay.toFixed(1)} doses) and ${Math.round(logSummary.carbsPerDay)} g of carbs per day across ${logSummary.entries} entries.`);
+      icNotes.push(`Your GlycoBalance log: about ${logSummary.unitsPerDay.toFixed(1)} units of insulin per day (${logSummary.bolusesPerDay.toFixed(1)} doses) and ${Math.round(logSummary.carbsPerDay)} g of carbs per day across ${logSummary.entries} entries.`);
     }
     const importedSummary = insulinCarbSummary(importedCarbs, start, end);
     if (importedSummary) {
@@ -2151,7 +2151,7 @@ function hideKetoneGuidance() {
   )) {
     node.inert = false;
   }
-  // Dismissing never deletes the logbook entry. If the undo window was
+  // Dismissing never deletes the log entry. If the undo window was
   // paused while the overlay was open, it starts now.
   if (lastLoggedId) {
     clearTimeout(undoTimer);
@@ -2308,7 +2308,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
 }
 
 /**
- * Explicit opt-out: record the decline in the logbook (no units, never
+ * Explicit opt-out: record the decline in the log (no units, never
  * affects IOB/stats), satisfy the requirement for this glucose reading,
  * and hand back to the calculator. The dose is NOT logged automatically
  * — the user taps Log dose again.
@@ -2502,7 +2502,7 @@ function recalculate() {
   setText('totalCell', result.total>0 && !logState.empty ? `Give ${result.total.toFixed(2).replace(/0$/,'')} U` : logState.heroText);
   const worked=$('doseWorkedOut');
   if(worked){ const show=result.total>0 && result.workedOut!==undefined && Math.abs(result.workedOut-result.total)>0.001;
-    worked.hidden=!show; worked.textContent=show?`Worked out ${result.workedOut.toFixed(2)} U · rounded ${result.roundingRule} to your ${result.roundStep} U device step`:''; }
+    worked.hidden=!show; worked.textContent=show?`Worked out ${result.workedOut.toFixed(2)} U · rounded ${result.roundingRule} to your ${result.roundStep} U device step`:(ageMode==='child'&&result.total>0?'Food insulin plus extra for high glucose, minus insulin still working.':''); worked.hidden=!(show||(ageMode==='child'&&result.total>0)); }
   $('totalCell')?.classList.toggle('is-empty', logState.empty);
   const guardActive = Date.now() < logGuardUntil;
   for (const id of ['logDoseBtn']) {
@@ -2788,7 +2788,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
     return;
   }
   // Double-tap guard: buttons disable briefly, and an identical dose
-  // logged moments ago is refused rather than double-counting IOB.
+  // logged moments ago is refused rather than count insulin twiceing IOB.
   if (Date.now() < logGuardUntil) {
     toast('That dose was just logged — Undo is showing if it was a mistake');
     return;
@@ -2873,7 +2873,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   renderHistory();
 
   // Clear the meal inputs so the same meal cannot be logged twice by
-  // accident; the entry itself is in the logbook (and Undo is offered).
+  // accident; the entry itself is in the log (and Undo is offered).
   $('bgInput').value = '';
   $('carbsInput').value = '';
   $('actualDoseInput').value = '';
@@ -2905,7 +2905,7 @@ async function deleteEntry(id) {
     // entry. This is the only per-entry way to make it disappear.
     const ok = await confirmAction({
       title: 'Delete this entry permanently?',
-      body: `${what} It is already marked Deleted and does not count towards active insulin or statistics. Permanent deletion removes it from the logbook for good and cannot be undone.`,
+      body: `${what} It is already marked Deleted and does not count towards active insulin or statistics. Permanent deletion removes it from the log for good and cannot be undone.`,
       okLabel: 'Delete permanently'
     });
     if (!ok) return;
@@ -2930,7 +2930,7 @@ async function deleteEntry(id) {
         ? 'Delete this ketone decline?'
         : 'Delete this dose?',
     body:
-      `${what} It will stay in the logbook marked Deleted, so you can see it was deleted and restore it if needed. ` +
+      `${what} It will stay in the log marked Deleted, so you can see it was deleted and restore it if needed. ` +
       (isKetone || isDeclined
         ? 'It will no longer count as a completed ketone check.'
         : 'It will stop counting towards active insulin and dose statistics straight away.'),
@@ -2947,9 +2947,9 @@ async function deleteEntry(id) {
   recalculate();
   toast(
     entry.type === 'ketone'
-      ? 'Ketone reading deleted — shown in logbook as Deleted'
+      ? 'Ketone reading deleted — shown in log as Deleted'
       : entry.type === 'ketone-declined'
-        ? 'Ketone decline deleted — shown in logbook as Deleted'
+        ? 'Ketone decline deleted — shown in log as Deleted'
         : 'Dose deleted — no longer counts as active insulin'
   );
 }
@@ -2978,7 +2978,7 @@ function restoreEntry(id) {
   );
 }
 
-/* ---------------------------------------------------------------- logbook */
+/* ---------------------------------------------------------------- log */
 
 function clearLogSearch() {
   logSearch = { query: '', date: '', doseBand: 'any' };
@@ -3328,7 +3328,7 @@ function addSlot() {
 async function removeSlot(index) {
   readSlotsFromInputs();
   if (draftSlots.length <= 1) {
-    toast('Keep at least one slot, or use 24-hour flat', 'error');
+    toast('Keep at least one slot, or use Same ratios all day', 'error');
     return;
   }
   const ok = await confirmAction({
@@ -3561,7 +3561,7 @@ function renderSyncStatus() {
 
   renderCloudSync();
 
-  // Slim reminder at the top of the Logbook tab — hidden entirely
+  // Slim reminder at the top of the Log tab — hidden entirely
   // until sharing/cloud is actually in use. Saved-here and
   // not-shared-yet are worded as the two separate facts they are.
   const reminderBar = $('logSyncReminder');
@@ -3631,7 +3631,7 @@ async function shareText(title, text, copiedMessage) {
 
 /**
  * Share a family-sync update (or the full log): readable summary
- * plus the importable sync block family merge into their logbook.
+ * plus the importable sync block family merge into their log.
  * Entries are marked synced only when the share sheet completes
  * without cancellation. That detection is best-effort: the Web
  * Share API resolving means an app was chosen, not that the message
@@ -3866,7 +3866,7 @@ function renderCloudSync() {
     if (detail) {
       detail.hidden = !cloudErrorDetail;
       detail.textContent = cloudErrorDetail
-        ? `Details (safe to screenshot): ${cloudErrorDetail}` : '';
+        ? `Code for support (safe to screenshot): ${cloudErrorDetail}` : '';
     }
   }
   for (const id of ['cloudSetupBtn', 'cloudJoinBtn', 'cloudFoundJoinBtn', 'cloudStartNewBtn']) {
@@ -4128,7 +4128,7 @@ function loadGoogleScript(src) {
       delete googleScriptPromises[src];
       if (src === GOOGLE_PICKER_SRC) {
         const error = new Error(
-          'The Google file picker could not load on this device. Nothing was changed. ' +
+          'The Google file picker could not load on this phone. Nothing was changed. ' +
           'Tap Join again to retry — if family sync files are already visible to this ' +
           'Google account, GlycoBalance joins those without the picker.');
         error.code = 'picker-load';
@@ -4582,7 +4582,7 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
     cleanupPickerOverlay();
     if (error && error.code) throw error;
     const wrapped = new Error(
-      'The Google file picker could not open on this device. Nothing was changed — tap Join again to retry.');
+      'The Google file picker could not open on this phone. Nothing was changed — tap Join again to retry.');
     wrapped.code = 'picker-load';
     wrapped.detail = 'picker library failed to initialise';
     throw wrapped;
@@ -4591,7 +4591,7 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
   if (!token || !window.google?.picker) {
     cleanupPickerOverlay();
     const error = new Error(
-      'The Google file picker is not available on this device. Nothing was changed — tap Join again to retry.');
+      'The Google file picker is not available on this phone. Nothing was changed — tap Join again to retry.');
     error.code = 'picker-load';
     error.detail = 'picker unavailable after load';
     throw error;
@@ -5229,7 +5229,7 @@ function bindCloudSync() {
   $('cloudStartNewBtn')?.addEventListener('click', () => {
     const ok = window.confirm(
       'Family sync files already exist in this Google account.\n\n' +
-      'Starting a new family creates a separate sync and this device will not ' +
+      'Starting a new family creates a separate sync and this phone will not ' +
       'join the existing family. Only do this if those files belong to a ' +
       'different family or an old test.\n\nStart a new family instead?');
     if (ok) setupCloudSync({ forceNew: true });
@@ -5376,7 +5376,7 @@ function checkSharedMessage() {
       `${plan.updated} updated/deleted, ${plan.duplicates} already present ` +
       `(duplicates are skipped, never doubled). ` +
       `Sender log has ${share.senderTotal} ${share.senderTotal === 1 ? 'entry' : 'entries'} in total. ` +
-      'Merging makes one continuous log; active insulin, statistics and the logbook will reflect the merged log.'
+      'Merging makes one continuous log; active insulin, statistics and the log will reflect the merged log.'
   );
   const gapNode = $('syncPreviewGap');
   if (gapNode) {
@@ -5516,7 +5516,7 @@ function handleShareTargetOnLoad() {
   return true;
 }
 
-/** Apply the previewed merge into the one continuous logbook. */
+/** Apply the previewed merge into the one continuous log. */
 async function mergePendingSync() {
   if (!pendingSyncImport) return;
   const { share, plan } = pendingSyncImport;
@@ -5666,7 +5666,7 @@ async function importData(file) {
       : '');
   const ok = await confirmAction({
     title: 'Import this backup?',
-    body: `It holds ${incomingText}. Your logbook will be merged with what is already here; settings will be replaced.`,
+    body: `It holds ${incomingText}. Your log will be merged with what is already here; settings will be replaced.`,
     okLabel: 'Import'
   });
   if (!ok) return;
@@ -5698,7 +5698,7 @@ async function importData(file) {
 async function clearAll() {
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} logbook entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, family-sync bookkeeping, install/reminder flags and any saved Dexcom login and saved glucose history will be permanently deleted from this phone only, so first-use setup, the disclaimer acknowledgement and the install guidance will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth and parent PIN will be permanently deleted from this phone only, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +
@@ -5735,6 +5735,9 @@ async function clearAll() {
   try {
     localStorage.removeItem('glycobalance_settings_confirmed');
     localStorage.removeItem('glycobalance_text_size');
+    localStorage.removeItem('glycobalance_age_mode');
+    localStorage.removeItem('glycobalance_parent_pin_v1');
+    localStorage.removeItem('glycobalance_theme');
   } catch { /* ignore */ }
   applyTextSize('standard');
   setThemePref('system');
@@ -5753,7 +5756,7 @@ async function clearAll() {
   renderSyncStatus();
   renderHistory();
   recalculate();
-  toast('All local data cleared');
+  toast('Everything on this phone cleared'); agePrefs=loadAgePrefs(); ageMode=agePrefs.mode; refreshWording();
   // Back to a genuinely new device: ask for ratios again.
   setupPending = true;
   setupDeferredForImport = false;
@@ -5802,6 +5805,7 @@ function stepField(inputId, direction, options) {
 }
 
 function bindCalculator() {
+  document.addEventListener('wheel', (e)=>{ if(e.target?.matches?.('input[type="number"]')) e.target.blur(); }, {passive:true});
   $('bgInput').addEventListener('input', () => {
     clearDexcomBadge();
     recalculate();
@@ -5886,7 +5890,7 @@ function bindSettings() {
   $('slotsEditorList').addEventListener('input', warnSlotIssues);
   $('slotsEditorList').addEventListener('change', warnSlotIssues);
   $('logSyncReminder').addEventListener('click', () => switchTab('sync'));
-  $('familySyncPill')?.addEventListener('click', () => switchTab('sync'));
+  $('familySyncPill')?.addEventListener('click', async () => { if(ageMode==='child' && !(await confirmAction({title:'Open Sync?',body:'Sync is for a grown-up. Open it?',okLabel:'Open Sync'}))) return; switchTab('sync'); });
   $('shareFamilyBtn').addEventListener('click', () => shareFamilyUpdate());
   $('shareFullBtn').addEventListener('click', () => shareFamilyUpdate({ full: true }));
   $('shareSummaryBtn').addEventListener('click', shareLogSummary);
@@ -7218,7 +7222,7 @@ function init() {
     }
   });
   // Live refresh: recalculate (not just the IOB clock) so the recommended
-  // dose and active time slot stay current as IOB decays or a slot
+  // dose and active meal time stay current as IOB decays or a slot
   // boundary passes. recalculate() never rewrites glucose/carbs, and only
   // writes the actual-dose field while it is untouched, so typing is safe.
   setInterval(() => {
@@ -7226,7 +7230,7 @@ function init() {
     if (currentTab === 'calc') recalculate();
     renderFamilySyncPill();
     // Merged-log active insulin is the calculator's IOB, refreshed
-    // above; the logbook sync reminder and Sync tab status stay
+    // above; the log sync reminder and Sync tab status stay
     // current while either is open.
     if (currentTab === 'log' || currentTab === 'sync') renderSyncStatus();
   }, 30000);

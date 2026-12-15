@@ -111,7 +111,7 @@ test('diff lists every changed setting old -> new, meal times as one window', ()
   assert.ok(labels.some((l) => l === 'Insulin action time (h): 4 → 5'));
   assert.ok(labels.some((l) => l === 'Breakfast meal time: 06:00–10:00 → 07:00–11:00'));
   assert.ok(labels.some((l) => l === 'Breakfast carb ratio (ICR, g per unit): 10 → 12'));
-  assert.ok(labels.some((l) => l.startsWith('New time slot “School snack” 10:30–11:00')));
+  assert.ok(labels.some((l) => l.startsWith('New meal time “School snack” 10:30–11:00')));
   assert.ok(labels.some((l) => l.startsWith('Quick carb presets:')));
   assert.ok(diff.unchangedCount > 0);
   // Identical settings: no changes.
@@ -283,7 +283,7 @@ test('hostile settings are rejected whole, never clamped', () => {
     mutate(payload);
     const parsed = parseSyncShareMessage(encodeBlock(payload), { now: NOW });
     assert.equal(parsed.ok, false, 'hostile settings must reject');
-    assert.match(parsed.error, /settings|integrity/);
+    assert.match(parsed.error, /settings|damaged or incomplete/);
   }
 });
 

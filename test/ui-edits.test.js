@@ -120,8 +120,8 @@ test('edit 9: settings jump links, clinical first, danger zone, confirms, units,
   assert.match(ui, /title: 'Reset presets to defaults\?'/);
   assert.match(ui, /title: 'Remove this preset\?'/);
   assert.match(css, /\.preset-remove \{ width: 100%; min-height: 52px;/);
-  assert.match(html, /Publisher account warning/);
-  assert.ok(html.indexOf('Publisher account warning') < html.indexOf('id="dexcomRegion"'));
+  assert.match(html, /Main Dexcom account warning/);
+  assert.ok(html.indexOf('Main Dexcom account warning') < html.indexOf('id="dexcomRegion"'));
   assert.match(html, /id="dexcomPassword" autocomplete="current-password"/);
   assert.match(html, /id="importFile" accept="application\/json,\.json" hidden/);
   assert.match(html, /Carb ratio \(ICR\) — 1 U per … g carbs/);
@@ -148,7 +148,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.44.0/);
+  assert.match(privacy, /Last updated 15 December 2026 · GlycoBalance v4\.45.0/);
   assert.equal((privacy.match(/Back to GlycoBalance/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -169,7 +169,7 @@ test('edit 14/18: theme match-system default and larger text persist in localSto
   assert.equal(loadTextSize(storage), 'large');
   saveTextSize('standard', storage);
   assert.equal(loadTextSize(storage), 'standard');
-  assert.match(html, /data-theme-pref="system" aria-pressed="true">Match system/);
+  assert.match(html, /data-theme-pref="system" aria-pressed="true">Match my phone/);
   assert.match(html, /data-text-size="extra-large"/);
   assert.match(css, /html\[data-text-size="extra-large"\] \{ font-size: 125%; \}/);
   assert.match(css, /#451a03/); // dark yellow-banner ground
@@ -221,21 +221,22 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.44.0');
-  assert.match(CHANGELOG[0].summary, /Safer for children/);
-  assert.match(CHANGELOG[1].summary, /Who uses this phone/);
-  assert.match(CHANGELOG[2].summary, /Dose card is clearer/);
-  assert.match(CHANGELOG[3].summary, /Invite instructions redesigned/);
-  assert.match(CHANGELOG[4].summary, /Subtle colour accents/);
-  assert.match(CHANGELOG[5].summary, /Change family passphrase/);
-  assert.match(CHANGELOG[6].summary, /every app open/);
-  assert.match(CHANGELOG[7].summary, /Double-tap zoom/);
-  assert.match(CHANGELOG[8].summary, /Update & sync/);
-  assert.match(CHANGELOG[9].summary, /Dark and light tidy-up/);
-  assert.match(CHANGELOG[10].summary, /Dark-mode tab bar halo/);
-  assert.match(CHANGELOG[11].summary, /Family invite/);
-  assert.match(CHANGELOG[12].summary, /Joining family sync/);
-  assert.match(CHANGELOG[13].summary, /Phone layout fix/);
+  assert.equal(CHANGELOG[0].version, '4.45.0');
+  assert.match(CHANGELOG[0].summary, /Tester tidy-up/);
+  assert.match(CHANGELOG[1].summary, /Safer for children/);
+  assert.match(CHANGELOG[2].summary, /Who uses this phone/);
+  assert.match(CHANGELOG[3].summary, /Dose card is clearer/);
+  assert.match(CHANGELOG[4].summary, /Invite instructions redesigned/);
+  assert.match(CHANGELOG[5].summary, /Subtle colour accents/);
+  assert.match(CHANGELOG[6].summary, /Change family passphrase/);
+  assert.match(CHANGELOG[7].summary, /every app open/);
+  assert.match(CHANGELOG[8].summary, /Double-tap zoom/);
+  assert.match(CHANGELOG[9].summary, /Update & sync/);
+  assert.match(CHANGELOG[10].summary, /Dark and light tidy-up/);
+  assert.match(CHANGELOG[11].summary, /Dark-mode tab bar halo/);
+  assert.match(CHANGELOG[12].summary, /Family invite/);
+  assert.match(CHANGELOG[13].summary, /Joining family sync/);
+  assert.match(CHANGELOG[14].summary, /Phone layout fix/);
   assert.match(whatsNewText('4.38.0'), /What's new in v4\.38\.0:/);
   assert.match(html, /id="updateWhatsNew"/);
   assert.match(ui, /setText\('updateWhatsNew', whatsNewText\(remoteVersion\)\)/);

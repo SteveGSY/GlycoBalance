@@ -48,7 +48,7 @@ export function shouldShowKetoneLog(bg, status) {
  *   null                                  -> not satisfied
  *   { bg, entryId, kind }                 -> satisfied for that exact
  *     glucose reading by logging ketones ('ketone') or by explicitly
- *     declining ('ketone-declined'); entryId is the logbook entry.
+ *     declining ('ketone-declined'); entryId is the log entry.
  * Changing the glucose value (even to another value over 14) resets it:
  * a new reading needs its own check or decline. At or below 14, blank,
  * or in a blocked/hypo state there is no requirement at all. Undoing
