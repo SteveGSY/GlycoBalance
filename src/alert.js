@@ -42,15 +42,27 @@ export function alertForResult(result, bg, dia) {
             'are vomiting, have abdominal pain or rapid breathing, or glucose stays high.'
         };
       }
+      // Severity follows the reading, not just the personal target:
+      // 3.9–10.0 is in range and stays calm mint even when a bit over
+      // target (gentle note only); over 10.0 is amber high; serious
+      // red is reserved for hypo and over-14 ketone states. Banner,
+      // Pip and balance band all use this same class so they agree.
+      if (bg <= 10.0) {
+        return {
+          cls: 'in-range',
+          title: `Steady — in range — ${reading}`,
+          sub: `A bit over your ${target} target (+${over} mmol/L) · correction included, minus insulin on board.`
+        };
+      }
       return {
         cls: 'high',
-        title: `A bit high — over target — ${reading}`,
+        title: `High — over range — ${reading}`,
         sub: `+${over} mmol/L over your ${target} target · correction included, minus insulin on board.`
       };
     }
     case 'below-target':
       return {
-        cls: 'below-target',
+        cls: 'in-range', // 3.9+ is in range: calm mint, gentle wording
         title: `Below target — ${reading}`,
         sub:
           bg <= 4.4

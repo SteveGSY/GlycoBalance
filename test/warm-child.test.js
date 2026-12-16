@@ -211,7 +211,7 @@ test('Pip animation, serious red wave, hypo drink and Settings-only picker wirin
   assert.match(ui, /Meal icon \(shown on Calc and in the log\)/);
   assert.doesNotMatch(html, /meal-icon-picker/);
   assert.equal(isSeriousDotState('hypo'), true);
-  assert.equal(isSeriousDotState('high'), true);
+  assert.equal(isSeriousDotState('high'), false); // amber, not serious
   assert.equal(isSeriousDotState('ketone'), true);
   assert.equal(isSeriousDotState('in-range'), false);
   for (const status of ['hypo', 'high', 'ketone']) {

@@ -195,3 +195,25 @@ test('no sideways shift: overflow-x clip, safe areas, Log tidy (v4.60.0)', () =>
   assert.match(html, /Steady days together/);
   assert.match(html, /Show Pip in Adult mode/);
 });
+
+test('Calc accent lines gone, Dexcom under reading and bolder (v4.61.0)', () => {
+  const v = css.slice(css.indexOf('v4.61.0 Calc accent-line tidy'));
+  assert.match(v, /#view-calc \.card \{ padding: 18px;/);
+  assert.match(v, /\.iob-label, \.setup-subtitle \{ border-left: none;/);
+  assert.match(v, /\.card-title::before[^}]*display: none;/s);
+  assert.match(v, /\.dose-hero, \.dose-hero\.in-range[^}]*box-shadow: 0 14px 30px/s);
+  assert.doesNotMatch(v, /inset 0 6px/);
+  assert.match(v, /\.dexcom-fetch-btn \{[^}]*font-weight: 900;/s);
+  // Button sits after the glucose input and before Meal time.
+  const bg = html.indexOf('id="bgInput"');
+  const dex = html.indexOf('id="dexcomFetchBtn"');
+  const meal = html.indexOf('meal-time-field');
+  assert.ok(bg < dex && dex < meal, 'Dexcom directly under reading, above meal tiles');
+});
+
+test('severity colours + Dexcom difference headline (v4.61.0)', () => {
+  assert.match(css, /\.alert-banner\.high \{[^}]*--banner-bg: #f5b544;/s);
+  assert.match(css, /balance-band\.high \.dot-body[^}]*fill: #ffb35c;/s);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /Difference: \$\{current\.differenceMmol/);
+});

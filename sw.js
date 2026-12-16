@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'glycobalance-v4.60.0';
+const VERSION = 'glycobalance-v4.61.0';
 const SHELL = [
   './',
   './index.html',

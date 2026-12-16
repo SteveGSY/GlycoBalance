@@ -4388,3 +4388,62 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
   outline: 3px solid color-mix(in srgb, var(--mint) 75%, #0a7a5c);
   outline-offset: 2px;
 }
+
+/* v4.61.0 Calc accent-line tidy (Stephen's screenshot): Calc cards
+   had lost their side padding in the warmer-cards pass, so headings
+   sat on the card edge and the green heading bar clipped at the
+   top-left corner of Insulin on board. Restore padding inside the
+   rounded corners, drop decorative accent bars/lines that read as
+   stray marks, and remove the dose card's top status edge that sat
+   over the box. Safety banners keep their coloured borders. */
+#view-calc .card { padding: 18px; margin-bottom: 14px; }
+#view-calc .iob-card { padding: 18px; border-top: 1px solid var(--card-warm-border); border-bottom: 1px solid var(--card-warm-border); }
+.iob-label, .setup-subtitle { border-left: none; padding-left: 0; }
+.card-title::before, .ketone-card .card-title::before,
+.danger-zone .card-title::before, #cloudSyncCard .card-title::before { display: none; }
+.app-context-note, .dexcom-connected { border-left: none; border-radius: 14px; }
+.dose-hero, .dose-hero.in-range, .dose-hero.below-target, .dose-hero.high {
+  border: none; box-shadow: 0 14px 30px rgba(11, 46, 42, 0.24);
+}
+/* Get from Dexcom: directly under the glucose reading, bolder. */
+.dexcom-row { margin: 10px 0 4px; }
+.dexcom-fetch-btn {
+  width: 100%; min-height: 54px; margin-top: 0;
+  font-size: 1.08rem; font-weight: 900; letter-spacing: -0.01em;
+  border: 2px solid var(--border-strong);
+  background: color-mix(in srgb, var(--mint) 22%, var(--surface-solid));
+  color: var(--text);
+}
+
+/* v4.61.0 severity calibration: amber high (>10), red only hypo/ketone.
+   Banner, Pip and band share the alert class so they cannot disagree:
+   in-range mint Pip relaxed; high amber Pip arms waving; hypo/ketone
+   softer-red concerned wave. */
+.alert-banner.high {
+  --banner-bg: #f5b544; --banner-ink: #3a2403; --banner-sub: #3a2403;
+  --banner-edge: #d97706; --banner-icon-bg: #3a2403; --banner-icon: #f5b544;
+}
+html[data-dot="on"] .balance-band.high .dot-body,
+html[data-age-mode="child"] .balance-band.high .dot-body { fill: #ffb35c; }
+.dexcom-compare-main { font-size: 1.02rem; font-weight: 850; }
+
+/* Child amber-high panel: routine visible, calmer than serious red. */
+.dot-serious-panel.is-amber { background: #fff3d6; border-color: #d97706; color: #3a2403; }
+:root[data-theme="dark"] .dot-serious-panel.is-amber { background: #3a2a10; color: #ffe9bd; }
+
+/* v4.61.0 alignment (Stephen): centred buttons, left text,
+   centred dose and Pip across the app. */
+body, .card, .alert-banner, .share-note, .note-text, p, li, label { text-align: left; }
+button, .btn-primary, .btn-secondary, .btn-mini, .btn-danger, .chip,
+.seg-btn, .meal-tile, .settings-menu-row .settings-menu-title {
+  text-align: center; justify-content: center;
+}
+.dose-hero { text-align: center; }
+.dose-hero-centre, .dose-entered, .dose-entered-title { justify-content: center; text-align: center; }
+.dose-breakdown { text-align: left; }
+.balance-band, .dot-steps, .hypo-dot-svg, .warm-greeting { margin-inline: auto; }
+.dot-serious-panel, .child-progress { text-align: left; }
+
+/* Glucose/carbs numbers centred, labels left. */
+#bgInput, #carbsInput { text-align: center; font-weight: 800; }
+label[for="bgInput"], label[for="carbsInput"] { text-align: left; }

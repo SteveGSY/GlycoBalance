@@ -117,7 +117,7 @@ export function clearGrownupContact(storage = defaultStorage()) {
   }
 }
 
-/** Serious Pip states: low, high, or ketone-check high. */
+/** Serious Pip states: hypo or ketone-check high (>14). */
 export function isSeriousDotState(cls) {
-  return cls === 'hypo' || cls === 'high' || cls === 'ketone';
+  return cls === 'hypo' || cls === 'ketone'; // amber high (>10) is not serious-red
 }

@@ -449,7 +449,8 @@ function bindDotRoutine() {
 function renderDotSeriousPanel(cls) {
   const panel = $('dotSeriousPanel');
   if (!panel) return;
-  const show = ageMode === 'child' && isSeriousDotState(cls);
+  const show = ageMode === 'child' && (isSeriousDotState(cls) || cls === 'high');
+  panel.classList.toggle('is-amber', cls === 'high');
   panel.hidden = !show;
   if (!show) {
     document.querySelectorAll('#dotHighRoutine input[data-dot-step]')
@@ -1521,7 +1522,10 @@ function renderDexcomComparison() {
       checkedAt: Date.now()
     }) || check;
     dexcomCompareState.comparison = current;
-    setText('dexcomCompareMain', dexcomComparisonNote(current));
+    setText('dexcomCompareMain',
+      `Difference: ${current.differenceMmol > 0 ? '+' : ''}${current.differenceMmol.toFixed(1)} mmol/L ` +
+      `(${current.differencePercent > 0 ? '+' : ''}${Math.round(current.differencePercent)}%) — ` +
+      dexcomComparisonNote(current));
     const lagText = current.lag
       ? `Rough lag estimate: Dexcom is ${current.trendLabel}; allowing about ` +
         `${current.lag.lagMinutes.min}–${current.lag.lagMinutes.max} minutes of sensor lag ` +

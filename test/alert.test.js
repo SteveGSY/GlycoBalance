@@ -24,7 +24,7 @@ test('carbs entered before glucose renders a meal-only banner, not a crash', () 
 test('below target is labelled below target, never in target', () => {
   const result = calculateBolus({ bg: 4.0, carbs: 60 }, settings);
   const alert = alertForResult(result, 4.0, settings.dia);
-  assert.equal(alert.cls, 'below-target');
+  assert.equal(alert.cls, 'in-range'); // 4.0 in range: calm mint
   assert.match(alert.title, /^Below target — 4\.0 mmol\/L$/);
   assert.match(alert.sub, /Close to hypo range/);
   assert.match(alert.sub, /no negative correction/i);
@@ -40,9 +40,10 @@ test('at target still says in target', () => {
 test('over target says over target and how far over', () => {
   const result = calculateBolus({ bg: 9.0, carbs: 60 }, settings);
   const alert = alertForResult(result, 9.0, settings.dia);
-  assert.equal(alert.cls, 'high');
-  assert.match(alert.title, /^A bit high — over target — 9\.0 mmol\/L$/);
-  assert.match(alert.sub, /\+3\.5 mmol\/L over your 5\.5 target/);
+  assert.equal(alert.cls, 'in-range'); // 9.0 in range: calm, gentle note
+  assert.match(alert.title, /^Steady — in range — 9\.0 mmol\/L$/);
+  assert.match(alert.sub, /A bit over your 5\.5 target/);
+  assert.match(alert.sub, /\+3\.5 mmol\/L/);
   assert.match(alert.sub, /correction included, minus insulin on board/);
   assert.doesNotMatch(alert.title + alert.sub, /ketone/i);
 });
@@ -86,5 +87,12 @@ test('ketone prompt does not affect hypo, below, in-range, meal-only or blocked'
     assert.equal(result.status, status);
     assert.notEqual(alert.cls, 'ketone');
     assert.doesNotMatch(alert.title, /Check ketones/);
+  }
+});
+
+test('severity: >10 amber high, >14 ketone, hypo red (v4.61.0)', () => {
+  for (const [bg, cls] of [[10.0,'in-range'],[10.1,'high'],[14.0,'high'],[14.1,'ketone'],[3.8,'hypo'],[3.9,'in-range']]) {
+    const r = calculateBolus({ bg, carbs: 0 }, settings);
+    assert.equal(alertForResult(r, bg, settings.dia).cls, cls, String(bg));
   }
 });
