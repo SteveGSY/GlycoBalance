@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.83.1',
+    summary: 'Latest glucose and Last dose now sit neatly inside their boxes on phones and desktop, in both light and dark themes. Dose maths unchanged.'
+  },
+  {
     version: '4.83.0',
     summary:
       'Simpler and more informative: a big + Log button is always in reach, a Today quick-view card shows time in range, hypos, last dose and latest glucose, favourite meals and Repeat last meal set carbs in one tap, and the Log tab can make a clinic report to print or save as PDF. Favourite meals stay on this phone only. Dose maths unchanged.'

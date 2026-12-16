@@ -3397,15 +3397,16 @@ function renderTodayCard() {
     iob: iobBreakdown(state.history, state.settings).total });
   const time = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const tiles = [
-    ['In range today', t.inRangePercent === null ? 'No readings' : `${t.inRangePercent}%`],
-    ['Hypos today', String(t.hyposToday)],
-    ['Last dose', t.lastDose ? `${Number(t.lastDose.units).toFixed(2).replace(/0$/, '')} U · ${time(t.lastDose.timestamp)}` : 'None yet'],
-    ['Latest glucose', t.latestGlucose ? `${t.latestGlucose.mmol.toFixed(1)} mmol/L` : 'No reading']
+    ['In range today', t.inRangePercent === null ? '—' : `${t.inRangePercent}%`, t.inRangePercent === null ? 'No readings' : 'of readings'],
+    ['Hypos today', String(t.hyposToday), t.hyposToday === 1 ? 'episode' : 'episodes'],
+    ['Last dose', t.lastDose ? `${Number(t.lastDose.units).toFixed(2).replace(/0$/, '')} U` : '—', t.lastDose ? `at ${time(t.lastDose.timestamp)}` : 'None yet'],
+    ['Latest glucose', t.latestGlucose ? t.latestGlucose.mmol.toFixed(1) : '—', t.latestGlucose ? `mmol/L · ${time(t.latestGlucose.timestamp)}` : 'No reading']
   ];
-  grid.replaceChildren(...tiles.map(([label, value]) =>
+  grid.replaceChildren(...tiles.map(([label, value, detail]) =>
     el('div', { className: 'today-tile' }, [
-      el('div', { className: 'stat-label', textContent: label }),
-      el('div', { className: 'stat-value', textContent: value })
+      el('div', { className: 'today-label', textContent: label }),
+      el('div', { className: 'today-value', textContent: value }),
+      el('div', { className: 'today-detail', textContent: detail })
     ])));
   setText('todayNote',
     `${t.dosesToday} dose${t.dosesToday === 1 ? '' : 's'} today · ${t.unitsToday.toFixed(2)} U · ${t.carbsToday} g carbs · ` +
