@@ -115,7 +115,7 @@ test('invite: picker is pre-filtered to exactly the invited file IDs', () => {
   const wrong = identifyInvitedFiles([{ id: '1SomeOtherFile_abcdefghijklmnop' }], invite);
   assert.equal(wrong.missingMain, true);
   // Not-shared explanation names the next step.
-  assert.match(ui, /not available to this Google account/);
+  assert.match(ui, /Google showed no family files/);
   assert.match(ui, /Share sync files with them/);
 });
 
@@ -262,4 +262,37 @@ test('header pill: family sync state at a glance, tap opens Sync', () => {
   assert.match(html, /id="dexcomShareToggle"/);
   assert.match(html, /Dexcom login included<\/strong>It will be set up on this phone/);
   assert.match(html, /only the main account/);
+});
+
+test('invite: empty Picker is explained, with account check and recovery routes', () => {
+  const ui = read('src/ui.js');
+  const html = read('index.html');
+  // Guidance before the Picker opens: No documents -> Cancel, not frozen.
+  assert.match(html, /No documents/);
+  assert.match(html, /tap Cancel: that means the files are not shared/);
+  assert.match(ui, /Signed in as \$\{cloudJoinAccountEmail\}/);
+  assert.match(ui, /tap Cancel: the files are not shared with/);
+  // Invite on an account that can already see the files skips Picker.
+  const join = ui.slice(ui.indexOf('async function joinCloudSync'));
+  assert.ok(join.indexOf('existing.main.id === cleanInvite.mainFileId') <
+    join.indexOf('invitePickerFileIds(cleanInvite)'));
+  // Exact-ID invite view carries no extra MIME filter.
+  const inviteView = ui.slice(ui.indexOf('const inviteView'), ui.indexOf('builder.addView(inviteView)'));
+  assert.doesNotMatch(inviteView, /setMimeTypes/);
+  assert.match(inviteView, /setFileIds\(fileIds\)/);
+  // Cancel/empty recovery panel: retry, switch account, invite code.
+  assert.match(html, /id="cloudJoinRecovery"/);
+  assert.match(html, /id="cloudJoinRetryBtn"/);
+  assert.match(html, /Use a different Google account/);
+  assert.match(html, /Paste an invite code instead/);
+  assert.match(ui, /cloudJoinRecovery = \{ invite: cleanInvite, email: cloudJoinAccountEmail \}/);
+  assert.match(ui, /select_account/);
+  assert.match(ui, /joinCloudSync\(invite, \{ selectAccount: true \}\)/);
+  // No Picker search/MIME prefilter trap after the rename.
+  assert.doesNotMatch(ui, /setQuery\(/);
+  assert.match(ui, /CLOUD_MAIN_FILE_NAME/);
+  // Escape hatch if Google Cancel strands the person on the Picker.
+  assert.match(ui, /pickerEscapeBtn/);
+  assert.match(ui, /Stuck\? Close Google picker/);
+  assert.match(read('css/app.css'), /\.picker-escape-btn/);
 });

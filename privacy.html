@@ -19,8 +19,19 @@
     <p class="privacy-back"><a class="privacy-row" href="./"><span>‹ Back to Pipsteady</span></a></p>
     <div class="card">
       <h2 class="privacy-title">Privacy</h2>
-      <p class="note-text privacy-updated">Last updated 16 December 2026 · Pipsteady v4.62.3</p>
-      <div class="privacy-summary"><strong>In short:</strong> everything stays on your phone unless you switch on family sync. No account, no Pipsteady server, no analytics or tracking. Cloud sync files are encrypted with your family password so Google cannot read them. Dexcom login is always in encrypted cloud sync when connected — only the main account can unlink it.</div>
+      <p class="note-text privacy-updated">Last updated 16 December 2026 · Pipsteady v4.63.0</p>
+      <div class="privacy-summary">
+        <p class="lead-note"><strong class="lead-heading">How safe is your data?</strong></p>
+        <ul class="data-safety-list">
+            <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
+            <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the files sit in the family owner's own Google Drive, scrambled with your family passphrase before they leave the phone. Google cannot read them.</li>
+            <li><strong>Only the sync files.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked files, never in backups or exports.</li>
+            <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+          </ul>
+      </div>
       <p class="note-text">Pipsteady is guidance only — it is not a medical device and not medical advice. Always check all settings and every dosage yourself, and follow your diabetes team's advice.</p>
 
       <h3>What stays on your phone</h3>
@@ -51,12 +62,22 @@
       <h3>Backups and exports</h3>
       <p class="note-text">Backup files you export contain your settings and log. They never contain your Dexcom login, full glucose history, or cloud-sync key; logged finger-prick vs Dexcom comparison notes are part of the log and are included. Anyone with a backup file can read it, so store it somewhere private.</p>
 
-      <h3>Deleting your data</h3>
+      <h3>Your controls: disconnecting and deleting your data</h3>
+      <p class="note-text">You stay in control at every step. Disconnect cloud sync in the Sync tab to forget the family key and file links on that phone. The file owner can unshare or delete the encrypted files in Google Drive to cut off access for everyone. Change the family passphrase if someone should no longer be included. Clear all data in Settings wipes this phone. Nothing is deleted silently, and deleting asks for the adult PIN first.</p>
       <p class="note-text">Optional biometric parent unlock stores only a credential reference on this phone; face/fingerprint data never leaves the phone or reaches Pipsteady, and the parent PIN always works as fallback. Clear all data in Settings deletes everything Pipsteady holds on that phone, including the Dexcom login, glucose history, cloud-sync key, grown-up call contact and the short-lived Google sign-in pass. Encrypted cloud files remain in Google Drive until the file owner deletes them there; disconnecting on a phone does not delete the files for family.</p>
 
+      <h3>UK GDPR in plain English</h3>
+      <p class="note-text"><strong>Not legal advice.</strong> This is a plain-English explanation of how Pipsteady is built. It is not legal advice and does not replace professional advice.</p>
+      <p class="note-text"><strong>Who is in control?</strong> Pipsteady has no server and no account, so Stephen Vaudin does not receive, store or see your health data. In practice you and your family control the data on your phones and in your own Google Drive. That means there is no Pipsteady database for anyone to ask us to search.</p>
+      <p class="note-text"><strong>Health data is special.</strong> Glucose, insulin, carbs and ketone information is health data, which UK GDPR treats as special category data needing extra care. Pipsteady only handles it on your phone, and sharing only happens when you switch it on or tap Share. That choice is your consent, and you can withdraw it by disconnecting sync, unsharing the Drive files, or clearing all data.</p>
+      <p class="note-text"><strong>Your rights.</strong> You can see everything in the app at any time. Export a backup in Settings → Data to get a copy of your settings and log. Delete log entries in the Log tab, disconnect sync in the Sync tab, and clear all data in Settings to wipe this phone. Because we hold no copy, access, export and deletion happen directly on your phone and in your Drive.</p>
+      <p class="note-text"><strong>How long is data kept?</strong> On your phone, until you delete it or clear all data. Glucose history for the Data tab is kept for 90 days. Encrypted family files stay in the family owner's Google Drive until the owner deletes or unshares them. Nothing is kept on a Pipsteady server, because there is none.</p>
+      <p class="note-text"><strong>Google and Dexcom.</strong> If you use family cloud sync, Google stores the encrypted files in Drive under your Google account and Google's terms; Google cannot read inside them. If you connect Dexcom, your phone signs in to Dexcom Share directly and Dexcom handles that account under Dexcom's terms. WhatsApp only carries a sync message if you choose to send one. Pipsteady uses no analytics, advertising or tracking companies.</p>
+      <p class="note-text"><strong>Complaints.</strong> If you are unhappy with how your data is handled, you can complain to the UK Information Commissioner's Office (ICO) at ico.org.uk. Google and Dexcom complaints about their own services go to Google and Dexcom.</p>
+
       <p class="note-text">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
-      <p class="note-text">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
-      <p class="note-text">© 2026 Stephen Vaudin. All rights reserved.</p>
+      <h3>Copyright and trademarks</h3>
+      <p class="note-text">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use under the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       <p class="privacy-back"><a class="privacy-row" href="./"><span>‹ Back to Pipsteady</span></a></p>
     </div>
   </main>

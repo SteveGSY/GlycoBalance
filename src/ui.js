@@ -844,6 +844,8 @@ let cloudJoinPreview = null;
 let cloudFoundFiles = null; // existing files visible to signed-in account
 let pendingInvite = null; // family invite from link/code, awaiting Join tap
 let inviteBannerMessage = null; // plain no-op explanation (already joined etc.)
+let cloudJoinRecovery = null; // { invite, email } after an empty/cancelled Picker
+let cloudJoinAccountEmail = null; // Google account used for the current join
 let dexcomLockKey = null; // last rendered owner-lock state
 let cloudSyncTimer = null;
 let cloudTokenRenewalTimer = null;
@@ -5447,6 +5449,26 @@ function renderCloudSync() {
     const btn = $(id);
     if (btn) btn.disabled = cloudBusy || cloudTestRunning;
   }
+  // Empty/cancelled Picker recovery: never a dead end. Names the
+  // account that was signed in and offers the three real routes.
+  const recovery = $('cloudJoinRecovery');
+  if (recovery) {
+    recovery.hidden = !cloudJoinRecovery || cloudState.enabled;
+    if (cloudJoinRecovery) {
+      setText('cloudJoinRecoveryBody',
+        `Google showed no family files${cloudJoinRecovery.email
+          ? ` for ${cloudJoinRecovery.email}` : ' for the account you signed in with'}. ` +
+        'That usually means the files were shared with a different Google ' +
+        'account, or have not been shared yet. Nothing was joined and ' +
+        'nothing changed. Check the account, ask family to share the sync ' +
+        'files with that exact email, then try again — or use the invite ' +
+        'link or code family sent you.');
+    }
+    for (const id of ['cloudJoinRetryBtn', 'cloudJoinSwitchAccountBtn', 'cloudJoinInviteCodeBtn']) {
+      const btn = $(id);
+      if (btn) btn.disabled = cloudBusy;
+    }
+  }
   // Existing files found for this Google account: Join is the
   // primary (only obvious) route; creating new is demoted behind
   // the found panel's explicit secondary button.
@@ -5827,13 +5849,13 @@ async function checkExistingCloudFiles() {
  * 'none' is the silent app-open attempt; forceConsent re-asks
  * after a scope-missing failure.
  */
-function requestGoogleToken({ interactive = false, forceConsent = false, silentRenewal = false } = {}) {
+function requestGoogleToken({ interactive = false, forceConsent = false, silentRenewal = false, selectAccount = false } = {}) {
   if (interactive && googleForceConsentNext) {
     forceConsent = true;
     googleForceConsentNext = false;
   }
   const existing = cloudToken.get();
-  if (existing && !silentRenewal) return Promise.resolve(existing);
+  if (existing && !silentRenewal && !selectAccount) return Promise.resolve(existing);
   if (googleTokenResolver) {
     // One sign-in request at a time; a second caller waits for the
     // same outcome instead of overwriting the resolver.
@@ -5873,8 +5895,12 @@ function requestGoogleToken({ interactive = false, forceConsent = false, silentR
         // Background renewal uses prompt 'none': it must never open
         // a sign-in window on app open. Only a direct tap may use
         // '' (account/consent if needed) or forced consent.
-        prompt: forceConsent ? 'consent' : silentRenewal ? 'none' : '',
-        ...(cloudState.accountHint ? { hint: cloudState.accountHint, login_hint: cloudState.accountHint } : {})
+        prompt: selectAccount ? 'select_account'
+          : forceConsent ? 'consent' : silentRenewal ? 'none' : '',
+        // A deliberate account switch must not be steered back to
+        // the remembered account by the login hint.
+        ...(!selectAccount && cloudState.accountHint
+          ? { hint: cloudState.accountHint, login_hint: cloudState.accountHint } : {})
       });
     } catch (err) {
       googleTokenResolver = null;
@@ -6221,11 +6247,22 @@ async function setupCloudSync({ forceNew = false } = {}) {
 }
 
 function cleanupPickerOverlay() {
-  // A Picker that fails to initialise can leave its grey overlay
-  // ("ghosted over") covering the app with no callback. Remove any
-  // leftover Picker DOM so the app is usable again.
+  // A Picker that fails to initialise, or whose Cancel never calls
+  // back, can leave its overlay covering the app ("can't click
+  // anywhere"). Remove any leftover Picker DOM so the app is
+  // usable again. Body-level nodes only, so app elements with
+  // "picker" in their class (meal-icon-picker) are never touched.
   document.querySelectorAll('.picker-dialog, .picker-dialog-bg, .picker-dialog-shim')
     .forEach((node) => node.remove());
+  document.querySelectorAll('body > iframe, body > div').forEach((node) => {
+    const src = node.getAttribute?.('src') || '';
+    const cls = typeof node.className === 'string' ? node.className : '';
+    if (/docs\.google\.com\/picker|drive\.google\.com\/picker/.test(src) ||
+        /(^|\s)picker(-|\s|$)/.test(cls)) {
+      node.remove();
+    }
+  });
+  $('pickerEscapeBtn')?.remove();
 }
 
 async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
@@ -6267,30 +6304,33 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
       // Invite join: pre-navigate to exactly the invited files.
       // Google excludes files this account cannot access, so an
       // empty/short picker means "not shared to this account".
+      // No MIME filter here: the IDs are exact, and an extra filter
+      // could only hide a file Google would otherwise show.
       const inviteView = new picker.DocsView(picker.ViewId.DOCS)
-        .setMimeTypes('application/json')
         .setSelectFolderEnabled(false);
       if (typeof inviteView.setFileIds === 'function') {
         inviteView.setFileIds(fileIds);
-      } else {
-        inviteView.setQuery('GlycoBalance'); // existing Drive files keep legacy names
       }
+      // No setFileIds support: fall through with an unfiltered view
+      // rather than a search prefilter that can hide shared files.
       builder.addView(inviteView);
     } else {
       // Two views: files shared with this account AND files this
       // account owns. Owned-only or shared-only filtering left the
       // owner (same account as the first phone) staring at an empty
       // or ghosted picker with their own files hidden.
+      // Deliberately NO search query and NO MIME prefilter: the
+      // prefilled "GlycoBalance" search showed "No items" in
+      // Shared with me even though the sync files keep that legacy
+      // name in Drive after the Pipsteady rename. An unfiltered
+      // list can be searched by the person, and picked files are
+      // checked by exact name afterwards.
       const sharedView = new picker.DocsView(picker.ViewId.DOCS)
-        .setMimeTypes('application/json')
         .setSelectFolderEnabled(false)
-        .setOwnedByMe(false)
-        .setQuery('GlycoBalance'); // existing Drive files keep legacy names
+        .setOwnedByMe(false);
       const ownView = new picker.DocsView(picker.ViewId.DOCS)
-        .setMimeTypes('application/json')
         .setSelectFolderEnabled(false)
-        .setOwnedByMe(true)
-        .setQuery('GlycoBalance'); // existing Drive files keep legacy names
+        .setOwnedByMe(true);
       builder.addView(sharedView).addView(ownView);
     }
     builder
@@ -6312,7 +6352,22 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
       });
     if (multi) builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
     builder.build().setVisible(true);
-  }), 180000,
+    // Our own escape hatch, above Google's overlay: if their
+    // Cancel does nothing, this always gets the person back to
+    // Pipsteady with the recovery guidance. Sits clear of the
+    // Picker's own Cancel/Select footer.
+    const escapeBtn = el('button', {
+      type: 'button',
+      id: 'pickerEscapeBtn',
+      className: 'picker-escape-btn',
+      textContent: 'Stuck? Close Google picker'
+    });
+    escapeBtn.addEventListener('click', () => {
+      cleanupPickerOverlay();
+      resolve([]);
+    });
+    document.body.append(escapeBtn);
+  }), 120000,
   'The Google file picker did not finish. Nothing was changed — tap Join again to retry. ' +
   'If it keeps happening, the family sync files may need sharing with this Google account first.',
   'picker-timeout').catch((error) => {
@@ -6322,20 +6377,19 @@ async function pickDriveFiles({ multi = true, fileIds = '' } = {}) {
 }
 
 function identifyPickedFiles(docs) {
-  let main = docs.find((d) => d.name === CLOUD_MAIN_FILE_NAME) || null;
-  let glucose = docs.find((d) => d.name === CLOUD_GLUCOSE_FILE_NAME) || null;
-  if (!main && docs.length) {
-    main = docs.find((d) => d !== glucose) || null;
-  }
-  if (!glucose && docs.length > 1) {
-    glucose = docs.find((d) => d !== main) || null;
-  }
+  // Exact legacy Drive names only. The Picker is unfiltered (no
+  // search/MIME trap), so a wrong pick must be refused plainly
+  // instead of silently joining some other file. Invite joins
+  // match by file ID and never rely on names.
+  const main = docs.find((d) => d.name === CLOUD_MAIN_FILE_NAME) || null;
+  const glucose = docs.find((d) => d.name === CLOUD_GLUCOSE_FILE_NAME) || null;
   return { main, glucose };
 }
 
-async function joinCloudSync(invite = null) {
+async function joinCloudSync(invite = null, { selectAccount = false } = {}) {
   if (cloudBusy) return;
   const cleanInvite = invite ? makeInvite(invite) : null;
+  cloudJoinRecovery = null;
   clearCloudError();
   setCloudProgress(cleanInvite
     ? 'Joining from your invite — step 1 of 3: sign in with your own Google account.'
@@ -6345,16 +6399,42 @@ async function joinCloudSync(invite = null) {
   renderCloudSync();
   try {
     // Token request starts in the tap gesture where possible.
-    await requestGoogleToken({ interactive: true });
+    await requestGoogleToken({ interactive: true, selectAccount });
+    // Name the account in every later message: an empty Picker is
+    // almost always "wrong account / not shared to this account",
+    // and the person needs the exact email to check or share to.
+    try {
+      const about = await cloudDrive().getAbout();
+      cloudJoinAccountEmail = about.emailAddress || null;
+      if (cloudJoinAccountEmail) captureAccountHint();
+    } catch { cloudJoinAccountEmail = cloudState.accountHint || null; }
+    const accountLine = cloudJoinAccountEmail
+      ? `Signed in as ${cloudJoinAccountEmail}. ` : '';
     if (cleanInvite) {
-      // Invite join: the picker is pre-navigated to exactly the
-      // invited files. One Select tap grants drive.file access.
-      // Files not shared to this account are excluded by Google,
-      // which the missing-file check below explains plainly.
-      setCloudProgress(
-        'Google will now show the family files from your invite — select ' +
-        'both files, then tap Select. That one tap lets Pipsteady use them.');
-      docs = await pickDriveFiles({ multi: true, fileIds: invitePickerFileIds(cleanInvite) });
+      // Same account as the first phone, or files already granted:
+      // join directly and never open the Picker at all. An invite
+      // on the owner's second phone must not strand them staring
+      // at Google's empty "No documents" picker.
+      const existing = await checkExistingCloudFiles().catch(() => null);
+      if (existing && existing.main && existing.main.id === cleanInvite.mainFileId) {
+        docs = [existing.main,
+          existing.glucose && existing.glucose.id === cleanInvite.glucoseFileId
+            ? existing.glucose : null].filter(Boolean)
+          .map((f) => ({ id: f.id, name: f.name || '' }));
+        setCloudProgress(`${accountLine}Family sync files found — joining those.`);
+      } else {
+        // Invite join: the picker is pre-navigated to exactly the
+        // invited files. One Select tap grants drive.file access.
+        // Files not shared to this account are excluded by Google,
+        // which shows as "No documents" — say so before it opens,
+        // so Cancel reads as the way out, not a frozen app.
+        setCloudProgress(
+          `${accountLine}Google will now show the family files from your ` +
+          'invite — select both files, then tap Select. If Google says ' +
+          '“No documents”, tap Cancel: the files are not shared with ' +
+          'this account yet, and Pipsteady will show what to check.');
+        docs = await pickDriveFiles({ multi: true, fileIds: invitePickerFileIds(cleanInvite) });
+      }
     } else {
       // Files already visible to this account (same account as the
       // first phone, or previously picked) join directly — no
@@ -6363,16 +6443,25 @@ async function joinCloudSync(invite = null) {
       if (decideCloudStart({ existing, intent: 'join' }) === 'join-found') {
         docs = [existing.main, existing.glucose].filter(Boolean)
           .map((f) => ({ id: f.id, name: f.name || '' }));
-        setCloudProgress('Family sync files found in this Google account — joining those.');
+        setCloudProgress(`${accountLine}Family sync files found in this Google account — joining those.`);
       } else {
         setCloudProgress(
-          'No family sync files are visible to this Google account yet, so the ' +
-          'Google file picker will open — pick the shared Pipsteady files.');
+          `${accountLine}No family sync files are visible to this Google ` +
+          'account yet, so the Google file picker will open — pick the ' +
+          `files named “${CLOUD_MAIN_FILE_NAME}” and ` +
+          `“${CLOUD_GLUCOSE_FILE_NAME}” (old names kept in Drive). ` +
+          'If Google says “No documents”, tap ' +
+          'Cancel: the files are not shared with this account yet, and ' +
+          'Pipsteady will show what to check. An invite link or code ' +
+          'from family makes this step easier.');
         docs = await pickDriveFiles({ multi: true });
       }
     }
   } catch (error) {
     setCloudProgress(null);
+    if (error && String(error.code || '').startsWith('picker')) {
+      cloudJoinRecovery = { invite: cleanInvite, email: cloudJoinAccountEmail };
+    }
     setCloudError(error, 'Could not start joining family cloud sync.');
     return;
   } finally {
@@ -6383,15 +6472,21 @@ async function joinCloudSync(invite = null) {
     const picked = identifyInvitedFiles(docs, cleanInvite);
     if (picked.missingMain) {
       setCloudProgress(null);
+      cloudJoinRecovery = { invite: cleanInvite, email: cloudJoinAccountEmail };
       setCloudError(
         new Error(
-          'The family sync file was not available to this Google account, so ' +
-          'nothing was joined and nothing changed. Ask the person who invited ' +
-          'you to share the sync files with the Google account you just signed ' +
-          'in with (Sync → Invite a family member → Share sync files with them), ' +
-          'then tap Join from this invite again. If you signed in with the ' +
-          'wrong account, sign in with the invited one instead.'),
+          'Google showed no family files' +
+          (cloudJoinAccountEmail ? ` for ${cloudJoinAccountEmail}` : '') +
+          ', so nothing was joined and nothing changed. The sync files ' +
+          'are probably shared with a different Google account, or have ' +
+          'not been shared yet. Ask the person who invited you to share ' +
+          'them with ' +
+          (cloudJoinAccountEmail || 'the account you just signed in with') +
+          ' (on their phone: Sync → Invite a family member → Share sync ' +
+          'files with them), then try again below. Or use a different ' +
+          'Google account if you signed in with the wrong one.'),
         'Invite files not shared to this account.');
+      $('cloudJoinRecovery')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
     if (picked.missingGlucose) {
@@ -6407,9 +6502,16 @@ async function joinCloudSync(invite = null) {
     docs = [picked.main, picked.glucose].filter(Boolean);
   } else if (!docs.length) {
     setCloudProgress(null);
+    cloudJoinRecovery = { invite: null, email: cloudJoinAccountEmail };
     setCloudError(
-      new Error('No files were picked, so nothing was joined and nothing changed. Tap Join family cloud sync to try again.'),
+      new Error(
+        'No files were picked, so nothing was joined and nothing changed. ' +
+        'If Google said “No documents”, the family files are not shared ' +
+        'with ' + (cloudJoinAccountEmail || 'the account you signed in with') +
+        ' yet. Ask family to share them with that exact email, use a ' +
+        'different Google account, or paste the invite code family sent you.'),
       'Join cancelled.');
+    $('cloudJoinRecovery')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
   const { main, glucose } = cleanInvite
@@ -6417,7 +6519,14 @@ async function joinCloudSync(invite = null) {
     : identifyPickedFiles(docs);
   if (!main) {
     setCloudProgress(null);
-    setCloudError(new Error(`Pick the file named “${CLOUD_MAIN_FILE_NAME}”, then tap Join family cloud sync again.`), 'Pick the family sync file.');
+    cloudJoinRecovery = { invite: cleanInvite, email: cloudJoinAccountEmail };
+    setCloudError(new Error(
+      `That was not the family sync file, so nothing was joined. Pick the ` +
+      `files named “${CLOUD_MAIN_FILE_NAME}” and “${CLOUD_GLUCOSE_FILE_NAME}” ` +
+      '(they keep those names in Drive from before the Pipsteady rename), ' +
+      'then try again below. If you cannot see them, they have not been ' +
+      'shared with ' + (cloudJoinAccountEmail || 'this Google account') + ' yet.'),
+    'Pick the family sync file.');
     return;
   }
   setCloudProgress('Joining family cloud sync — step 2 of 3: enter the family passphrase.');
@@ -6940,6 +7049,24 @@ function bindCloudSync() {
     if (ok) setupCloudSync({ forceNew: true });
   });
   $('cloudJoinBtn')?.addEventListener('click', () => joinCloudSync());
+  $('cloudJoinRetryBtn')?.addEventListener('click', () =>
+    joinCloudSync(cloudJoinRecovery?.invite || pendingInvite));
+  $('cloudJoinSwitchAccountBtn')?.addEventListener('click', () => {
+    // Wrong-account recovery: forget this token and the remembered
+    // hint, then rejoin forcing Google's account chooser.
+    const invite = cloudJoinRecovery?.invite || pendingInvite;
+    cloudToken.clear();
+    cloudState.accountHint = null;
+    saveCloudState(cloudState);
+    googleTokenClient = null;
+    joinCloudSync(invite, { selectAccount: true });
+  });
+  $('cloudJoinInviteCodeBtn')?.addEventListener('click', () => {
+    const details = $('cloudInviteCodeDetails');
+    if (details) details.open = true;
+    $('cloudInviteCodeInput')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('cloudInviteCodeInput')?.focus();
+  });
   $('cloudInviteJoinBtn')?.addEventListener('click', () => {
     if (pendingInvite) joinCloudSync(pendingInvite);
   });
@@ -7002,7 +7129,22 @@ function bindCloudSync() {
   $('cloudPickGlucoseBtn')?.addEventListener('click', async () => {
     try {
       const docs = await pickDriveFiles({ multi: false });
-      if (!docs.length) return;
+      if (!docs.length) {
+        setCloudError(
+          new Error('No glucose history file was picked, so nothing changed. ' +
+            'If Google said “No documents”, that file has not been shared ' +
+            'with this Google account yet — ask family to share it, then ' +
+            'tap Pick glucose history file again.'),
+          'Glucose file not picked.');
+        return;
+      }
+      if (docs[0].name && docs[0].name !== CLOUD_GLUCOSE_FILE_NAME) {
+        setCloudError(
+          new Error(`That was not the glucose history file, so nothing changed. ` +
+            `Pick the file named “${CLOUD_GLUCOSE_FILE_NAME}” (old name kept in Drive).`),
+          'Pick the glucose history file.');
+        return;
+      }
       cloudState.glucoseFileId = docs[0].id;
       persistCloud();
       runCloudSync({ announce: true });

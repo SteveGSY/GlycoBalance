@@ -17,11 +17,53 @@ message itself (e.g. WhatsApp); until then, unsynced entries simply
 wait safely on the device. To move data to another phone wholesale,
 export a JSON backup (Settings → Data) and import it there.
 
+## How safe is your data?
+
+Plain and simple: your family's health data belongs to your family.
+
+- **No Pipsteady server.** There is no Pipsteady account and nowhere
+  for us to keep your data. We cannot see it.
+- **Your phone first.** Settings, log and glucose history live on
+  the phone and work offline.
+- **Family sync is locked.** If switched on, the files sit in the
+  family owner's own Google Drive, encrypted with the family
+  passphrase before they leave the phone. Google cannot read them.
+- **Only the sync files.** Google permission (`drive.file`) covers
+  only files Pipsteady created or the user picks. Pipsteady cannot
+  browse the rest of anyone's Drive.
+- **Dexcom stays protected.** The login stays on the phone. In
+  family sync it only travels encrypted inside the locked files,
+  never in backups or exports.
+- **No tracking, no adverts, no selling.** Nothing about users is
+  collected, profiled or sold.
+- **You can delete it.** Disconnect sync, unshare or delete the
+  Drive files, or clear all data in Settings (adult PIN first).
+
+UK GDPR in plain English (not legal advice): with no server or
+account, Stephen does not receive or see user health data; families
+control data on their phones and in their own Drive. Health data is
+special category data, sharing is by consent (switch on sync or tap
+Share) and can be withdrawn by disconnecting, unsharing or clearing
+all data. Rights to access, export and delete are exercised directly
+in the app and Drive. Retention: phone until deleted (glucose
+history 90 days), Drive files until the owner deletes or unshares
+them. Google stores only encrypted files; Dexcom handles its own
+account; complaints can go to the ICO (ico.org.uk).
+
+Full detail: [privacy.html](privacy.html), also shown in the app on
+the Sync tab and in Settings → About & disclaimer.
+
 Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
 
-Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.
+## Copyright and trademarks
 
-© 2026 Stephen Vaudin. All rights reserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character
+and the Pipsteady artwork are Stephen Vaudin's. All rights
+reserved. Free for personal and family use; see [LICENSE](LICENSE).
+Third-party names and trademarks belong to their owners; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Pipsteady is
+unofficial and is not affiliated with or endorsed by Dexcom, the
+NHS, Google, WhatsApp or Glooko. Not an NHS app.
 
 The balance-line identity (v4.51–v4.53): paper and ink-teal with one mint accent, a glucose dot that settles on the balance band, and the dose as a big ink poster. Amber/red are reserved for warnings and out-of-range states; safety wording and dose maths are unchanged by the look.
 

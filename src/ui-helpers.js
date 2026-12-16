@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.63.0',
+    summary:
+      'How safe is your data? A plain-English checklist now sits at the top of the Sync tab, in Settings About, on the privacy page and in the README. No Pipsteady server, data on your phone first, family sync locked in the family owner Google Drive, only the sync files, Dexcom protected, no tracking or adverts or selling, delete controls explained, and UK GDPR in plain English on the privacy page. Joining family sync on another phone is clearer too: no Google search prefilter hiding shared files, the signed-in account is named, an empty No documents picker explains the account check, recovery buttons offer try again, a different Google account or an invite code, and a Stuck button closes the Google picker if Cancel does nothing. Dose maths unchanged.'
+  },
+  {
     version: '4.62.3',
     summary:
       'Header tidy-up: the clock now sits bigger beside Steady days together instead of squeezing in before the sync bubble, and the family sync and update bubbles stack in tidy left-aligned rows. Dose maths unchanged.'

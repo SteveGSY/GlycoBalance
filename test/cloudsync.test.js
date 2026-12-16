@@ -483,7 +483,7 @@ test('cloud: scope is drive.file only and UI/privacy are wired', () => {
   assert.match(privacy, /no analytics/i);
   assert.match(privacy, /not a medical device/);
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /prompt: forceConsent \? 'consent' : silentRenewal \? 'none' : ''/);
+  assert.match(ui, /prompt: selectAccount \? 'select_account'/);
   assert.match(ui, /preloadGoogleSignIn\(\)/);
   assert.match(privacy, /Test Google connection/);
   assert.match(ui, /window\.addEventListener\('online'/);

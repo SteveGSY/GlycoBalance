@@ -432,7 +432,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.62.3. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.62.3</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.63.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.63.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -633,6 +633,22 @@
         <label class="sync-browser-understand"><input type="checkbox" id="syncBrowserUnderstand" /> <span>I understand this browser copy is separate from the Home Screen app — signing in here will not sign in the app.</span></label>
         <p class="sync-browser-gate-note" id="syncBrowserGateNote">Tick the box above to switch on the sign-in buttons below.</p>
       </div>
+      <div class="card data-safety-card" id="syncDataSafetyCard">
+        <div class="card-title"><span>How safe is your data?</span></div>
+        <p class="share-note">Plain and simple. Your family's health data belongs to your family.</p>
+        <ul class="data-safety-list">
+            <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
+            <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the files sit in the family owner's own Google Drive, scrambled with your family passphrase before they leave the phone. Google cannot read them.</li>
+            <li><strong>Only the sync files.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked files, never in backups or exports.</li>
+            <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+          </ul>
+        <p class="share-note">UK GDPR in plain English, including your rights and the ICO, is on the privacy page. It is an explanation, not legal advice.</p>
+        <a class="privacy-row" href="privacy.html"><span>Read the full privacy page</span><span aria-hidden="true">›</span></a>
+      </div>
+
       <div class="card" id="syncChooserCard">
         <div class="card-title"><span>Choose how to share</span></div>
         <p class="share-note">Your log is saved on this phone first. Sharing with family is optional — pick one way, or use both.</p>
@@ -672,6 +688,13 @@
           <button type="button" class="btn-secondary" id="cloudErrorDismissBtn">Dismiss</button>
         </div>
         <p class="share-note" id="cloudProgress" role="status" hidden></p>
+        <div class="sync-preview" id="cloudJoinRecovery" hidden>
+          <div class="card-title card-title--spaced"><span>No family files shown?</span></div>
+          <p class="share-note" id="cloudJoinRecoveryBody"></p>
+          <button type="button" class="btn-primary" id="cloudJoinRetryBtn">Try joining again</button>
+          <button type="button" class="btn-secondary" id="cloudJoinSwitchAccountBtn">Use a different Google account</button>
+          <button type="button" class="btn-secondary" id="cloudJoinInviteCodeBtn">Paste an invite code instead</button>
+        </div>
         <div id="cloudTestWrap" hidden>
         <details class="sync-explainer"><summary>Having trouble? Test Google connection</summary>
         <button type="button" class="btn-secondary" id="cloudTestBtn">Test Google connection</button>
@@ -684,7 +707,7 @@
         <p class="share-note" id="cloudDiag" hidden></p>
           <div class="sync-preview" id="cloudInviteBanner" hidden>
             <div class="card-title card-title--spaced"><span>You've been invited to join family sync</span></div>
-            <p class="share-note" id="cloudInviteBannerBody">Tap Join, sign in with your own Google account, allow Pipsteady to use the family files when Google shows them, then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
+            <p class="share-note" id="cloudInviteBannerBody">Tap Join and sign in with the Google account the family files were shared with. Google will show the family files — select both and tap Select. If Google says “No documents”, tap Cancel: that means the files are not shared with the account you signed in with, and Pipsteady will show you what to check. Then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
             <button type="button" class="btn-primary" id="cloudInviteJoinBtn">Join family sync from this invite</button>
             <button type="button" class="btn-secondary" id="cloudInviteDismissBtn">Not now</button>
           </div>
@@ -1204,7 +1227,7 @@
 
       <div class="card" id="settings-data">
         <div class="card-title"><span>Data</span></div>
-        <p class="muted note-text">Everything is stored on this phone. Export a backup before clearing your browser data.</p>
+        <p class="muted note-text">Everything is stored on this phone. There is no Pipsteady server and no Pipsteady account. Export a backup before clearing your browser data. A backup file can be read by anyone who has it, so keep it somewhere private. It never contains your Dexcom login.</p>
         <button type="button" class="btn-secondary" id="exportBtn">Export backup file</button>
         <button type="button" class="btn-secondary" id="importBtn">Import backup file</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden />
@@ -1224,17 +1247,26 @@
         <div class="card-title"><span>About &amp; disclaimer</span></div>
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
+        <p class="share-note lead-note"><strong class="lead-heading">How safe is your data?</strong></p>
+        <ul class="data-safety-list">
+            <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
+            <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the files sit in the family owner's own Google Drive, scrambled with your family passphrase before they leave the phone. Google cannot read them.</li>
+            <li><strong>Only the sync files.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked files, never in backups or exports.</li>
+            <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+          </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.62.3</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.63.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
-        <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
-        <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
+        <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
 
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.62.3</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.63.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1245,7 +1277,7 @@
 
       <div class="card danger-zone" id="settings-danger">
         <div class="card-title"><span>Delete data</span></div>
-        <p class="muted note-text">Clearing deletes everything Pipsteady holds on this phone. Export a backup first if you might want it back.</p>
+        <p class="muted note-text">Clearing deletes everything Pipsteady holds on this phone, including the Dexcom login and the family sync key. It asks for the adult PIN first. Export a backup first if you might want it back. Encrypted family files stay in the family owner's Google Drive until the owner deletes or unshares them there.</p>
         <button type="button" class="btn-danger-outline" id="clearBtn">Clear all data…</button>
       </div>
     </section>

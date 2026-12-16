@@ -4756,3 +4756,32 @@ input,select,textarea{font-weight:500}
 .stat-value,.data-stat-value{font-weight:700}
 h2,h3{font-weight:700}
 strong,b{font-weight:650}
+
+/* v4.63.0 explicit data safety (Stephen): plain-English checklist on
+   Sync, Settings About and privacy. Padded, left-aligned, calm mint
+   ticks, readable light/dark, no yellow slabs. */
+.data-safety-list{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:10px}
+.data-safety-list li{position:relative;padding-left:30px;line-height:1.55;font-weight:400}
+.data-safety-list li::before{content:"✓";position:absolute;left:0;top:0;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:.78rem;font-weight:800;color:var(--mint-ink,#06351f);background:color-mix(in srgb,var(--mint) 55%,transparent)}
+.data-safety-card{border:1px solid color-mix(in srgb,var(--mint) 45%,var(--border))}
+.privacy-summary .data-safety-list{margin-bottom:2px}
+.privacy-summary .lead-note{margin:0 0 4px}
+
+/* Escape hatch above Google Picker overlay (Cancel can strand). */
+.picker-escape-btn {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 2147483647;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 2px solid #0b2e2a;
+  border-radius: 999px;
+  background: #fff7e8;
+  color: #0b2e2a;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
