@@ -1,5 +1,5 @@
 /**
- * Optional period and sick-day profiles.
+ * Optional period, exercise and sick-day profiles.
  *
  * Privacy by design: profiles, active flags, log tags and notes live
  * under their own localStorage keys on this phone only. They are not
@@ -16,9 +16,9 @@ import { LIMITS, normalizeSlots, normalizeTargetRange, num } from './calc.js';
 
 export const MODES_STORAGE_KEY = 'glycobalance_modes_v1';
 export const MODE_LOG_STORAGE_KEY = 'glycobalance_mode_log_v1';
-export const MODE_IDS = Object.freeze(['period', 'sick']);
-export const MODE_LABELS = Object.freeze({ period: 'Period', sick: 'Sick day' });
-export const MODE_TAGS = Object.freeze({ period: 'period', sick: 'sick-day' });
+export const MODE_IDS = Object.freeze(['period', 'exercise', 'sick']);
+export const MODE_LABELS = Object.freeze({ period: 'Period', exercise: 'Exercise', sick: 'Sick day' });
+export const MODE_TAGS = Object.freeze({ period: 'period', exercise: 'exercise', sick: 'sick-day' });
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const cleanText = (value, max = 240) =>
@@ -44,7 +44,7 @@ export function defaultModeProfile() {
 }
 
 export function defaultModeProfiles() {
-  return { period: defaultModeProfile(), sick: defaultModeProfile() };
+  return { period: defaultModeProfile(), exercise: defaultModeProfile(), sick: defaultModeProfile() };
 }
 
 export function normalizeModeProfile(raw) {
@@ -67,6 +67,7 @@ export function normalizeModeProfiles(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   return {
     period: normalizeModeProfile(source.period),
+    exercise: normalizeModeProfile(source.exercise),
     sick: normalizeModeProfile(source.sick)
   };
 }
@@ -110,8 +111,8 @@ export function activeModeTags(profiles) {
 
 /**
  * Settings the calculator should use right now. Period values apply
- * first, sick-day values second (so a sick-day plan wins if both are
- * on). Only non-blank, user-entered values override; everything else
+ * first, exercise second, sick-day values last (so a sick-day plan
+ * wins if modes overlap). Only non-blank, user-entered values override; everything else
  * is exactly the usual settings. The input object is never mutated.
  */
 export function effectiveSettings(settings, profiles) {
@@ -159,7 +160,7 @@ export function modeProfileSummary(profile) {
 /**
  * Local-only tags/notes for log entries: { entryId: {tags, note} }.
  * Kept apart from history so family sync, cloud sync and backups —
- * which all carry history — can never carry period/sick-day details.
+ * which all carry history — can never carry period/exercise/sick-day details.
  */
 export function normalizeModeLog(raw) {
   const out = {};
@@ -208,7 +209,7 @@ export function recordModeLog(modeLog, entryId, profiles, note = '') {
 export function modeLogLabel(entry) {
   if (!entry || typeof entry !== 'object') return '';
   const tags = (Array.isArray(entry.tags) ? entry.tags : [])
-    .map((tag) => (tag === 'period' ? 'Period' : tag === 'sick-day' ? 'Sick day' : ''))
+    .map((tag) => (tag === 'period' ? 'Period' : tag === 'exercise' ? 'Exercise' : tag === 'sick-day' ? 'Sick day' : ''))
     .filter(Boolean);
   const note = cleanText(entry.note);
   return [...tags, note].filter(Boolean).join(' · ');

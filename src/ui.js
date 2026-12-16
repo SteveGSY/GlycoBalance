@@ -1208,7 +1208,7 @@ const SETTINGS_SECTION_TITLES = {
   'settings-clinical': 'Dose settings',
   'settings-ratios': 'Meal ratios & icons',
   'settings-presets': 'Quick carb buttons',
-  'settings-modes': 'Period & sick days',
+  'settings-modes': 'Period, exercise & sick days',
   'settings-appearance': 'Appearance, Pip & grown-up contact',
   'settings-dexcom': 'Dexcom',
   'settings-data': 'Backup & data',
@@ -1229,7 +1229,7 @@ function settingsMenuSummaries() {
       : `${slots.map((slot) => `${slot.icon} ${slot.name}`).join(' · ')}`,
     'settings-presets':
       state.quickCarbs.map((q) => `${q.label} ${q.carbs}g`).join(' · ') || 'No quick carb buttons',
-    'settings-modes': (() => { const on = activeModeIds(modeProfiles); const enabled = ['period','sick'].filter((id) => modeProfiles[id].enabled); return on.length ? `${on.map((id) => id === 'sick' ? 'Sick day' : 'Period').join(' + ')} on now · this phone only` : enabled.length ? 'Set up · off now · this phone only' : 'Optional private profiles, this phone only'; })(),
+    'settings-modes': (() => { const on = activeModeIds(modeProfiles); const enabled = ['period','exercise','sick'].filter((id) => modeProfiles[id].enabled); return on.length ? `${on.map((id) => id === 'sick' ? 'Sick day' : id === 'exercise' ? 'Exercise' : 'Period').join(' + ')} on now · this phone only` : enabled.length ? 'Set up · off now · this phone only' : 'Optional private profiles, this phone only'; })(),
     'settings-appearance':
       `${ageMode === 'child' ? 'Child' : 'Adult'} wording · ${theme === 'system' ? 'match phone theme' : theme + ' theme'} · Pip ${dotVisible(ageMode, adultDotEnabled) ? 'on' : 'off'}${grownupContact ? ` · call ${grownupContact.label}` : ''}`,
     'settings-dexcom': dexcomLogin
@@ -1246,9 +1246,9 @@ function settingsMenuSummaries() {
 function renderModeCard() {
   const card = $('modeCard');
   if (!card) return;
-  const anyEnabled = modeProfiles.period.enabled || modeProfiles.sick.enabled;
+  const anyEnabled = modeProfiles.period.enabled || modeProfiles.exercise.enabled || modeProfiles.sick.enabled;
   card.hidden = !anyEnabled;
-  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+  for (const [id, suffix] of [['period', 'Period'], ['exercise', 'Exercise'], ['sick', 'Sick']]) {
     const row = $(`modeToggle${suffix}`);
     if (row) row.hidden = !modeProfiles[id].enabled;
     const toggle = $(`modeActive${suffix}`);
@@ -1261,9 +1261,11 @@ function renderModeCard() {
   if (sick) sick.hidden = !modeProfiles.sick.active;
   const period = $('periodGuidance');
   if (period) period.hidden = !modeProfiles.period.active;
+  const exercise = $('exerciseGuidance');
+  if (exercise) exercise.hidden = !modeProfiles.exercise.active;
 }
 function renderModeSettings() {
-  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+  for (const [id, suffix] of [['period', 'Period'], ['exercise', 'Exercise'], ['sick', 'Sick']]) {
     const profile = modeProfiles[id];
     const set = (field, value) => { const node = $(field); if (node) node.value = value === null || value === undefined ? '' : String(value); };
     const enabled = $(`modeEnabled${suffix}`);
@@ -1289,14 +1291,15 @@ function readModeSettings() {
     isf: num($(`modeIsf${suffix}`)?.value),
     planNote: $(`modePlan${suffix}`)?.value || ''
   });
-  return normalizeModeProfiles({ period: read('Period'), sick: read('Sick') });
+  return normalizeModeProfiles({ period: read('Period'), exercise: read('Exercise'), sick: read('Sick') });
 }
 function saveModeSettingsFromInputs() {
   const raw = {
     period: { targetLow: num($('modeLowPeriod')?.value), targetHigh: num($('modeHighPeriod')?.value) },
+    exercise: { targetLow: num($('modeLowExercise')?.value), targetHigh: num($('modeHighExercise')?.value) },
     sick: { targetLow: num($('modeLowSick')?.value), targetHigh: num($('modeHighSick')?.value) }
   };
-  for (const [id, label] of [['period', 'Period'], ['sick', 'Sick-day']]) {
+  for (const [id, label] of [['period', 'Period'], ['exercise', 'Exercise'], ['sick', 'Sick-day']]) {
     const { targetLow, targetHigh } = raw[id];
     if (targetLow !== null && targetHigh !== null && targetHigh < targetLow + 0.5) {
       setText('modeSettingsError', `${label} range high must be at least 0.5 mmol/L above range low. Nothing saved.`);
@@ -1309,11 +1312,11 @@ function saveModeSettingsFromInputs() {
   renderSettingsMenu();
   recalculate();
   setText('modeSaveStatus', 'Saved on this phone only. Not shared, synced or backed up.');
-  toast('Period & sick-day profiles saved on this phone only');
+  toast('Period, exercise & sick-day profiles saved on this phone only');
   return true;
 }
 function bindModes() {
-  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+  for (const [id, suffix] of [['period', 'Period'], ['exercise', 'Exercise'], ['sick', 'Sick']]) {
     $(`modeActive${suffix}`)?.addEventListener('change', (event) => {
       modeProfiles = saveModeProfiles({
         ...modeProfiles,
@@ -1323,8 +1326,8 @@ function bindModes() {
       renderSettingsMenu();
       recalculate();
       toast(event.target.checked
-        ? `${id === 'sick' ? 'Sick-day' : 'Period'} mode on. Only values you entered are used.`
-        : `${id === 'sick' ? 'Sick-day' : 'Period'} mode off. Usual settings apply.`);
+        ? `${id === 'sick' ? 'Sick-day' : id === 'exercise' ? 'Exercise' : 'Period'} mode on. Only values you entered are used.`
+        : `${id === 'sick' ? 'Sick-day' : id === 'exercise' ? 'Exercise' : 'Period'} mode off. Usual settings apply.`);
     });
   }
   $('modeSettingsBtn')?.addEventListener('click', () => jumpToSettingsSection('settings-modes'));
@@ -7938,7 +7941,7 @@ async function clearAll() {
   if (!(await requireDestructivePin('Clearing all Pipsteady data on this phone'))) return;
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder, Pip voice choice and period/sick-day profiles, tags and notes will be permanently deleted from this phone only, and setup will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder, Pip voice choice and period/exercise/sick-day profiles, tags and notes will be permanently deleted from this phone only, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +

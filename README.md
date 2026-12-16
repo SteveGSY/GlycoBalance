@@ -55,7 +55,7 @@ the Sync tab and in Settings → About & disclaimer.
 
 Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
 
-Optional period and sick-day modes are private to one phone: profiles, tags and notes are never shared, synced or backed up. Alternative ratios/targets are blank until the user enters clinician-agreed values; the app never suggests values or changes a dose automatically.
+Optional period, exercise and sick-day modes are private to one phone: profiles, tags and notes are never shared, synced or backed up. Alternative ratios/targets are blank until the user enters clinician-agreed values; the app never suggests values or changes a dose automatically.
 
 ## Copyright and trademarks
 

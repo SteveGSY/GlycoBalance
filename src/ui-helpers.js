@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.67.0',
+    summary:
+      'Compact exercise mode alongside period and sick-day modes, private to this phone. Switch it on only if you want it, then turn it on for activity. Alternative target, range, carb ratio and correction boxes start blank, so usual settings apply until you enter values agreed with your diabetes team. Exercise mode shows hypo checks for before, during and after activity, including delayed lows, and tags log entries on this phone only. Tags and notes are never shared, synced or backed up. Dose maths unchanged.'
+  },
+  {
     version: '4.66.0',
     summary:
       'Optional period and sick-day modes, private to this phone. Switch each on only if you want it, then turn it on when it applies. Alternative target, range, carb ratio and correction ratio boxes start blank, so usual settings apply until you enter values agreed with your diabetes team. Pipsteady never suggests values, switches a mode on, or changes a dose by itself. Sick-day mode shows ketone, fluids and recheck checks and when to get urgent help. Log tags and notes for these modes stay on this phone only and are never shared, synced or backed up. Dose maths unchanged.'
