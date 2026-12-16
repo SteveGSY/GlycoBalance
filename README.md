@@ -100,6 +100,14 @@ to be excluded.
 
 ## What it does
 
+- Simple top-5 (v4.83.0): big **+ Log** button always in reach;
+  **Today** quick-view card (time in range, hypos, last dose, latest
+  glucose, insulin on board); **favourite meals** and **Repeat last
+  meal** set carbs in one tap (favourites stay on this phone only,
+  never synced/shared/backed up); **clinic report** in the Log tab
+  (7/14/30 days) to print, save as PDF or copy — nothing is sent
+  anywhere. Dose maths unchanged.
+
 - Easier Settings + safety PIN (v4.57.0): Settings
   home menu with grouped rows, current-value summaries, search and
   section screens (Frequent top, Delete data bottom); Pip can be

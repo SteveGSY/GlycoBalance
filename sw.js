@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'pipsteady-v4.82.0';
+const VERSION = 'pipsteady-v4.83.0';
 const SHELL = [
   './',
   './index.html',
@@ -48,6 +48,7 @@ const SHELL = [
   './src/recheck-reminder.js',
   './src/calendar-reminder.js',
   './src/dot-preference.js',
+  './src/top5.js',
   './manifest.json',
   './icons/icon.svg'
 ];

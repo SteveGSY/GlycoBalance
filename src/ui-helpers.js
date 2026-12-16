@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.83.0',
+    summary:
+      'Simpler and more informative: a big + Log button is always in reach, a Today quick-view card shows time in range, hypos, last dose and latest glucose, favourite meals and Repeat last meal set carbs in one tap, and the Log tab can make a clinic report to print or save as PDF. Favourite meals stay on this phone only. Dose maths unchanged.'
+  },
+  {
     version: '4.82.0',
     summary:
       'The Home Screen install message no longer takes over Sync in a browser. Syncing works in the browser copy, sign-in buttons are never switched off by the message, and the notice is shown once in that browser copy. If you keep seeing it in another browser or after clearing site data, install Pipsteady to the Home Screen and open it from there to stop seeing it. Dose maths unchanged.'

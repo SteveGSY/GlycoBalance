@@ -48,6 +48,7 @@
     </div>
   </nav>
 
+  <button type="button" id="bigLogBtn" class="big-log-btn" aria-label="Log a dose — go to the calculator">+ Log</button>
   <button type="button" id="backToTopBtn" class="back-to-top" aria-label="Return to top" title="Return to top" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
   </button>
@@ -131,6 +132,16 @@
           <p class="child-progress-message" id="childProgressMessage" role="status"></p>
         </div>
       </div>
+
+      <section class="card today-card" id="todayCard" aria-labelledby="todayTitle">
+        <div class="today-head"><h2 id="todayTitle">Today</h2><span class="today-sub" id="todaySub">Quick view</span></div>
+        <div class="today-grid" id="todayGrid"></div>
+        <p class="today-note" id="todayNote" role="status"></p>
+        <div class="today-actions">
+          <button type="button" class="btn-primary" id="todayLogBtn">+ Log a dose</button>
+          <button type="button" class="btn-secondary" id="todayViewLogBtn">View log</button>
+        </div>
+      </section>
 
       <div class="card mode-card" id="modeCard" hidden>
         <div class="card-title"><span>Period, exercise &amp; sick days</span></div>
@@ -365,6 +376,13 @@
           <span class="field-error" id="carbsError" role="alert"></span>
           <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
+          <p class="quick-carbs-help">Favourite meals — tap to set carbs</p>
+          <div class="quick-carbs favourite-meals" id="favouriteMealsRow"></div>
+          <div class="favourite-save">
+            <input type="text" id="favouriteMealName" maxlength="40" placeholder="Meal name, e.g. Pasta" autocomplete="off" aria-label="Favourite meal name" />
+            <button type="button" class="btn-mini" id="saveFavouriteMealBtn">Save favourite</button>
+          </div>
+          <p class="share-note favourite-note">Uses the carbs box above. Saved on this phone only.</p>
           <section class="hypo-box" id="hypoBox" aria-labelledby="hypoBoxTitle" hidden>
             <div class="hypo-box-head">
               <strong id="hypoBoxTitle">Hypo treatment — 15g fast carbs</strong>
@@ -481,7 +499,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.82.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.82.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.83.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.83.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -640,6 +658,21 @@
         </div>
         <p class="sync-times" id="logSyncTimes"></p>
         <div class="stat-row" id="logStats"></div>
+        <div class="clinic-report-tools">
+          <label for="clinicReportDays">Clinic report</label>
+          <select id="clinicReportDays"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select>
+          <button type="button" class="btn-secondary" id="clinicReportBtn">Make report</button>
+        </div>
+        <div class="clinic-report" id="clinicReportPanel" hidden aria-labelledby="clinicReportTitle">
+          <h3 id="clinicReportTitle">Clinic report</h3>
+          <p class="share-note">Print it, or save as PDF from the print screen. Nothing is sent anywhere.</p>
+          <pre id="clinicReportText" tabindex="0"></pre>
+          <div class="today-actions">
+            <button type="button" class="btn-primary" id="clinicPrintBtn">Print / save PDF</button>
+            <button type="button" class="btn-secondary" id="clinicCopyBtn">Copy report</button>
+            <button type="button" class="btn-secondary" id="clinicCloseBtn">Close</button>
+          </div>
+        </div>
         <div class="log-search" id="logSearchControls">
           <div class="field">
             <label for="logSearchText">Search log</label>
@@ -1402,7 +1435,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for a PIN in Child mode, or on an adult phone only if that option is switched on.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.82.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.83.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1410,7 +1443,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.82.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.83.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
