@@ -5253,8 +5253,9 @@ html[data-age-mode="child"] .settings-menu-row{min-height:62px;border-radius:0}
  .card{border:1px solid var(--border);border-radius:20px;box-shadow:0 8px 24px rgba(36,26,16,.10)}
 }
 .data-chart svg{touch-action:pan-y;cursor:crosshair}
-.chart-scrub-line{stroke:var(--text);stroke-width:2;stroke-dasharray:5 4}
-.chart-scrub-dot{fill:var(--surface-solid);stroke:var(--text);stroke-width:3}
+.chart-scrub-line{stroke:var(--text);stroke-width:3;stroke-linecap:round;opacity:.85}
+.chart-scrub-halo{fill:var(--mint);opacity:.28;pointer-events:none}
+.chart-scrub-dot{fill:var(--mint);stroke:var(--surface-solid);stroke-width:3;pointer-events:none}
 .chart-scrub-readout{margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-weight:700;line-height:1.4}
 
 .pattern-key{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0;font-size:.86rem;line-height:1.35}

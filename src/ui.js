@@ -2401,11 +2401,27 @@ function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
       rate < -0.08 ? 'falling fast ↓↓' : rate < -0.03 ? 'falling ↓' : 'steady →';
     const nearby = markers.filter((m) => Math.abs(m.timestamp - nearest.timestamp) <= 30 * 60000)
       .map((m) => `${fmtTime(m.timestamp)}${m.units ? ` ${m.units} U insulin` : ''}${m.carbs ? ` ${m.carbs} g carbs` : ''}`);
+    // Bar and dot follow the finger/mouse smoothly (like Insights),
+    // interpolating between readings; readout still names the nearest
+    // real reading, and gaps are never filled with a fake value.
+    let scrubMmol = nearest.mmol;
+    if (!gap && rows.length > 1) {
+      let a = rows[0], b = rows[rows.length - 1];
+      for (let i = 1; i < rows.length; i += 1) {
+        if (time <= rows[i].timestamp) { a = rows[i - 1]; b = rows[i]; break; }
+      }
+      const span = b.timestamp - a.timestamp;
+      if (span > 0 && span <= 20 * 60000) {
+        scrubMmol = a.mmol + (b.mmol - a.mmol) * ((time - a.timestamp) / span);
+      }
+    }
     group.hidden = false;
-    line.setAttribute('x1', geo.xForTime(nearest.timestamp));
-    line.setAttribute('x2', geo.xForTime(nearest.timestamp));
-    dot.setAttribute('cx', geo.xForTime(nearest.timestamp));
-    dot.setAttribute('cy', geo.yForMmol(nearest.mmol));
+    line.setAttribute('x1', x);
+    line.setAttribute('x2', x);
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', geo.yForMmol(scrubMmol));
+    const halo = group.querySelector('.chart-scrub-halo');
+    if (halo) { halo.setAttribute('cx', x); halo.setAttribute('cy', geo.yForMmol(scrubMmol)); }
     readout.textContent = gap
       ? `${fmtTime(time)} · No Dexcom data (${fmtTime(gap.from)}–${fmtTime(gap.to)}, ${gap.minutes} min). Nearest reading ${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}.`
       : `${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}` +
@@ -2510,7 +2526,7 @@ function renderDataChart() {
       parts.push(`<circle class="chart-marker-carbs${cls}" cx="${x}" cy="${y}" r="5"><title>${label}</title></circle>`);
     }
   }
-  parts.push('<g class="chart-scrub" hidden><line class="chart-scrub-line" y1="' + geo.pad.top + '" y2="' + (geo.height - geo.pad.bottom) + '"></line><circle class="chart-scrub-dot" r="6"></circle></g>');
+  parts.push('<g class="chart-scrub" hidden><line class="chart-scrub-line" y1="' + geo.pad.top + '" y2="' + (geo.height - geo.pad.bottom) + '"></line><circle class="chart-scrub-halo" r="13"></circle><circle class="chart-scrub-dot" r="7"></circle></g>');
   parts.push('</svg>');
   container.innerHTML = parts.join('');
   attachChartScrub(container, { rows, gaps, markers, geo, start, end });
