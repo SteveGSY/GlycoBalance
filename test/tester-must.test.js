@@ -46,7 +46,7 @@ test('parent PIN format and gate wiring', () => {
   assert.match(ui, /parentGateNeeded/);
   assert.match(ui, /askParentPin/);
   assert.match(read('index.html'), /Parent PIN/);
-  assert.match(read('src/parentlock.js'), /no back door/);
+  assert.match(read('src/parentlock.js'), /no secret back door/);
 });
 
 test('hypo treatment separate, log confirm, setup grown-up', () => {

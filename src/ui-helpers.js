@@ -585,7 +585,7 @@ export const CHANGELOG = [
   {
     version: '4.64.0',
     summary:
-      'Carbs are quicker to adjust on Calc. Under the typed carbohydrates box there is now one tidy row of minus and plus buttons for 1g, 5g and 10g. Typing still works, quick carbs stay underneath, and the amount never goes below zero. Dose maths unchanged.'
+      'Forgot the family passphrase? There is no back door, and nobody can unlock the old cloud copy without it. Sync now has a clear reset: from a phone that has the log and settings, choose a new passphrase and the cloud copy starts again from that phone. Nothing on any phone is deleted. The owner re-locks the same shared files so sharing stays in place; family phones disconnect and join again with the new passphrase. Mistyped or forgotten PIN? PIN setup now asks twice with a Show PIN option, and Forgot PIN resets it without losing log or settings after a grown-up check: Google sign-in, family passphrase, Dexcom password, or a one-time recovery code from Stephen that works once on that phone copy only. Dose maths unchanged.'
   },
   {
     version: '4.63.1',

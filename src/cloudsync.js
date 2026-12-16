@@ -1440,7 +1440,7 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
  */
 export async function createCloudFiles({
   drive, passphrase, local,
-  resume = null, onProgress = null,
+  resume = null, onProgress = null, forceNewFiles = false,
   now = Date.now(), cryptoImpl = globalThis.crypto
 }) {
   const strength = passphraseStrength(passphrase);
@@ -1463,7 +1463,7 @@ export async function createCloudFiles({
   // use its original passphrase). A lone glucose file with no main
   // file is not a working sync, so it is reused rather than leaving
   // a same-named duplicate to confuse the Picker later.
-  if (!resume && typeof drive.findFilesByName === 'function') {
+  if (!resume && !forceNewFiles && typeof drive.findFilesByName === 'function') {
     const tryUnlock = async (fileId, kind) => {
       try {
         const envelope = parseCloudEnvelopeText(await drive.downloadText(fileId), kind);
@@ -1513,7 +1513,7 @@ export async function createCloudFiles({
         progress[key] = null; // file was deleted; recreate below
       }
     }
-    if (resume && typeof drive.findFilesByName === 'function') {
+    if (resume && !forceNewFiles && typeof drive.findFilesByName === 'function') {
       const found = await drive.findFilesByName(name);
       if (found.length) {
         const adopted = found.slice().sort((a, b) =>
@@ -1585,6 +1585,83 @@ export async function createCloudFiles({
     settingsBaseHash: built.settingsHash
   });
 }
+
+
+/**
+ * Forgotten-passphrase reset — deliberately NOT a back door.
+ * Nobody can unlock the old cloud copy without the passphrase, and
+ * Pipsteady has no server or master key to recover it with. The
+ * safe recovery is to start the cloud copy again from a phone that
+ * still holds the log and settings, under a NEW passphrase:
+ *
+ * - If this phone knows the file IDs and can edit them (the owner,
+ *   or a family phone with edit access), the SAME files are
+ *   re-encrypted from this phone's local snapshot. Sharing and
+ *   invite links keep working; every other phone must disconnect
+ *   and join again with the new passphrase. Authority to do this
+ *   comes from the signed-in Google account's write access to the
+ *   files, checked by Google — not from any secret in the app.
+ * - Otherwise (view-only, or file IDs unknown) brand-new files are
+ *   created in this Google account and this phone becomes the
+ *   owner of the new family sync. The old files are left untouched
+ *   for their owner to delete in Drive, and family must be invited
+ *   to the new files.
+ *
+ * Local log, settings and glucose history are never touched: they
+ * are the source the new cloud copy is built from.
+ */
+export async function resetCloudSyncFiles({
+  drive, passphrase, local,
+  mainFileId = null, glucoseFileId = null, canEdit = false, role = 'owner',
+  now = Date.now(), cryptoImpl = globalThis.crypto
+}) {
+  const strength = passphraseStrength(passphrase);
+  if (!strength.ok) throw new Error(strength.label);
+  const cleanMain = cleanFileId(mainFileId);
+  const cleanGlucose = cleanFileId(glucoseFileId);
+  if (!canEdit || !cleanMain) {
+    const state = await createCloudFiles({
+      drive, passphrase, local, forceNewFiles: true, now, cryptoImpl
+    });
+    return { state, reusedFiles: false };
+  }
+  const familySalt = newFamilySalt(cryptoImpl);
+  const masterSecret = await deriveMasterSecret(passphrase, familySalt, cryptoImpl);
+  if (cleanGlucose) {
+    const glucoseEnvelope = await encryptCloudEnvelope({
+      kind: 'glucose',
+      plaintext: buildCloudGlucosePlaintext(local.glucose, { now, deviceId: local.syncState.deviceId }),
+      masterSecret, familySalt, deviceId: local.syncState.deviceId, revision: 1, now
+    }, cryptoImpl);
+    await drive.updateFile(cleanGlucose, JSON.stringify(glucoseEnvelope));
+  }
+  const built = buildCloudMainPlaintext(local, {
+    now, dexcomLogin: local.dexcomLogin || null, glucoseFileId: cleanGlucose
+  });
+  const mainEnvelope = await encryptCloudEnvelope({
+    kind: 'main', plaintext: built.plaintext, masterSecret, familySalt,
+    deviceId: local.syncState.deviceId, revision: 1, now
+  }, cryptoImpl);
+  await drive.updateFile(cleanMain, JSON.stringify(mainEnvelope));
+  return {
+    reusedFiles: true,
+    state: normalizeCloudState({
+      enabled: true, role: role === 'member' ? 'member' : 'owner', mainFileId: cleanMain,
+      glucoseFileId: cleanGlucose, familySalt,
+      masterKey: b64urlEncode(masterSecret), includeDexcom: true,
+      canEdit: true, pending: false, lastSyncedAt: now, lastRevision: 1,
+      settingsBaseHash: built.settingsHash
+    })
+  };
+}
+
+export const FORGOT_PASSPHRASE_GUIDANCE =
+  'There is no back door and nobody can unlock the old cloud copy ' +
+  'without the passphrase — that is what keeps it safe. Your log ' +
+  'and settings are still on the family phones. The fix is a reset: ' +
+  'on a phone that has the data, tap “Forgot passphrase? Reset ' +
+  'family sync”, choose a new passphrase, and family phones join ' +
+  'again with it. Nothing on any phone is deleted.';
 
 /** Race a promise against a timeout; rejects with a plain error. */
 export function withCloudTimeout(promise, ms, message, code = 'timeout') {

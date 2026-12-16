@@ -1,9 +1,9 @@
 /**
  * Parent PIN: gates Settings/Sync/Danger zone in Child mode.
  * PIN is stored only as a salted SHA-256 hash on this phone.
- * Forgot PIN: no back door — recovery is clearing app data on the
- * phone (log/settings then re-import from family sync/backup), so
- * the PIN can never be bypassed to reach data or settings.
+ * Forgot PIN: no secret back door. Recovery proves a grown-up via
+ * Google sign-in / family passphrase / Dexcom password, then only
+ * the PIN record is replaced — log and settings are preserved.
  */
 export const PIN_KEY = 'glycobalance_parent_pin_v1';
 
@@ -55,8 +55,8 @@ export function clearPin(storage = globalThis.localStorage) {
 }
 
 export const FORGOT_PIN_TEXT =
-  'There is no back door — that is what keeps settings safe. ' +
-  'If the PIN is forgotten, a grown-up can clear Pipsteady data ' +
-  'in the phone browser/app settings, set the app up again, and ' +
-  'rejoin family sync or import a backup to get the log back. ' +
-  'Cloud family files are not deleted by clearing this phone.';
+  'Mistyped or forgotten? You do not lose anything. Prove you are ' +
+  'the grown-up with Google sign-in, the family passphrase, or the ' +
+  'Dexcom password, then set a new PIN. Your log and settings stay ' +
+  'exactly as they are — only the PIN changes. There is no secret ' +
+  'back door: each route checks a grown-up account or secret.';

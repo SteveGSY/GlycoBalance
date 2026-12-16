@@ -154,6 +154,7 @@ if (scenario === 'logdelete' || scenario === 'logdelete-child') {
     .find((b) => (b.getAttribute('aria-label') || '').includes(label));
   const enterPin = async (pin) => {
     doc.getElementById('pinInput').value = pin;
+    doc.getElementById('pinConfirmInput').value = pin;
     doc.getElementById('pinOk').click();
     await wait(120);
   };
@@ -251,6 +252,7 @@ if (scenario === 'existing') {
     title: doc.getElementById('pinTitle')?.textContent
   };
   doc.getElementById('pinInput').value = '1234';
+  doc.getElementById('pinConfirmInput').value = '1234';
   doc.getElementById('pinOk').click();
   await new Promise((resolve) => setTimeout(resolve, 30));
   result.dexcomPinGate.confirmTitle = doc.getElementById('pinTitle')?.textContent;

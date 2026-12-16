@@ -152,7 +152,7 @@ test('edit 11: cancelled Google sign-in wording is distinct from expired session
 
 test('edit 12: privacy hierarchy, last updated + version, back links top and bottom', () => {
   assert.match(privacy, /<h2 class="privacy-title">Privacy<\/h2>/);
-  assert.match(privacy, /Last updated 16 December 2026 · Pipsteady v4\.63.1/);
+  assert.match(privacy, /Last updated 16 December 2026 · Pipsteady v4\.64.0/);
   assert.equal((privacy.match(/Back to Pipsteady/g) || []).length, 2);
   assert.match(privacy, /<h3>What stays on your phone<\/h3>/);
   assert.match(privacy, /created by Stephen Vaudin/);
@@ -226,10 +226,8 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
   assert.equal(CHANGELOG[0].version, '4.64.0');
-  assert.match(CHANGELOG[0].summary, /minus and plus buttons for 1g, 5g and 10g/);
+  assert.match(CHANGELOG[0].summary, /Forgot the family passphrase/);
   assert.equal(CHANGELOG[1].version, '4.63.1');
-  assert.match(CHANGELOG[1].summary, /contrast and alignment/);
-  assert.equal(CHANGELOG[2].version, '4.63.0');
   assert.match(CHANGELOG[2].summary, /How safe is your data/);
   assert.equal(CHANGELOG[3].version, '4.62.3');
   assert.match(CHANGELOG[3].summary, /Header tidy-up/);

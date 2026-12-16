@@ -312,6 +312,13 @@ to be excluded.
   sync state at a glance and opens Sync when tapped. The
   passphrase is never uploaded; a derived key is remembered on each
   phone and Disconnect wipes it. Sync is on-open, not instant push.
+  Forgotten passphrase: there is no back door and nobody can unlock
+  the old cloud copy without it. Sync → “Forgot passphrase? Reset
+  family sync” (adult PIN first) starts the cloud copy again from a
+  phone that has the log and settings, under a new passphrase;
+  nothing on any phone is deleted. The owner re-locks the same
+  shared files so sharing stays in place, and every other family
+  phone disconnects and joins again with the new passphrase.
 - Family sync by message (Sync tab): the same continuous log on
   family phones — for example a parent tracking a child who takes
   insulin — synchronised by message, with no server. "Share update
@@ -647,3 +654,4 @@ with it — export a backup first if you might want it back.
 This is an arithmetic helper, not medical advice or a medical device. It does
 not replace a clinician's dosing plan, a pump's own calculator or CGM alarms.
 Always confirm doses with your diabetes team, and never take insulin for a hypo.
+

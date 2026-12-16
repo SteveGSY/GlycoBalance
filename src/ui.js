@@ -84,6 +84,7 @@ import {
   driveFileLink,
   encryptCloudEnvelope,
   findExistingCloudFiles,
+  FORGOT_PASSPHRASE_GUIDANCE,
   googleSignInErrorInfo,
   joinedCloudState,
   loadCloudState,
@@ -91,6 +92,7 @@ import {
   parseCloudEnvelopeText,
   passphraseStrength,
   previewCloudJoin,
+  resetCloudSyncFiles,
   runGoogleConnectionTest,
   saveCloudState,
   shareCloudFilesWithEmail,
@@ -275,6 +277,7 @@ import {
   saveAdultDotEnabled
 } from './dot-preference.js';
 import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
+import { installId, verifyRecoveryCode } from './recovery.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 
 const $ = (id) => document.getElementById(id);
@@ -308,10 +311,33 @@ function askPinDialog({ title, body, okLabel, mode = 'verify', extendUnlock = tr
   return new Promise((resolve) => {
     const d = $('pinDialog');
     if (!d || typeof d.showModal !== 'function') { resolve(false); return; }
+    let currentMode = mode;
+    let recoveryKind = null;
+    const showSetMode = (heading, text) => {
+      currentMode = 'set';
+      setText('pinTitle', heading);
+      setText('pinBody', text);
+      setText('pinOk', 'Set PIN');
+      $('pinInput').value = '';
+      $('pinConfirmInput').value = '';
+      $('pinConfirmWrap').hidden = false;
+      $('pinRecovery').hidden = true;
+      $('pinForgotBtn').hidden = true;
+      $('pinBiometricBtn').hidden = true;
+      setText('pinError', '');
+      $('pinInput')?.focus();
+    };
     setText('pinTitle', title || 'Parent PIN');
     setText('pinBody', body || 'Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.');
     setText('pinOk', okLabel || 'Unlock');
     $('pinInput').value = '';
+    $('pinConfirmInput').value = '';
+    $('pinConfirmWrap').hidden = mode !== 'set';
+    $('pinRecovery').hidden = true;
+    $('pinRecoverySecretWrap').hidden = true;
+    $('pinRecoveryVerifyBtn').hidden = true;
+    $('pinRecoveryCode').value = '';
+    setText('pinInstallId', installId());
     setText('pinError', '');
     setText('pinForgot', '');
     const bioBtn = $('pinBiometricBtn');
@@ -320,27 +346,117 @@ function askPinDialog({ title, body, okLabel, mode = 'verify', extendUnlock = tr
     if (forgotBtn) forgotBtn.hidden = mode !== 'verify';
     const done = (v) => {
       d.close();
-      $('pinOk').onclick = null;
-      $('pinCancel').onclick = null;
-      const b = $('pinBiometricBtn');
-      if (b) b.onclick = null;
+      for (const id of ['pinOk','pinCancel','pinBiometricBtn','pinForgotBtn','pinVisibilityBtn',
+        'pinRecoverGoogleBtn','pinRecoverPassphraseBtn','pinRecoverDexcomBtn',
+        'pinRecoveryVerifyBtn','pinRecoverCodeBtn']) {
+        const b = $(id); if (b) b.onclick = null;
+      }
       resolve(v);
     };
     if (bioBtn) bioBtn.onclick = async () => {
       if (await unlockWithBiometric()) {
         if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
         done(true);
-      } else {
-        setText('pinError', 'Biometric unlock did not work — enter the PIN.');
-      }
+      } else setText('pinError', 'Biometric unlock did not work — enter the PIN.');
     };
     $('pinCancel').onclick = () => done(false);
-    if (forgotBtn) forgotBtn.onclick = () => setText('pinForgot', FORGOT_PIN_TEXT);
+    const visBtn = $('pinVisibilityBtn');
+    if (visBtn) {
+      visBtn.setAttribute('aria-pressed', 'false');
+      visBtn.textContent = 'Show PIN';
+      visBtn.onclick = () => {
+        const show = visBtn.getAttribute('aria-pressed') !== 'true';
+        visBtn.setAttribute('aria-pressed', String(show));
+        visBtn.textContent = show ? 'Hide PIN' : 'Show PIN';
+        for (const id of ['pinInput', 'pinConfirmInput']) {
+          const input = $(id);
+          input.classList.toggle('is-visible', show);
+          input.type = show ? 'text'
+            : (globalThis.CSS && CSS.supports('-webkit-text-security: disc') ? 'text' : 'password');
+        }
+      };
+    }
+    if (forgotBtn) forgotBtn.onclick = () => {
+      setText('pinForgot', FORGOT_PIN_TEXT);
+      $('pinRecovery').hidden = false;
+      $('pinRecovery')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    const recovered = () => showSetMode(
+      'Set a new PIN',
+      'Grown-up check passed. Choose a new 4–8 digit PIN and type it twice. ' +
+      'Your log and settings are untouched — only the PIN changes.');
+    $('pinRecoverGoogleBtn').onclick = async () => {
+      setText('pinError', 'Opening Google sign-in…');
+      try {
+        cloudToken.clear();
+        await requestGoogleToken({ interactive: true, selectAccount: true });
+        const about = await cloudDrive().getAbout();
+        const email = about && about.emailAddress;
+        if (cloudState.accountHint && email &&
+            email.toLowerCase() !== cloudState.accountHint.toLowerCase()) {
+          setText('pinError', `That Google account (${email}) is not the family sync account (${cloudState.accountHint}). Sign in with the family account, or use another check below.`);
+          return;
+        }
+        if (email) captureAccountHint();
+        recovered();
+      } catch {
+        setText('pinError', 'Google sign-in did not finish, so the PIN was not reset. Try again, or use another check below.');
+      }
+    };
+    const askSecret = (kind, label) => {
+      recoveryKind = kind;
+      setText('pinRecoverySecretLabel', label);
+      $('pinRecoverySecret').value = '';
+      $('pinRecoverySecretWrap').hidden = false;
+      $('pinRecoveryVerifyBtn').hidden = false;
+      $('pinRecoverySecret')?.focus();
+    };
+    $('pinRecoverPassphraseBtn').onclick = () => {
+      if (!cloudState.enabled || !cloudState.familySalt || !cloudState.masterKey) {
+        setText('pinError', 'Family cloud sync is not set up on this phone, so there is no family passphrase to check. Use Google sign-in or a recovery code.');
+        return;
+      }
+      askSecret('passphrase', 'Family passphrase');
+    };
+    $('pinRecoverDexcomBtn').onclick = () => {
+      if (!dexcomLogin) {
+        setText('pinError', 'Dexcom is not connected on this phone, so there is no Dexcom password to check. Use Google sign-in or a recovery code.');
+        return;
+      }
+      askSecret('dexcom', 'Dexcom password');
+    };
+    $('pinRecoveryVerifyBtn').onclick = async () => {
+      const secret = $('pinRecoverySecret').value;
+      if (!secret) { setText('pinError', 'Type it first, then tap Check.'); return; }
+      setText('pinError', 'Checking…');
+      try {
+        if (recoveryKind === 'passphrase') {
+          const master = await deriveMasterSecret(secret, cloudState.familySalt);
+          if (b64urlEncode(master) !== cloudState.masterKey) {
+            setText('pinError', 'That family passphrase did not match. Check it and try again, or use Google sign-in.');
+            return;
+          }
+        } else {
+          await fetchLatestGlucose({ ...dexcomLogin, password: secret });
+        }
+        recovered();
+      } catch {
+        setText('pinError', recoveryKind === 'dexcom'
+          ? 'Dexcom did not accept that password (or there is no connection). Check it and try again, or use Google sign-in.'
+          : 'That check did not work. Try again, or use Google sign-in.');
+      }
+    };
+    $('pinRecoverCodeBtn').onclick = async () => {
+      const result = await verifyRecoveryCode($('pinRecoveryCode').value, { purpose: 'pin-reset' });
+      if (result.ok) recovered();
+      else setText('pinError', result.error);
+    };
     $('pinOk').onclick = async () => {
       const pin = $('pinInput').value;
-      if (mode === 'set') {
-        if (!validPin(pin)) {
-          setText('pinError', 'PIN must be 4–8 digits.');
+      if (currentMode === 'set') {
+        if (!validPin(pin)) { setText('pinError', 'PIN must be 4–8 digits.'); return; }
+        if (pin !== $('pinConfirmInput').value) {
+          setText('pinError', 'The two PINs do not match — type the same PIN twice. Nothing was saved.');
           return;
         }
         if (await setPin(pin)) done(true);
@@ -351,7 +467,7 @@ function askPinDialog({ title, body, okLabel, mode = 'verify', extendUnlock = tr
         if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
         done(true);
       } else {
-        setText('pinError', 'Wrong PIN — try again.');
+        setText('pinError', 'Wrong PIN — try again, or tap Forgot PIN? below. Nothing is lost.');
       }
     };
     d.showModal();
@@ -6554,7 +6670,8 @@ async function joinCloudSync(invite = null, { selectAccount = false } = {}) {
             'share it again with this account, then try the invite again. ' +
             'Nothing was changed.';
         }
-        return error && error.message ? error.message : 'That passphrase did not unlock it.';
+        const base = error && error.message ? error.message : 'That passphrase did not unlock it.';
+        return `${base} Forgotten it? ${FORGOT_PASSPHRASE_GUIDANCE}`;
       }
     }
   });
@@ -6815,6 +6932,128 @@ async function changeCloudPassphrase() {
     if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
     saveCloudState(cloudState);
     setCloudError(error, 'Passphrase change failed.');
+  } finally {
+    cloudBusy = false;
+    renderCloudSync();
+  }
+}
+
+
+/**
+ * Forgotten-passphrase reset. No back door: the old cloud copy
+ * stays locked forever without the passphrase. This starts the
+ * cloud copy again from THIS phone's log and settings under a new
+ * passphrase. PIN-gated like other destructive actions, Google
+ * sign-in proves authority over the files, and local data is the
+ * source — never deleted. Owner/edit phones re-encrypt the same
+ * shared files (sharing and invites keep working); view-only or
+ * not-yet-joined phones create fresh files and become the owner
+ * of the new sync. Every other family phone must disconnect and
+ * join again with the new passphrase.
+ */
+async function resetFamilySync({ override = false } = {}) {
+  if (cloudBusy) return;
+  if (!override && !(await requireDestructivePin('Resetting family sync with a new passphrase'))) return;
+  const joined = cloudState.enabled;
+  const ok = await confirmAction({
+    title: 'Forgot the passphrase? Reset family sync?',
+    body:
+      'There is no back door: nobody, including us, can unlock the old ' +
+      'cloud copy without the passphrase. Resetting starts the cloud ' +
+      'copy again from this phone\u2019s log and settings, locked with a ' +
+      'new passphrase you choose. Nothing on this phone is deleted. ' +
+      (joined && cloudState.canEdit
+        ? 'The same shared files will be re-locked with the new ' +
+          'passphrase, so sharing stays in place. '
+        : joined
+          ? 'This phone is view-only, so it cannot re-lock the family ' +
+            'files. Resetting here creates new files in your Google ' +
+            'account and this phone becomes the owner of the new sync; ' +
+            'the old files stay for their owner to delete in Drive. '
+          : 'If this Google account owns the family files, they will ' +
+            'be re-locked with the new passphrase. Otherwise new files ' +
+            'are created in this account and this phone becomes the ' +
+            'owner of the new sync. ') +
+      'Every other family phone must disconnect and join again with ' +
+      'the new passphrase. Only reset from a phone whose log and ' +
+      'settings are up to date.',
+    okLabel: 'Reset with a new passphrase'
+  });
+  if (!ok) return;
+  clearCloudError();
+  setCloudProgress('Resetting family sync — step 1 of 3: sign in with Google.');
+  renderCloudSync();
+  try {
+    await requestGoogleToken({ interactive: true });
+  } catch (error) {
+    setCloudProgress(null);
+    setCloudError(error, 'Google sign-in did not finish, so nothing was reset.');
+    return;
+  }
+  let mainFileId = joined ? cloudState.mainFileId : null;
+  let glucoseFileId = joined ? cloudState.glucoseFileId : null;
+  let canEdit = joined ? Boolean(cloudState.canEdit) : false;
+  if (!joined) {
+    // Owner on a new/second phone: find their files and re-lock
+    // those, so family sharing survives the reset.
+    try {
+      const existing = await checkExistingCloudFiles();
+      if (existing && existing.main) {
+        const meta = await cloudDrive().getMeta(existing.main.id);
+        if (meta && meta.canEdit) {
+          mainFileId = existing.main.id;
+          glucoseFileId = existing.glucose ? existing.glucose.id : null;
+          canEdit = true;
+        }
+      }
+    } catch { /* fall through to fresh files */ }
+  }
+  setCloudProgress('Resetting family sync — step 2 of 3: choose the new family passphrase.');
+  const prompt = await promptPassphrase({
+    title: 'Choose the new family passphrase',
+    body:
+      'Family phones need this new passphrase to join again. Write it ' +
+      'down somewhere safe this time, and tell family separately — it ' +
+      'is never in the invite link.',
+    confirm: true,
+    okLabel: 'Reset family sync',
+    validate: (passphrase) => {
+      const strength = passphraseStrength(passphrase);
+      return strength.ok ? null : strength.label;
+    }
+  });
+  if (prompt.action !== 'ok') { setCloudProgress(null); return; }
+  setCloudProgress('Resetting family sync — step 3 of 3: re-locking the cloud copy from this phone\u2019s data…');
+  cloudBusy = true;
+  renderCloudSync();
+  try {
+    const result = await resetCloudSyncFiles({
+      drive: cloudDrive(),
+      passphrase: prompt.passphrase,
+      local: cloudLocalSnapshot(),
+      mainFileId, glucoseFileId, canEdit,
+      role: joined ? cloudState.role : 'owner'
+    });
+    cloudState = result.state;
+    saveCloudSetupProgress(null);
+    cloudJoinPreview = null;
+    pendingInvite = null;
+    inviteBannerMessage = null;
+    cloudSignInNeeded = false;
+    cloudCheckingSignIn = false;
+    cloudError = null;
+    cloudErrorDetail = null;
+    setCloudProgress(null);
+    persistCloud();
+    renderCloudSync();
+    toast(result.reusedFiles
+      ? 'Family sync reset with the new passphrase. Other phones: disconnect, then join again with the new passphrase.'
+      : 'New family sync created with the new passphrase. Invite family from this phone; other phones disconnect and join the new sync.');
+    $('cloudInvitePanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (error) {
+    if (error && (error.code === 'auth-expired' || error.code === 'scope')) cloudToken.clear();
+    setCloudProgress(null);
+    setCloudError(error, 'Family sync reset failed. Your log and settings on this phone are untouched.');
   } finally {
     cloudBusy = false;
     renderCloudSync();
@@ -7153,6 +7392,15 @@ function bindCloudSync() {
     }
   });
   $('cloudChangePassBtn')?.addEventListener('click', changeCloudPassphrase);
+  $('cloudResetPassBtn')?.addEventListener('click', () => resetFamilySync());
+  $('cloudForgotPassBtn')?.addEventListener('click', () => resetFamilySync());
+  setText('syncInstallId', installId());
+  $('syncRecoveryCodeBtn')?.addEventListener('click', async () => {
+    const result = await verifyRecoveryCode($('syncRecoveryCode')?.value, { purpose: 'passphrase-reset' });
+    if (!result.ok) { setText('syncRecoveryCodeStatus', result.error); return; }
+    setText('syncRecoveryCodeStatus', 'Recovery code accepted. Starting the passphrase reset…');
+    resetFamilySync({ override: true });
+  });
   $('cloudDisconnectBtn')?.addEventListener('click', disconnectCloudSync);
   $('cloudJoinMergeBtn')?.addEventListener('click', mergeCloudJoin);
   $('cloudJoinCancelBtn')?.addEventListener('click', () => {
@@ -7729,15 +7977,11 @@ function bindCalculator() {
     blankStart: state.settings.targetBg,
     decimals: 1
   });
-  const carbsStep = (amount) => ({ step: Math.abs(amount), min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 });
+  const carbsStep = { step: 5, min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 };
   $('bgStepDown').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', -1, bgStep()); markManualGlucose(); });
   $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); markManualGlucose(); });
-  document.querySelectorAll('[data-carb-step]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const amount = Number(button.dataset.carbStep);
-      if (Number.isFinite(amount) && amount !== 0) stepField('carbsInput', Math.sign(amount), carbsStep(amount));
-    });
-  });
+  $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
+  $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
   $('slotSelect').addEventListener('change', () => { resetDoseAdjustment(); recalculate(); });
   const ketoneStep = { step: 0.1, min: 0, max: KETONE_MAX, blankStart: 0, decimals: 1 };
   $('ketoneStepDown').addEventListener('click', () => {

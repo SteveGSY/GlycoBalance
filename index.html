@@ -302,16 +302,11 @@
           </div>
         <div class="field">
           <label for="carbsInput">Carbohydrates (g)</label>
-          <input type="number" id="carbsInput" class="carbs-input" inputmode="numeric" step="1" min="0" max="500" placeholder="Grams of carbs" autocomplete="off" aria-describedby="carbsError carbsStepHelp" />
-          <div class="carbs-steppers" role="group" aria-label="Adjust carbohydrates">
-            <button type="button" class="carbs-step-btn" data-carb-step="-10" aria-label="Decrease carbs by 10 grams">−10</button>
-            <button type="button" class="carbs-step-btn" data-carb-step="-5" aria-label="Decrease carbs by 5 grams">−5</button>
-            <button type="button" class="carbs-step-btn" data-carb-step="-1" aria-label="Decrease carbs by 1 gram">−1</button>
-            <button type="button" class="carbs-step-btn is-plus" data-carb-step="1" aria-label="Increase carbs by 1 gram">+1</button>
-            <button type="button" class="carbs-step-btn is-plus" data-carb-step="5" aria-label="Increase carbs by 5 grams">+5</button>
-            <button type="button" class="carbs-step-btn is-plus" data-carb-step="10" aria-label="Increase carbs by 10 grams">+10</button>
+          <div class="stepper">
+            <button type="button" class="stepper-btn" id="carbsStepDown" aria-label="Decrease carbs by 5 grams">−</button>
+            <input type="number" id="carbsInput" inputmode="numeric" step="1" min="0" max="500" placeholder="Grams of carbs" autocomplete="off" aria-describedby="carbsError" />
+            <button type="button" class="stepper-btn" id="carbsStepUp" aria-label="Increase carbs by 5 grams">+</button>
           </div>
-          <p class="carbs-step-help" id="carbsStepHelp">Tap − or + to adjust by 1, 5 or 10g, or type the amount.</p>
           <span class="field-error" id="carbsError" role="alert"></span>
           <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
@@ -748,6 +743,8 @@
             </label>
             <button type="button" class="btn-secondary" id="cloudInviteCodeJoinBtn">Join with invite code</button>
           </details>
+          <button type="button" class="btn-secondary" id="cloudForgotPassBtn">Forgot the family passphrase?</button>
+          <p class="share-note">There is no back door and nobody can unlock the cloud copy without the passphrase. Resetting starts family sync again from a phone that has the log and settings, with a new passphrase. Family phones then join again. Nothing on any phone is deleted.</p>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
         <div id="cloudOnPanel" hidden>
@@ -831,8 +828,18 @@
             <button type="button" class="btn-danger-outline" id="cloudDisconnectBtn">Disconnect cloud sync</button>
           </div>
           <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here.</p>
+          <button type="button" class="btn-secondary" id="cloudResetPassBtn">Forgot passphrase? Reset family sync</button>
+          <p class="share-note">No back door exists, so a forgotten passphrase cannot unlock the old cloud copy. Reset starts the cloud copy again from this phone's log and settings with a new passphrase. Nothing on this phone is deleted, and family phones join again with the new passphrase.</p>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
+        <details class="sync-explainer" id="recoveryCodeDetails">
+          <summary>Have a one-time recovery code from Stephen?</summary>
+          <p class="share-note">For a forgotten family passphrase when the PIN is also stuck. Your install ID is <strong id="syncInstallId"></strong> — send that to Stephen, then paste the code he sends back. It works once, only on this phone copy, and expires. It does not unlock the old cloud copy; it authorises the reset that re-locks family sync from this phone's data with a new passphrase.</p>
+          <div class="field"><label for="syncRecoveryCode">One-time recovery code</label>
+          <input type="text" id="syncRecoveryCode" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+          <button type="button" class="btn-secondary" id="syncRecoveryCodeBtn">Use code and reset passphrase</button>
+          <p class="share-note" id="syncRecoveryCodeStatus" role="status"></p>
+        </details>
         <div class="sync-preview" id="cloudJoinPreview" hidden>
           <div class="card-title card-title--spaced"><span id="cloudJoinTitle" tabindex="-1">Join preview</span></div>
           <p class="share-note" id="cloudJoinBody"></p>
@@ -1310,8 +1317,25 @@
     <p id="pinBody">Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.</p>
     <div class="field"><label for="pinInput">Parent PIN</label>
     <input type="text" class="masked-secret" id="pinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+    <div class="field" id="pinConfirmWrap" hidden><label for="pinConfirmInput">Type the PIN again to confirm</label>
+    <input type="text" class="masked-secret" id="pinConfirmInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+    <button type="button" class="btn-mini" id="pinVisibilityBtn" aria-pressed="false">Show PIN</button>
     <p class="field-error" id="pinError" role="alert"></p>
     <p class="share-note" id="pinForgot"></p>
+    <div id="pinRecovery" hidden>
+      <p class="share-note"><strong>Reset the PIN without losing anything.</strong> Your log and settings stay exactly as they are. Choose one grown-up check:</p>
+      <button type="button" class="btn-secondary" id="pinRecoverGoogleBtn">Reset with Google sign-in</button>
+      <button type="button" class="btn-secondary" id="pinRecoverPassphraseBtn">Reset with family passphrase</button>
+      <button type="button" class="btn-secondary" id="pinRecoverDexcomBtn">Reset with Dexcom password</button>
+      <div class="field" id="pinRecoverySecretWrap" hidden><label for="pinRecoverySecret" id="pinRecoverySecretLabel">Family passphrase</label>
+      <input type="text" class="masked-secret" id="pinRecoverySecret" data-form-type="other" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+      <button type="button" class="btn-primary" id="pinRecoveryVerifyBtn" hidden>Check and set a new PIN</button>
+      <p class="share-note">Or use a one-time recovery code from Stephen. Your install ID is <strong id="pinInstallId"></strong> — send that to Stephen, then paste the code he sends back. It works once, only on this phone copy, and expires.</p>
+      <div class="field"><label for="pinRecoveryCode">One-time recovery code</label>
+      <input type="text" id="pinRecoveryCode" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+      <button type="button" class="btn-secondary" id="pinRecoverCodeBtn">Use recovery code</button>
+      <p class="share-note">No Google, family passphrase or Dexcom set up? A grown-up can clear Pipsteady data in the phone settings, set up again, and rejoin family sync or import a backup. Cloud family files are not deleted by clearing this phone.</p>
+    </div>
     <div class="grid-2">
       <button type="button" class="btn-secondary" id="pinCancel">Cancel</button>
       <button type="button" class="btn-primary" id="pinOk">Unlock</button>

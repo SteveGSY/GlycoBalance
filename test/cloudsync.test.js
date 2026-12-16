@@ -1017,3 +1017,62 @@ test('v4.54 sync sign-in: checking state, diag, hint, gesture renewal', async ()
   assert.match(ui, /pointerdown/);
   assert.match(ui, /preloadGoogleSignIn\(\);\n    \/\/ First tap/);
 });
+
+test('forgot passphrase reset: owner re-locks same files, local data preserved, no back door', async () => {
+  const { resetCloudSyncFiles, FORGOT_PASSPHRASE_GUIDANCE } = await import('../src/cloudsync.js');
+  const { drive, a, aState } = await setupFamily({ aEntries: [dose('e1', NOW - 1000, 2)] });
+  const result = await resetCloudSyncFiles({
+    drive, passphrase: 'brand new family phrase', local: a,
+    mainFileId: aState.mainFileId, glucoseFileId: aState.glucoseFileId,
+    canEdit: true, now: NOW + 5000
+  });
+  assert.equal(result.reusedFiles, true);
+  assert.equal(result.state.mainFileId, aState.mainFileId);
+  assert.equal(result.state.glucoseFileId, aState.glucoseFileId);
+  assert.equal(result.state.role, 'owner');
+  // Old passphrase is dead: no back door unlocks the reset copy.
+  await assert.rejects(
+    () => previewCloudJoin({ drive, mainFileId: aState.mainFileId, passphrase: PASS, now: NOW + 6000 }),
+    /did not unlock/);
+  // New passphrase unlocks and the local log survived the reset.
+  const preview = await previewCloudJoin({
+    drive, mainFileId: aState.mainFileId,
+    passphrase: 'brand new family phrase', now: NOW + 6000
+  });
+  assert.equal(preview.incoming.share.entries.length, 1);
+  assert.equal(preview.incoming.share.entries[0].id, 'e1');
+  assert.match(FORGOT_PASSPHRASE_GUIDANCE, /no back door/i);
+  assert.match(FORGOT_PASSPHRASE_GUIDANCE, /Nothing on any phone is deleted/);
+});
+
+test('forgot passphrase reset: view-only phone creates fresh files, old files untouched', async () => {
+  const { resetCloudSyncFiles } = await import('../src/cloudsync.js');
+  const { drive, a, aState, b } = await setupFamily({});
+  const before = await drive.downloadText(aState.mainFileId);
+  const result = await resetCloudSyncFiles({
+    drive, passphrase: 'another new family phrase', local: b,
+    mainFileId: aState.mainFileId, glucoseFileId: aState.glucoseFileId,
+    canEdit: false, role: 'member', now: NOW + 5000
+  });
+  assert.equal(result.reusedFiles, false);
+  assert.notEqual(result.state.mainFileId, aState.mainFileId);
+  assert.equal(result.state.role, 'owner');
+  assert.equal(await drive.downloadText(aState.mainFileId), before);
+  // Weak new passphrase refused before anything is written.
+  await assert.rejects(
+    () => resetCloudSyncFiles({ drive, passphrase: 'short', local: a, canEdit: true, mainFileId: aState.mainFileId }),
+    /at least|characters/);
+});
+
+test('forgot passphrase reset: UI is PIN-gated with owner and rejoin warnings', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="cloudResetPassBtn">Forgot passphrase\? Reset family sync</);
+  assert.match(html, /id="cloudForgotPassBtn">Forgot the family passphrase\?</);
+  assert.match(html, /No back door exists/);
+  assert.match(ui, /requireDestructivePin\('Resetting family sync with a new passphrase'\)/);
+  assert.match(ui, /Every other family phone must disconnect and join again/);
+  assert.match(ui, /Only reset from a phone whose log and/);
+  assert.match(ui, /view-only, so it cannot re-lock/);
+  assert.match(ui, /FORGOT_PASSPHRASE_GUIDANCE/);
+});
