@@ -296,6 +296,7 @@ let draftSlots = [];
 let draftCarbs = [];
 let toastTimer = null;
 let deferredInstall = null;
+let browserSyncAcknowledged = false;
 let lastSuggestion = '';
 let lastToast = { message: '', kind: 'info' };
 let currentTab = 'calc';
@@ -4258,6 +4259,7 @@ async function deleteEntry(id) {
     persist();
     renderHistory();
     recalculate();
+    document.activeElement?.blur?.();
     toast('Entry deleted permanently');
     return;
   }
@@ -4288,6 +4290,7 @@ async function deleteEntry(id) {
   persist();
   renderHistory();
   recalculate();
+  document.activeElement?.blur?.();
   toast(
     entry.type === 'ketone'
       ? 'Ketone reading deleted — shown in log as Deleted'
@@ -5249,6 +5252,31 @@ function renderCloudSettingsReview() {
   }
 }
 
+
+const BROWSER_GATED_SIGNIN_BUTTONS = [
+  'cloudSignInSyncBtn', 'cloudSignInBtn', 'cloudSetupBtn', 'cloudJoinBtn',
+  'cloudFoundJoinBtn', 'cloudStartNewBtn', 'cloudInviteJoinBtn'
+];
+/** Browser copy: sign-in buttons stay off until the tick box in the
+ * big Sync warning is ticked. Installed app is never gated. */
+function applyBrowserSyncGate() {
+  const gated = !isInstalledApp() && !browserSyncAcknowledged;
+  for (const id of BROWSER_GATED_SIGNIN_BUTTONS) {
+    const btn = $(id);
+    if (!btn) continue;
+    if (gated) {
+      btn.disabled = true;
+      btn.setAttribute('aria-describedby', 'syncBrowserGateNote');
+    } else if (btn.getAttribute('aria-describedby') === 'syncBrowserGateNote') {
+      btn.removeAttribute('aria-describedby');
+      if (!cloudBusy && !cloudTestRunning) btn.disabled = false;
+    }
+  }
+  const installBtn = $('syncBrowserInstallBtn');
+  if (installBtn) installBtn.hidden = !(deferredInstall && !isInstalledApp());
+  return gated;
+}
+
 function renderAppContextGuidance() {
   const guidance = appContextGuidance({
     standalone: isInstalledApp(),
@@ -5257,6 +5285,39 @@ function renderAppContextGuidance() {
   setText('setupContextTitle', guidance.title);
   setText('setupContextText', guidance.setupText);
   setText('syncContextNote', guidance.syncText);
+  const warning = $('syncBrowserWarning');
+  if (warning) {
+    const show = Boolean(guidance.syncWarning);
+    warning.hidden = !show;
+    if (show) {
+      setText('syncBrowserWarningTitle', guidance.syncWarning.title);
+      setText('syncBrowserWarningNote', guidance.syncWarning.note);
+      const steps = $('syncBrowserWarningSteps');
+      if (steps) {
+        steps.replaceChildren(
+          ...guidance.syncWarning.steps.map((step) => el('li', { textContent: step }))
+        );
+      }
+    }
+  }
+  const tick = $('syncBrowserUnderstand');
+  if (tick && !tick.dataset.gateBound) {
+    tick.dataset.gateBound = '1';
+    tick.checked = browserSyncAcknowledged;
+    tick.addEventListener('change', () => {
+      browserSyncAcknowledged = tick.checked;
+      applyBrowserSyncGate();
+    });
+  }
+  const installBtn = $('syncBrowserInstallBtn');
+  if (installBtn && !installBtn.dataset.gateBound) {
+    installBtn.dataset.gateBound = '1';
+    installBtn.addEventListener('click', async () => {
+      await promptInstall();
+      applyBrowserSyncGate();
+    });
+  }
+  applyBrowserSyncGate();
   return guidance;
 }
 
@@ -5364,6 +5425,7 @@ function renderCloudSync() {
   if (pick) pick.hidden = !cloudState.enabled || Boolean(cloudState.glucoseFileId);
   renderInviteBanner();
   renderInvitePanel();
+  applyBrowserSyncGate();
   renderFamilySyncPill();
   // Refresh Dexcom lock UI only when ownership state actually
   // changes (e.g. a sync verifies this is the main account), so a
@@ -8691,6 +8753,7 @@ function bindInstallAndUpdates() {
     e.preventDefault();
     deferredInstall = e;
     renderInstallSettings();
+    applyBrowserSyncGate();
     // If the first-run overlay is already open (prompt arrived late),
     // refresh its steps so the Install button appears.
     const overlay = $('installOverlay');

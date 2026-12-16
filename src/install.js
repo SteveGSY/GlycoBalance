@@ -63,6 +63,7 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
         'and re-adding the app can delete this copy’s local data and make Google ' +
         'ask again. Joining family sync here restores settings and log from the ' +
         'encrypted cloud files; Dexcom comes back only if its login is in that sync.',
+      syncWarning: null,
       settingsText:
         `Pipsteady is running as the ${appName} on ${deviceName} — full-screen and ` +
         `offline. This copy’s settings, log and sign-ins are separate from ${browserName}. ` +
@@ -86,6 +87,34 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
       'settings, log, Google sign-in and Dexcom login. Signing in here will not ' +
       `sign in the app. Add Pipsteady ${installPlace} first, open that icon, ` +
       'then join/sign in there if that is the copy you will use.',
+    syncWarning: {
+      title: ios
+        ? 'Stop — add Pipsteady to your Home Screen first'
+        : 'Stop — install Pipsteady as an app first',
+      steps: ios
+        ? [
+            'Tap the Share button at the bottom of Safari.',
+            'Tap “Add to Home Screen”, then “Add”.',
+            'Open Pipsteady from the new Home Screen icon.',
+            'Sign in and set up sync there — not here in Safari.'
+          ]
+        : platform === 'android'
+          ? [
+              'Tap the ⋮ menu in Chrome.',
+              'Tap “Install app” (or “Add to Home screen”).',
+              'Open Pipsteady from the new Home Screen icon.',
+              'Sign in and set up sync there — not here in the browser.'
+            ]
+          : [
+              'Install Pipsteady as an app from the browser menu, if offered.',
+              'Open the installed Pipsteady app.',
+              'Sign in and set up sync there — not here in the browser.'
+            ],
+      note:
+        `This ${browserName} copy keeps separate settings, log and sign-ins ` +
+        `from the ${appName}. Signing in here will not sign in the app, and ` +
+        'you would have to do it all again there.'
+    },
     settingsText:
       `You are using Pipsteady in ${browserName}, not the ${appName}. The two ` +
       'copies keep separate settings, log and sign-ins, so browser setup will not ' +

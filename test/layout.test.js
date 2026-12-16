@@ -182,7 +182,7 @@ test('identity stage 3: coherent tabs, empty motif, desktop rail, icon (v4.53.0)
   assert.doesNotMatch(icon, /38bdf8|0284c7/);
 });
 
-test('no sideways shift: overflow-x clip, safe areas, Log tidy (v4.58.0)', () => {
+test('no sideways shift: overflow-x clip, safe areas, Log tidy (v4.60.0)', () => {
   assert.match(css, /html, body \{ overflow-x: clip;/);
   assert.match(css, /padding-left: max\(var\(--space-4\), env\(safe-area-inset-left\)\)/);
   assert.match(css, /#view-settings \.card\[hidden\] \{ display: none !important; \}/);

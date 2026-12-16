@@ -153,6 +153,7 @@
               <ellipse class="dot-foot" cx="42" cy="56" rx="8" ry="4"/>
               <path class="dot-arm dot-arm-left" d="M14 39 Q5 43 7 50"/>
               <path class="dot-arm dot-arm-right" d="M50 39 Q59 43 57 50"/>
+              <g class="pip-antenna"><path class="pip-antenna-stem" d="M32 10 Q34 2 41 1"/><circle class="pip-antenna-bobble" cx="43" cy="2" r="3.6"/></g>
               <circle class="dot-body" cx="32" cy="32" r="24"/>
               <circle class="dot-cheek" cx="19" cy="38" r="5"/>
               <circle class="dot-cheek" cx="45" cy="38" r="5"/>
@@ -182,7 +183,10 @@
               <svg viewBox="0 0 64 64" focusable="false">
                 <ellipse class="dot-foot" cx="23" cy="56" rx="8" ry="4"/>
                 <ellipse class="dot-foot" cx="42" cy="56" rx="8" ry="4"/>
-                <circle class="dot-steps-body" cx="32" cy="32" r="24"/>
+                <path class="dot-arm dot-arm-left" d="M14 39 Q5 43 7 50"/>
+                <path class="dot-arm dot-arm-right" d="M50 39 Q59 43 57 50"/>
+                <g class="pip-antenna"><path class="pip-antenna-stem" d="M32 10 Q34 2 41 1"/><circle class="pip-antenna-bobble" cx="43" cy="2" r="3.6"/></g>
+              <circle class="dot-steps-body" cx="32" cy="32" r="24"/>
                 <circle class="dot-cheek" cx="19" cy="38" r="5"/>
                 <circle class="dot-cheek" cx="45" cy="38" r="5"/>
                 <circle class="dot-eye" cx="24" cy="30" r="3"/>
@@ -320,6 +324,7 @@
                 <ellipse class="dot-foot" cx="25" cy="68" rx="8" ry="4"/>
                 <ellipse class="dot-foot" cx="45" cy="68" rx="8" ry="4"/>
                 <path class="dot-arm" d="M14 46 Q5 51 8 58"/>
+                <g class="pip-antenna"><path class="pip-antenna-stem" d="M35 15 Q37 7 44 6"/><circle class="pip-antenna-bobble" cx="46" cy="7" r="3.6"/></g>
                 <circle class="hypo-dot-body" cx="35" cy="38" r="25"/>
                 <circle class="dot-cheek" cx="21" cy="45" r="5"/>
                 <path class="dot-brow hypo-dot-brow" d="M22 29 Q26 26 30 29"/>
@@ -418,7 +423,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.59.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.59.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.60.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.60.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -611,6 +616,14 @@
 
     <!-- Sync ------------------------------------------------------------- -->
     <section id="view-sync" class="view" role="tabpanel" aria-labelledby="tab-sync" tabindex="0" hidden>
+      <div class="sync-browser-warning" id="syncBrowserWarning" role="alert" hidden>
+        <p class="sync-browser-warning-title" id="syncBrowserWarningTitle">Stop — add Pipsteady to your Home Screen first</p>
+        <ol class="sync-browser-warning-steps" id="syncBrowserWarningSteps"></ol>
+        <p class="sync-browser-warning-note" id="syncBrowserWarningNote"></p>
+        <button type="button" class="btn-primary sync-browser-install-btn" id="syncBrowserInstallBtn" hidden>Install Pipsteady</button>
+        <label class="sync-browser-understand"><input type="checkbox" id="syncBrowserUnderstand" /> <span>I understand this browser copy is separate from the Home Screen app — signing in here will not sign in the app.</span></label>
+        <p class="sync-browser-gate-note" id="syncBrowserGateNote">Tick the box above to switch on the sign-in buttons below.</p>
+      </div>
       <div class="card" id="syncChooserCard">
         <div class="card-title"><span>Choose how to share</span></div>
         <p class="share-note">Your log is saved on this phone first. Sharing with family is optional — pick one way, or use both.</p>
@@ -1203,7 +1216,7 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.59.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.60.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
         <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
@@ -1212,7 +1225,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.59.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.60.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

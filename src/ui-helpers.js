@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.60.0',
+    summary:
+      'Pip the balance-line walker: mint dot with a little antenna bobble, feet and cheeks, balancing on the steady line. In range Pip has a relaxed normal pose with arms down and a gentle sway; when high, and for serious low/high/ketone, both arms go up waving for attention, softer red and concerned — serious, never angry. In the hypo card Pip still sips a glucose drink. Warmer cards on every screen — soft peach, mint and lavender gradients, rounder corners, less medical — with safety banners, contrast and dose maths unchanged. Reduced-motion settings still turn Pip animation off. In the browser copy, Sync now starts with a big clear card telling you to add Pipsteady to the Home Screen first, with plain steps, before any sign-in, and sign-in buttons stay off until you tick that you understand the browser copy is separate (with an Install button on Android where available) — so nobody signs in in Safari and then has to do it all again in the app. The blue box that stayed around the Log screen after deleting an entry is gone — focus is a warm mint ring on controls only, never a box around a whole screen, on every tab.'
+  },
+  {
     version: '4.59.0',
     summary:
       'Pip is bigger and livelier, with a squeaky voice when you tap Hear Pip. The dose card edge and shadow line up properly. Adding a check-again reminder is now one tap — it adds the reminder straight away with no extra questions below. Child screens are easier to read: one clear heading, short lines, no repeated messages, and a tidier checklist. Dose maths unchanged.'

@@ -4168,3 +4168,223 @@ html[data-age-mode="child"] .child-progress-message { font-weight: 650; line-hei
   html[data-dot="on"] .dot-arm-left, html[data-dot="on"] .dot-arm-right,
   .dot-steps-dot svg { animation: none !important; }
 }
+
+/* ==========================================================================
+   v4.60.0: Pip the balance-line walker + warmer cards everywhere.
+   Pip: mint dot, antenna bobble, feet, cheeks, balancing on the line.
+   Normal/in range = relaxed pose, arms down, gentle sway (no waving).
+   High / serious low/high/ketone = softer red, concerned, BOTH arms up
+   animated waving. Hypo Pip sips a glucose drink. Reduced motion: still.
+   Warmer cards: peach/mint/lavender gradients, rounder, less medical.
+   Safety banners, dose hero, contrast and dose maths unchanged.
+   ========================================================================== */
+:root {
+  --card-peach: linear-gradient(145deg, #3a2a1e, #2e2118);
+  --card-mint: linear-gradient(145deg, #1e332b, #1c2a24);
+  --card-lavender: linear-gradient(145deg, #2c2740, #241f33);
+  --card-warm: linear-gradient(145deg, #33291d, #2b2118);
+  --card-warm-border: rgba(255, 214, 170, 0.20);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --card-peach: linear-gradient(145deg, #ffe7d3, #fff6ea);
+    --card-mint: linear-gradient(145deg, #dcf7ea, #f4fff9);
+    --card-lavender: linear-gradient(145deg, #ece5ff, #faf7ff);
+    --card-warm: linear-gradient(145deg, #fffdf8, #fff1de);
+    --card-warm-border: rgba(190, 130, 60, 0.22);
+  }
+}
+:root[data-theme="light"] {
+  --card-peach: linear-gradient(145deg, #ffe7d3, #fff6ea);
+  --card-mint: linear-gradient(145deg, #dcf7ea, #f4fff9);
+  --card-lavender: linear-gradient(145deg, #ece5ff, #faf7ff);
+  --card-warm: linear-gradient(145deg, #fffdf8, #fff1de);
+  --card-warm-border: rgba(190, 130, 60, 0.22);
+}
+/* Every screen's cards warm and rounder. */
+.card {
+  background: var(--card-warm);
+  border: 1px solid var(--card-warm-border);
+  border-radius: 28px;
+  box-shadow: 0 10px 24px rgba(185, 106, 43, 0.10);
+}
+#view-calc .card { background: var(--card-peach); }
+#view-data .card { background: var(--card-mint); }
+#view-insights .card { background: var(--card-lavender); }
+#view-log .card, #view-log .log-search { background: var(--card-peach); }
+#view-sync .card { background: var(--card-mint); }
+#view-settings .card { background: var(--card-lavender); }
+/* Stat tiles cycle peach / mint / lavender. */
+.stat { border-radius: 24px; border: 1px solid var(--card-warm-border); background: var(--card-peach); }
+.stat:nth-child(3n+2) { background: var(--card-mint); }
+.stat:nth-child(3n) { background: var(--card-lavender); }
+/* Settings menu rows warm and rounder, gentle colour cycle. */
+.settings-menu-row {
+  background: var(--card-warm);
+  border: 1px solid var(--card-warm-border);
+  border-radius: 22px;
+}
+.settings-menu-group .settings-menu-row:nth-child(3n+2) { background: var(--card-peach); }
+.settings-menu-group .settings-menu-row:nth-child(3n) { background: var(--card-mint); }
+/* Log entries as soft warm rows. */
+#view-log .log-item {
+  background: var(--card-warm);
+  border: 1px solid var(--card-warm-border);
+  border-radius: 22px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.child-progress { background: var(--card-peach); border-color: var(--card-warm-border); border-radius: 24px; }
+.meal-tile { border-radius: 22px; }
+.slot-box { border-radius: 26px; background: var(--card-warm); }
+
+/* Pip antenna bobble (all three Pips: band, high steps, hypo). */
+.pip-antenna { transform-box: fill-box; transform-origin: 20% 100%; animation: pip-antenna-sway 2.6s ease-in-out infinite; }
+.pip-antenna-stem { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.pip-antenna-bobble { fill: #ffd166; stroke: var(--ink); stroke-width: 2.5; }
+@keyframes pip-antenna-sway {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(9deg); }
+}
+/* Normal / in range: relaxed pose, arms DOWN, slight sway only.
+   Overrides the old periodic hello-wave in both child and adult Pip. */
+html[data-dot="on"] .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-left,
+html[data-age-mode="child"] .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-left {
+  animation: pip-arm-relaxed-left 2.6s ease-in-out infinite alternate;
+}
+html[data-dot="on"] .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-right,
+html[data-age-mode="child"] .balance-band:not(.hypo):not(.high):not(.ketone) .dot-arm-right {
+  animation: pip-arm-relaxed-right 2.6s ease-in-out infinite alternate;
+}
+@keyframes pip-arm-relaxed-left { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+@keyframes pip-arm-relaxed-right { from { transform: rotate(5deg); } to { transform: rotate(-7deg); } }
+/* High (and serious low/ketone): BOTH arms UP, animated waving.
+   Adult Pip (data-dot) and child Pip alike; softer red, concerned. */
+html[data-dot="on"] .balance-band.high .dot-arm-left,
+html[data-dot="on"] .balance-band.hypo .dot-arm-left,
+html[data-dot="on"] .balance-band.ketone .dot-arm-left,
+html[data-age-mode="child"] .balance-band.high .dot-arm-left,
+html[data-age-mode="child"] .balance-band.hypo .dot-arm-left,
+html[data-age-mode="child"] .balance-band.ketone .dot-arm-left {
+  transform: rotate(138deg);
+  animation: dot-wave-attention-left .55s ease-in-out infinite alternate;
+}
+html[data-dot="on"] .balance-band.high .dot-arm-right,
+html[data-dot="on"] .balance-band.hypo .dot-arm-right,
+html[data-dot="on"] .balance-band.ketone .dot-arm-right,
+html[data-age-mode="child"] .balance-band.high .dot-arm-right,
+html[data-age-mode="child"] .balance-band.hypo .dot-arm-right,
+html[data-age-mode="child"] .balance-band.ketone .dot-arm-right {
+  transform: rotate(-138deg);
+  animation: dot-wave-attention-right .55s ease-in-out infinite alternate;
+}
+/* High-routine steps Pip: arms up waving too (it only shows when high). */
+.dot-steps-dot .dot-arm-left { transform: rotate(138deg); animation: dot-wave-attention-left .55s ease-in-out infinite alternate; }
+.dot-steps-dot .dot-arm-right { transform: rotate(-138deg); animation: dot-wave-attention-right .55s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .pip-antenna,
+  html[data-dot="on"] .dot-arm-left, html[data-dot="on"] .dot-arm-right,
+  html[data-age-mode="child"] .dot-arm-left, html[data-age-mode="child"] .dot-arm-right,
+  .dot-steps-dot .dot-arm-left, .dot-steps-dot .dot-arm-right {
+    animation: none !important;
+  }
+  /* Serious/high Pip stays red with both arms up, just still. */
+  html[data-dot="on"] .balance-band.high .dot-arm-left,
+  html[data-dot="on"] .balance-band.hypo .dot-arm-left,
+  html[data-dot="on"] .balance-band.ketone .dot-arm-left,
+  .dot-steps-dot .dot-arm-left { transform: rotate(138deg); }
+  html[data-dot="on"] .balance-band.high .dot-arm-right,
+  html[data-dot="on"] .balance-band.hypo .dot-arm-right,
+  html[data-dot="on"] .balance-band.ketone .dot-arm-right,
+  .dot-steps-dot .dot-arm-right { transform: rotate(-138deg); }
+}
+
+/* Sync browser-copy warning (Stephen screenshot): big and clear at the
+   very top of Sync, before any sign-in/sync action, browser copy only.
+   The installed app never sees it. */
+.sync-browser-warning {
+  background: linear-gradient(145deg, #ffe1c2, #fff3e0);
+  border: 3px solid #e07b24;
+  border-radius: 28px;
+  padding: 20px;
+  margin: 0 0 16px;
+  color: #4a2a08;
+  box-shadow: 0 12px 28px rgba(224, 123, 36, 0.22);
+}
+.sync-browser-warning[hidden] { display: none !important; }
+.sync-browser-warning-title {
+  margin: 0 0 12px;
+  font-size: 1.55rem;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -.01em;
+}
+.sync-browser-warning-steps {
+  margin: 0;
+  padding-left: 1.6em;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.45;
+  display: grid;
+  gap: 8px;
+}
+.sync-browser-warning-note {
+  margin: 14px 0 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+:root[data-theme="dark"] .sync-browser-warning {
+  background: linear-gradient(145deg, #4a2f14, #3a2510);
+  border-color: #f0a35e;
+  color: #ffe9d2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sync-browser-warning {
+    background: linear-gradient(145deg, #4a2f14, #3a2510);
+    border-color: #f0a35e;
+    color: #ffe9d2;
+  }
+}
+.sync-browser-understand {
+  display: flex; gap: 12px; align-items: flex-start;
+  margin-top: 16px; padding: 14px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 2px solid #e07b24; border-radius: 18px;
+  font-size: 1.05rem; font-weight: 750; line-height: 1.45; cursor: pointer;
+}
+.sync-browser-understand input { width: 30px; height: 30px; flex: 0 0 auto; margin: 2px 0 0; }
+.sync-browser-gate-note { margin: 10px 0 0; font-weight: 700; font-size: .98rem; }
+.sync-browser-install-btn { width: 100%; min-height: 56px; margin-top: 16px; border-radius: 999px; font-size: 1.05rem; }
+.sync-browser-install-btn[hidden] { display: none !important; }
+:root[data-theme="dark"] .sync-browser-understand { background: rgba(0,0,0,.25); border-color: #f0a35e; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sync-browser-understand { background: rgba(0,0,0,.25); border-color: #f0a35e; }
+}
+
+/* Focus styling, all tabs (Stephen: blue box stayed around the Log
+   screen after deleting an entry). Whole-screen tab panels and
+   dialog titles never show an outline; controls get a warm mint
+   ring only for keyboard-style focus, never the browser blue box
+   after a tap or a dialog returning focus. */
+.view:focus, .view:focus-visible,
+section[role="tabpanel"]:focus, section[role="tabpanel"]:focus-visible,
+dialog:focus, dialog:focus-visible,
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
+button:focus-visible, a:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+[tabindex="0"]:focus-visible, summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--mint) 75%, #0a7a5c);
+  outline-offset: 2px;
+}
