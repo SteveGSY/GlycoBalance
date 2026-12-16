@@ -227,9 +227,9 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.83.1');
-  assert.match(CHANGELOG[0].summary, /Latest glucose and Last dose/);
-  assert.match(CHANGELOG[1].summary, /big \+ Log button/);
+  assert.equal(CHANGELOG[0].version, '4.84.0');
+  assert.match(CHANGELOG[0].summary, /Calc is tidier/);
+  assert.match(CHANGELOG[1].summary, /Latest glucose and Last dose/);
   const byVersion = Object.fromEntries(CHANGELOG.map((e) => [e.version, e.summary]));
   assert.match(byVersion['4.82.0'], /no longer takes over Sync/);
   assert.match(byVersion['4.81.1'], /New Dexcom sensor fitted\./);
@@ -243,7 +243,7 @@ test('edit 20: changelog structure with v4.38.0 entry shown in the update banner
 test('extras: selected vs focus, quick-carb helper, Data help above stats, observations note', () => {
   assert.match(css, /\.nav-btn\[aria-selected="true"\] \{[^}]*background: var\(--accent\);/);
   assert.match(css, /\.nav-btn:focus-visible \{[^}]*outline: 3px solid var\(--text\);/);
-  assert.match(html, /tap to add to carbs above/);
+  assert.match(html, /tap to add carbs/);
   assert.ok(html.indexOf('id="dataStatsHelp"') < html.indexOf('id="dataStats"'));
   assert.match(html, /<strong class="lead-heading">Observations, not advice<\/strong>Patterns come/); assert.match(css, /\.lead-heading \{ display: block;/);
 });

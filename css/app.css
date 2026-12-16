@@ -5391,13 +5391,6 @@ html[data-age-mode="child"] .balance-card .log-dose-btn{min-height:56px}
 .today-note{margin:8px 0 0;color:var(--text-secondary);font-size:.9rem;line-height:1.4}
 .today-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .today-actions button{flex:1 1 140px;min-height:48px;margin:0}
-.favourite-meals .chip{min-height:44px}
-.favourite-chip-wrap{display:inline-flex;gap:2px}
-.favourite-remove{min-width:44px;min-height:44px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font:inherit;font-weight:800;cursor:pointer}
-.favourite-save{display:flex;gap:6px;margin-top:8px}
-.favourite-save input{flex:1;min-width:0;min-height:48px;padding:8px 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;font-size:16px}
-.favourite-save button{min-height:48px;white-space:nowrap}
-.favourite-note{margin:6px 0 0;font-size:.82rem}
 .clinic-report-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
 .clinic-report-tools label{font-weight:750}
 .clinic-report-tools select{min-height:48px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit}
@@ -5417,3 +5410,15 @@ html[data-age-mode="child"] .big-log-btn{min-height:60px}
   body.printing-clinic #clinicReportPanel .today-actions,body.printing-clinic #clinicReportPanel .share-note{display:none!important}
   body.printing-clinic #clinicReportText{border:none;padding:0;font-size:11pt}
 }
+
+/* v4.84.0 compact Calc: meal presets are the favourites, less scrolling. */
+.big-log-btn{min-width:82px;min-height:48px;padding:8px 14px;font-size:1rem}
+.balance-card{padding:10px 12px 10px}
+.balance-card .grid-calc-inputs{gap:8px}
+.balance-card .quick-carbs-help{margin:6px 0 3px}
+.balance-card .quick-carbs{gap:5px}
+.balance-card .quick-carbs .chip{min-height:44px;padding:5px 5px}
+.balance-card .auto-meal-line{margin-top:6px;padding:4px 6px 4px 10px}
+.balance-card .dose-hero{margin-top:6px;padding:8px 12px 10px}
+.today-card{padding:10px 12px;margin-bottom:10px}
+.today-tile{padding:8px 6px}

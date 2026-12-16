@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addFavouriteMeal, clinicReport, normalizeFavouriteMeals, repeatLastMeal, todayStrip } from '../src/top5.js';
+import { clinicReport, repeatLastMeal, todayStrip } from '../src/top5.js';
 
 const now = new Date(2026, 11, 16, 12, 0).getTime();
 const history = [
@@ -35,13 +35,6 @@ test('repeat last meal skips deleted and hypo entries', () => {
   assert.equal(repeatLastMeal([]), null);
 });
 
-test('favourite meals normalise, dedupe and cap', () => {
-  assert.deepEqual(normalizeFavouriteMeals([
-    { label: ' Pasta ', carbs: 65 }, { label: 'pasta', carbs: 65 },
-    { label: '', carbs: 10 }, { label: 'Bad', carbs: 9999 }
-  ]), [{ label: 'Pasta', carbs: 65 }]);
-  assert.equal(addFavouriteMeal([{ label: 'Soup', carbs: 30 }], 'Pasta', 65)[0].label, 'Pasta');
-});
 
 test('clinic report is plain, complete and guidance-only', () => {
   const report = clinicReport({ history, readings, days: 14, now,
@@ -54,14 +47,14 @@ test('clinic report is plain, complete and guidance-only', () => {
   assert.doesNotMatch(report, /Tea/); // deleted entry excluded
 });
 
-test('top-5 UI is wired: big Log, today card, favourites, clinic print', () => {
+test('top-5 UI is wired: big Log, today card, favourite meal presets, clinic print', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
-  for (const id of ['bigLogBtn', 'todayCard', 'favouriteMealsRow', 'saveFavouriteMealBtn', 'clinicReportBtn', 'clinicPrintBtn'])
+  for (const id of ['bigLogBtn', 'todayCard', 'clinicReportBtn', 'clinicPrintBtn'])
     assert.ok(html.includes(`id="${id}"`), id);
   assert.match(ui, /bindTop5\(\)/);
-  assert.match(ui, /clearFavouriteMeals\(\)/);
+  assert.doesNotMatch(html, /favouriteMealsRow|saveFavouriteMealBtn/); assert.match(html, /Favourite meals — tap to add carbs/);
   assert.match(css, /\.big-log-btn\{[^}]*min-height:56px/);
   assert.match(css, /@media print/);
 });

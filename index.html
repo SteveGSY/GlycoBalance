@@ -374,15 +374,8 @@
           </div>
           <p class="carbs-step-help" id="carbsStepHelp">Tap − or + to adjust by 1, 5 or 10g, or type the amount.</p>
           <span class="field-error" id="carbsError" role="alert"></span>
-          <p class="quick-carbs-help" id="quickCarbsHelp">Quick carbs — tap to add to carbs above</p>
+          <p class="quick-carbs-help" id="quickCarbsHelp">Favourite meals — tap to add carbs</p>
           <div class="quick-carbs" id="quickCarbsRow"></div>
-          <p class="quick-carbs-help">Favourite meals — tap to set carbs</p>
-          <div class="quick-carbs favourite-meals" id="favouriteMealsRow"></div>
-          <div class="favourite-save">
-            <input type="text" id="favouriteMealName" maxlength="40" placeholder="Meal name, e.g. Pasta" autocomplete="off" aria-label="Favourite meal name" />
-            <button type="button" class="btn-mini" id="saveFavouriteMealBtn">Save favourite</button>
-          </div>
-          <p class="share-note favourite-note">Uses the carbs box above. Saved on this phone only.</p>
           <section class="hypo-box" id="hypoBox" aria-labelledby="hypoBoxTitle" hidden>
             <div class="hypo-box-head">
               <strong id="hypoBoxTitle">Hypo treatment — 15g fast carbs</strong>
@@ -499,7 +492,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.83.1. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.83.1</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.84.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.84.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1050,8 +1043,8 @@
             <span class="settings-menu-text"><span class="settings-menu-title">Dose target and insulin timing</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target range, insulin action time, pen or pump step, stacking warning</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-presets" data-search="quick carbs presets buttons grams">
-            <span class="settings-menu-text"><span class="settings-menu-title">Quick carb buttons</span><span class="settings-menu-summary" data-summary-for="settings-presets">The one-tap carb amounts on the Calc screen</span></span>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-presets" data-search="favourite meals quick carbs presets buttons grams">
+            <span class="settings-menu-text"><span class="settings-menu-title">Favourite meals</span><span class="settings-menu-summary" data-summary-for="settings-presets">Your one-tap meals and carb amounts on Calc — rename them to your own favourites</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-modes" data-search="period exercise sport activity sick day illness ketones hypo profile private">
@@ -1275,7 +1268,7 @@
 
       <div class="card" id="settings-presets">
         <div class="card-title">
-          <span>Quick carb presets</span>
+          <span>Favourite meals</span>
         </div>
         <div id="quickCarbsEditor"></div>
         <button type="button" class="btn-secondary" id="addCarbsBtn">+ Add preset</button>
@@ -1435,7 +1428,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for a PIN in Child mode, or on an adult phone only if that option is switched on.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.83.1</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.84.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1443,7 +1436,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.83.1</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.84.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1706,8 +1699,8 @@
 
       <section data-setup-step="4" hidden aria-labelledby="setupFinishTitle">
         <h3 class="setup-subtitle" id="setupFinishTitle">4. Check and finish</h3>
-        <details class="sync-explainer"><summary>Optional: quick carb buttons</summary>
-          <p class="setup-help">One-tap carb amounts. Leave them and change later if you like.</p>
+        <details class="sync-explainer"><summary>Optional: favourite meals</summary>
+          <p class="setup-help">One-tap favourite meals and carb amounts. Leave them and rename later if you like.</p>
           <div id="setupQuickCarbsList"></div><button type="button" class="btn-secondary" id="setupAddCarbsBtn">+ Add preset</button>
         </details>
         <details class="sync-explainer"><summary>Optional: date of birth and parent PIN</summary>

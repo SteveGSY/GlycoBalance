@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.84.0',
+    summary: 'Calc is tidier with less scrolling: the meal buttons are now your Favourite meals (rename them in Settings), the separate favourites section is gone, Repeat last meal sits in the same row, and the + Log button is smaller and hides on Calc where it is not needed. Dose maths unchanged.'
+  },
+  {
     version: '4.83.1',
     summary: 'Latest glucose and Last dose now sit neatly inside their boxes on phones and desktop, in both light and dark themes. Dose maths unchanged.'
   },

@@ -288,7 +288,7 @@ import {
 import { FORGOT_PIN_TEXT, adultPinOptedIn, hasPin, pinRequired, setAdultPinOptIn, setPin, validPin, verifyPin } from './parentlock.js';
 import { installId, verifyRecoveryCode } from './recovery.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
-import { addFavouriteMeal, clearFavouriteMeals, clinicReport, loadFavouriteMeals, repeatLastMeal, saveFavouriteMeals, todayStrip } from './top5.js';
+import { clinicReport, repeatLastMeal, todayStrip } from './top5.js';
 import { activeModeIds, clearModeProfiles, effectiveSettings, loadModeLog, loadModeProfiles, modeLogLabel, modeProfileSummary, normalizeModeProfiles, recordModeLog, saveModeLog, saveModeProfiles } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -308,7 +308,6 @@ const hadStoredStateAtLoad = hasStoredState();
 let state = loadState();
 let modeProfiles = loadModeProfiles();
 let modeLog = loadModeLog();
-let favouriteMeals = loadFavouriteMeals();
 let draftSlots = [];
 let draftCarbs = [];
 let toastTimer = null;
@@ -1160,7 +1159,7 @@ const SETTINGS_SECTION_IDS = [
 const SETTINGS_SECTION_TITLES = {
   'settings-clinical': 'Dose settings',
   'settings-ratios': 'Meal ratios & icons',
-  'settings-presets': 'Quick carb buttons',
+  'settings-presets': 'Favourite meals',
   'settings-modes': 'Period, exercise & sick days',
   'settings-appearance': 'Appearance, Pip & grown-up contact',
   'settings-dexcom': 'Dexcom',
@@ -1406,6 +1405,7 @@ async function switchTab(tab) {
     renderSettingsMenu();
   }
   currentTab = tab;
+  const bigLog = $('bigLogBtn'); if (bigLog) bigLog.hidden = tab === 'calc';
   for (const name of TABS) {
     const view = $('view-' + name);
     const btn = $('tab-' + name);
@@ -3419,38 +3419,6 @@ function setCarbsFromMeal(carbs, label) {
   resetDoseAdjustment(); recalculate();
   toast(`${label}: ${Math.round(carbs)} g carbs set — check before logging`);
 }
-function renderFavouriteMeals() {
-  const row = $('favouriteMealsRow'); if (!row) return;
-  row.replaceChildren();
-  const repeat = repeatLastMeal(state.history);
-  if (repeat) {
-    const btn = el('button', { type: 'button', className: 'chip',
-      textContent: `Repeat last meal (${repeat.carbs} g)` });
-    btn.setAttribute('aria-label', `Repeat last meal, set carbs to ${repeat.carbs} grams`);
-    btn.addEventListener('click', () => setCarbsFromMeal(repeat.carbs, 'Last meal'));
-    row.append(btn);
-  }
-  for (const meal of favouriteMeals) {
-    const wrap = el('span', { className: 'favourite-chip-wrap' });
-    const btn = el('button', { type: 'button', className: 'chip',
-      textContent: `★ ${meal.label} (${meal.carbs} g)` });
-    btn.setAttribute('aria-label', `Set carbs to ${meal.carbs} grams for ${meal.label}`);
-    btn.addEventListener('click', () => setCarbsFromMeal(meal.carbs, meal.label));
-    const remove = el('button', { type: 'button', className: 'favourite-remove', textContent: '×' });
-    remove.setAttribute('aria-label', `Remove favourite meal ${meal.label}`);
-    remove.addEventListener('click', async () => {
-      if (!(await requireDestructivePin(`Removing favourite meal ${meal.label}`))) return;
-      favouriteMeals = saveFavouriteMeals(favouriteMeals.filter((m) =>
-        !(m.label === meal.label && m.carbs === meal.carbs)));
-      renderFavouriteMeals(); toast(`Favourite removed: ${meal.label}`);
-    });
-    wrap.append(btn, remove); row.append(wrap);
-  }
-  if (!repeat && !favouriteMeals.length) {
-    row.append(el('span', { className: 'share-note',
-      textContent: 'No favourites yet. Enter carbs, name the meal, tap Save favourite.' }));
-  }
-}
 function goLogDose() {
   switchTab('calc').then(() => {
     window.scrollTo(0, 0);
@@ -3461,15 +3429,6 @@ function bindTop5() {
   $('bigLogBtn')?.addEventListener('click', goLogDose);
   $('todayLogBtn')?.addEventListener('click', goLogDose);
   $('todayViewLogBtn')?.addEventListener('click', () => switchTab('log'));
-  $('saveFavouriteMealBtn')?.addEventListener('click', () => {
-    const carbs = num($('carbsInput')?.value);
-    const name = ($('favouriteMealName')?.value || '').trim();
-    if (!name) { toast('Name the meal first, e.g. Pasta', 'error'); $('favouriteMealName')?.focus(); return; }
-    if (carbs === null || carbs <= 0) { toast('Enter the carbs for this meal first', 'error'); $('carbsInput')?.focus(); return; }
-    favouriteMeals = saveFavouriteMeals(addFavouriteMeal(favouriteMeals, name, carbs));
-    if ($('favouriteMealName')) $('favouriteMealName').value = '';
-    renderFavouriteMeals(); toast(`Favourite saved: ${name} (${Math.round(carbs)} g)`);
-  });
   $('clinicReportBtn')?.addEventListener('click', () => {
     const days = Number($('clinicReportDays')?.value || 14);
     setText('clinicReportText', clinicReport({ history: state.history,
@@ -3495,7 +3454,14 @@ function renderQuickCarbs() {
   const row = $('quickCarbsRow');
   if (!row) return;
   row.replaceChildren();
-
+  const repeat = repeatLastMeal(state.history);
+  if (repeat) {
+    const btn = el('button', { type: 'button', className: 'chip chip-repeat',
+      textContent: `↩ Last meal (${repeat.carbs} g)` });
+    btn.setAttribute('aria-label', `Repeat last meal, set carbs to ${repeat.carbs} grams`);
+    btn.addEventListener('click', () => setCarbsFromMeal(repeat.carbs, 'Last meal'));
+    row.append(btn);
+  }
   for (const preset of state.quickCarbs.filter((q)=>!/hypo|juice|tabs|glucose tablets/i.test(q.label))) {
     const btn = el('button', { type: 'button', className: 'chip' });
     btn.textContent = `+ ${preset.label} (${preset.carbs} g)`;
@@ -4761,7 +4727,7 @@ function clearLogSearch() {
 }
 
 function renderHistory() {
-  renderFavouriteMeals(); renderTodayCard();
+  renderTodayCard();
   const list = $('historyList');
   if (!list) return;
   list.replaceChildren();
@@ -8052,7 +8018,7 @@ async function clearAll() {
   if (!(await requireDestructivePin('Clearing all Pipsteady data on this phone'))) return;
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder, Pip voice choice and period/exercise/sick-day profiles, tags and notes, and favourite meals will be permanently deleted from this phone only, and setup will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder, Pip voice choice and period/exercise/sick-day profiles, tags and notes, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +
@@ -8088,8 +8054,7 @@ async function clearAll() {
   lastDexcomReading = null;
   resetDexcomComparison();
   hypoTimer=clearHypoTimer(); renderHypoTimer();
-  clearFavouriteMeals(); favouriteMeals = [];
-  clearModeProfiles(); modeProfiles = loadModeProfiles(); modeLog = {}; renderModeCard();
+    clearModeProfiles(); modeProfiles = loadModeProfiles(); modeLog = {}; renderModeCard();
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
   pendingGlookoImport = null;
@@ -9671,8 +9636,7 @@ function init() {
 
   renderSlotOptions();
   renderQuickCarbs();
-  renderFavouriteMeals();
-  renderTodayCard();
+    renderTodayCard();
   renderHypoTimer();
   renderRecheckReminder();
   scheduleServiceWorkerReminder();

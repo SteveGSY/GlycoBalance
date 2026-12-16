@@ -102,9 +102,8 @@ to be excluded.
 
 - Simple top-5 (v4.83.0): big **+ Log** button always in reach;
   **Today** quick-view card (time in range, hypos, last dose, latest
-  glucose, insulin on board); **favourite meals** and **Repeat last
-  meal** set carbs in one tap (favourites stay on this phone only,
-  never synced/shared/backed up); **clinic report** in the Log tab
+  glucose, insulin on board); **Favourite meals** (the meal buttons, rename in Settings) and
+  **Repeat last meal** set carbs in one tap; **clinic report** in the Log tab
   (7/14/30 days) to print, save as PDF or copy — nothing is sent
   anywhere. Dose maths unchanged.
 

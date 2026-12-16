@@ -1,10 +1,8 @@
 /**
  * Top-5 simple/informative helpers (Stephen, 16 Dec 2026):
- * today strip + quick view, repeat/favourite meals, clinic report.
- * Pure helpers; favourite meals are phone-only (own storage key,
- * never in state/shares/backups/sync). Dose maths untouched.
+ * today strip + quick view, repeat last meal, clinic report.
+ * Pure helpers. Dose maths untouched.
  */
-export const FAVOURITE_MEALS_KEY = 'glycobalance_favourite_meals_v1';
 const DAY = 86400000;
 const finite = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
 const live = (h) => (Array.isArray(h) ? h : []).filter((e) => e && e.deleted !== true && finite(e.timestamp) > 0);
@@ -19,37 +17,6 @@ const normReadings = (rows) => (Array.isArray(rows) ? rows : [])
   .map((r) => ({ timestamp: tsOf(r), mmol: Array.isArray(r) ? Number(r[1]) * 0.0555 : mmolOf(r) }))
   .filter((r) => r.timestamp > 0 && r.mmol >= 1 && r.mmol <= 33)
   .sort((a, b) => a.timestamp - b.timestamp);
-
-export function normalizeFavouriteMeals(list) {
-  const seen = new Set(); const out = [];
-  for (const item of Array.isArray(list) ? list : []) {
-    const carbs = Math.round(finite(item?.carbs) ?? 0);
-    const label = String(item?.label || '').trim().slice(0, 40);
-    if (!label || carbs <= 0 || carbs > 500) continue;
-    const key = `${label.toLowerCase()}|${carbs}`;
-    if (seen.has(key)) continue;
-    seen.add(key); out.push({ label, carbs });
-    if (out.length >= 8) break;
-  }
-  return out;
-}
-export function loadFavouriteMeals(storage = globalThis.localStorage) {
-  try { return normalizeFavouriteMeals(JSON.parse(storage?.getItem(FAVOURITE_MEALS_KEY) || '[]')); }
-  catch { return []; }
-}
-export function saveFavouriteMeals(list, storage = globalThis.localStorage) {
-  const clean = normalizeFavouriteMeals(list);
-  try { storage?.setItem(FAVOURITE_MEALS_KEY, JSON.stringify(clean)); } catch { /* phone-only nicety */ }
-  return clean;
-}
-export function clearFavouriteMeals(storage = globalThis.localStorage) {
-  try { storage?.removeItem(FAVOURITE_MEALS_KEY); } catch { /* ignore */ }
-}
-export function addFavouriteMeal(list, label, carbs) {
-  return normalizeFavouriteMeals([{ label, carbs }, ...normalizeFavouriteMeals(list)]);
-}
-
-/** Most recent logged meal with carbs — for one-tap repeat. */
 export function repeatLastMeal(history) {
   const dose = live(history)
     .filter((e) => (e.type === 'dose' || !e.type) && finite(e.carbs) > 0)
