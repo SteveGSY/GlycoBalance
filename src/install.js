@@ -1,5 +1,5 @@
 /**
- * Install guidance, monthly install reminder and version-update
+ * Install guidance, one-time install notice and version-update
  * decisions. Pure: no DOM, no storage — ui.js gathers the signals
  * (user agent, display mode, timestamps) and paints what this returns,
  * state.js persists the flags.
@@ -9,7 +9,7 @@
  * version.json from the same origin that served the app.
  */
 
-/** Offer install instructions again at most once every 30 days. */
+/** Legacy reminder interval, retained for saved-state compatibility. */
 export const INSTALL_REMINDER_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Dismissing the update banner snoozes it for a day. */
@@ -73,45 +73,45 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
     title: `You are using Pipsteady in ${browserName}`,
     setupText:
       `On ${deviceName} this is ${browserName}, not the ${appName}. They keep separate settings, log and sign-ins. ` +
-      `Next: add Pipsteady ${installPlace} first, open that icon, then set up there. Browser setup will not carry into the app.`, 
+      `You can set up and sync here in the browser. If you would rather use the ${appName}, add Pipsteady ${installPlace}, open that icon, then set up there instead.`, 
     syncText:
-      `This is the ${browserName} copy, not the ${appName}. They keep separate ` +
-      'settings, log, Google sign-in and Dexcom login. Signing in here will not ' +
-      `sign in the app. Add Pipsteady ${installPlace} first, open that icon, ` +
-      'then join/sign in there if that is the copy you will use.',
+      `This is the ${browserName} copy, not the ${appName}. Syncing works here, ` +
+      'but the copies keep separate settings, log, Google sign-in and Dexcom login. ' +
+      'Signing in here will not sign in the app.',
     syncWarning: {
       title: ios
-        ? 'Stop — add Pipsteady to your Home Screen first'
-        : 'Stop — install Pipsteady as an app first',
+        ? 'Using Pipsteady in Safari'
+        : 'Using Pipsteady in your browser',
       steps: ios
         ? [
             'Tap the Share button at the bottom of Safari.',
             'Tap “Add to Home Screen”, then “Add”.',
             'Open Pipsteady from the new Home Screen icon.',
-            'Sign in and set up sync there — not here in Safari.'
+            'Open Pipsteady from that icon if you want to use the app copy.'
           ]
         : platform === 'android'
           ? [
               'Tap the ⋮ menu in Chrome.',
               'Tap “Install app” (or “Add to Home screen”).',
               'Open Pipsteady from the new Home Screen icon.',
-              'Sign in and set up sync there — not here in the browser.'
+              'Open Pipsteady from that icon if you want to use the app copy.'
             ]
           : [
               'Install Pipsteady as an app from the browser menu, if offered.',
               'Open the installed Pipsteady app.',
-              'Sign in and set up sync there — not here in the browser.'
+              'Open Pipsteady from that icon if you want to use the app copy.'
             ],
       note:
-        'This browser copy keeps separate settings, log and sign-ins ' +
-        `from the ${appName}. Signing in here will not sign in the app, and ` +
-        'you would have to do it all again there.'
+        'Syncing works in this browser copy. It keeps separate settings, log and sign-ins ' +
+        `from the ${appName}, so signing in here will not sign in the app. ` +
+        'This message is shown once in this browser copy. If you keep seeing it — ' +
+        'for example in a different browser or after clearing site data — install ' +
+        `Pipsteady ${installPlace} and open it from there to stop seeing it.`
     },
     settingsText:
-      `You are using Pipsteady in ${browserName}, not the ${appName}. The two ` +
-      'copies keep separate settings, log and sign-ins, so browser setup will not ' +
-      `carry into the app. Add it ${installPlace} first, open the icon, then ` +
-      'set up and sign in there.'
+      `You are using Pipsteady in ${browserName}, not the ${appName}. Syncing works here. ` +
+      'The two copies keep separate settings, log and sign-ins, so browser setup will not ' +
+      `carry into the app. Add it ${installPlace} only if you want to use the app copy instead.`
   };
 }
 
@@ -143,7 +143,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
         'Scroll down and tap “Add to Home Screen”.',
         'Tap “Add” — Pipsteady appears as an app on your Home Screen.'
       ],
-      note: 'Then open Pipsteady from its Home Screen icon and set up/sign in there. Safari and the Home Screen app keep separate settings, log and sign-ins, so browser setup does not carry over.'
+      note: 'Syncing works in Safari too. Safari and the Home Screen app keep separate settings, log and sign-ins, so browser setup does not carry over. This install message is shown once; if you keep seeing it in another browser or after clearing site data, install Pipsteady to the Home Screen and open it from there to stop seeing it.'
     };
   }
   if (platform === 'android') {
@@ -156,7 +156,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
             'Tap “Install app” (or “Add to Home screen”).',
             'Confirm “Install” — Pipsteady appears as an app on your Home Screen.'
           ],
-      note: 'Then open Pipsteady from its Home Screen icon and set up/sign in there. The browser and installed app keep separate settings, log and sign-ins.'
+      note: 'Syncing works in the browser too. The browser and installed app keep separate settings, log and sign-ins. This install message is shown once; if you keep seeing it in another browser or after clearing site data, install Pipsteady and open the app to stop seeing it.'
     };
   }
   return {
@@ -168,7 +168,7 @@ export function installInstructions(platform, { canPrompt = false } = {}) {
           'Choose “Install Pipsteady” / “Install app” if offered.',
           'On a phone, open this page in Safari (iPhone) or Chrome (Android) and use “Add to Home Screen” / “Install app”.'
         ],
-    note: 'It also works fine in the browser, but the browser and installed app keep separate settings, log and sign-ins. Install first, then set up/sign in in the copy you will use.'
+    note: 'It works fine in the browser, including syncing, but the browser and installed app keep separate settings, log and sign-ins. This install message is shown once; if you keep seeing it in another browser or after clearing site data, install Pipsteady and open the app to stop seeing it.'
   };
 }
 
@@ -186,24 +186,12 @@ export function shouldShowFirstRunInstall({ firstRunSeenAt = null, standalone = 
 }
 
 /**
- * Monthly reminder: only when not installed, first run is over, and
- * at least 30 days have passed since the last reminder (the first-run
- * dismissal counts as that reminder, so lastRemindedAt falls back to
- * firstRunSeenAt).
+ * Install guidance is shown once. The first-run screen and the
+ * one-time Sync notice own that job; there is no monthly reminder
+ * and no repeat bar after dismissal.
  */
-export function shouldShowInstallReminder({
-  standalone = false,
-  firstRunSeenAt = null,
-  lastRemindedAt = null,
-  now = Date.now()
-} = {}) {
-  if (standalone) return false;
-  const firstRun = validTime(firstRunSeenAt);
-  if (firstRun === null) return false; // first-run screen handles this
-  const base = validTime(lastRemindedAt) ?? firstRun;
-  const at = validTime(now);
-  if (at === null) return false;
-  return at - base >= INSTALL_REMINDER_INTERVAL_MS;
+export function shouldShowInstallReminder() {
+  return false;
 }
 
 /** Parse "4.19.0" / "v4.19" into [4, 19, 0], or null if malformed. */

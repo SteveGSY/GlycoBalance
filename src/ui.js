@@ -311,7 +311,6 @@ let draftSlots = [];
 let draftCarbs = [];
 let toastTimer = null;
 let deferredInstall = null;
-let browserSyncAcknowledged = false;
 let lastSuggestion = '';
 let lastToast = { message: '', kind: 'info' };
 let currentTab = 'calc';
@@ -844,7 +843,7 @@ let pendingSyncImport = null;
 let shareReminderEntryId = null;
 let pendingShareReminderEntryId = null;
 let shareReminderTimer = null;
-// Install guidance / monthly reminder / update-banner snooze flags.
+// Install guidance / one-time notice / update-banner snooze flags.
 // Local to this browser, never exported (see state.js).
 let installState = loadInstallState();
 // Dexcom Share login: remembered on this phone only, under its own
@@ -887,7 +886,6 @@ let glucoseHistory = loadGlucoseHistory();
   }
 }
 let logSearch = { query: '', date: '', doseBand: 'any' };
-let installBarDismissedThisSession = false;
 let dataChartHours = 24;
 let dataStatsDays = 1;
 let insightsDays = 14;
@@ -5609,28 +5607,14 @@ function renderCloudSettingsReview() {
 }
 
 
-const BROWSER_GATED_SIGNIN_BUTTONS = [
-  'cloudSignInSyncBtn', 'cloudSignInBtn', 'cloudSetupBtn', 'cloudJoinBtn',
-  'cloudFoundJoinBtn', 'cloudStartNewBtn', 'cloudInviteJoinBtn'
-];
-/** Browser copy: sign-in buttons stay off until the tick box in the
- * big Sync warning is ticked. Installed app is never gated. */
-function applyBrowserSyncGate() {
-  const gated = !isInstalledApp() && !browserSyncAcknowledged;
-  for (const id of BROWSER_GATED_SIGNIN_BUTTONS) {
-    const btn = $(id);
-    if (!btn) continue;
-    if (gated) {
-      btn.disabled = true;
-      btn.setAttribute('aria-describedby', 'syncBrowserGateNote');
-    } else if (btn.getAttribute('aria-describedby') === 'syncBrowserGateNote') {
-      btn.removeAttribute('aria-describedby');
-      if (!cloudBusy && !cloudTestRunning) btn.disabled = false;
-    }
-  }
+/**
+ * Browser install notice is information only. It never disables
+ * sign-in or sync controls: using Pipsteady in a browser is a valid
+ * choice, just a separate copy from the installed app.
+ */
+function updateBrowserInstallButton() {
   const installBtn = $('syncBrowserInstallBtn');
   if (installBtn) installBtn.hidden = !(deferredInstall && !isInstalledApp());
-  return gated;
 }
 
 function renderAppContextGuidance() {
@@ -5643,7 +5627,7 @@ function renderAppContextGuidance() {
   setText('syncContextNote', guidance.syncText);
   const warning = $('syncBrowserWarning');
   if (warning) {
-    const show = Boolean(guidance.syncWarning);
+    const show = Boolean(guidance.syncWarning) && !installState.syncInstallNoticeSeenAt;
     warning.hidden = !show;
     if (show) {
       setText('syncBrowserWarningTitle', guidance.syncWarning.title);
@@ -5656,24 +5640,24 @@ function renderAppContextGuidance() {
       }
     }
   }
-  const tick = $('syncBrowserUnderstand');
-  if (tick && !tick.dataset.gateBound) {
-    tick.dataset.gateBound = '1';
-    tick.checked = browserSyncAcknowledged;
-    tick.addEventListener('change', () => {
-      browserSyncAcknowledged = tick.checked;
-      applyBrowserSyncGate();
+  const dismissBtn = $('syncBrowserDismissBtn');
+  if (dismissBtn && !dismissBtn.dataset.noticeBound) {
+    dismissBtn.dataset.noticeBound = '1';
+    dismissBtn.addEventListener('click', () => {
+      installState.syncInstallNoticeSeenAt = Date.now();
+      persistInstallState();
+      if (warning) warning.hidden = true;
     });
   }
   const installBtn = $('syncBrowserInstallBtn');
-  if (installBtn && !installBtn.dataset.gateBound) {
-    installBtn.dataset.gateBound = '1';
+  if (installBtn && !installBtn.dataset.noticeBound) {
+    installBtn.dataset.noticeBound = '1';
     installBtn.addEventListener('click', async () => {
       await promptInstall();
-      applyBrowserSyncGate();
+      updateBrowserInstallButton();
     });
   }
-  applyBrowserSyncGate();
+  updateBrowserInstallButton();
   return guidance;
 }
 
@@ -5810,7 +5794,7 @@ function renderCloudSync() {
   }
   renderInviteBanner();
   renderInvitePanel();
-  applyBrowserSyncGate();
+  updateBrowserInstallButton();
   renderFamilySyncPill();
   // Refresh Dexcom lock UI only when ownership state actually
   // changes (e.g. a sync verifies this is the main account), so a
@@ -9040,8 +9024,7 @@ function fillInstallSteps(listId, instructions) {
  * First-run install guidance. Shown once, the first time the app is
  * ever opened in a browser; never when already running installed
  * (then first run is recorded silently with nothing intrusive).
- * Dismissing counts as the monthly reminder, so the reminder bar
- * stays away for 30 days. The overlay sits below ketone guidance.
+ * Dismissing records that install guidance has been shown once. The overlay sits below ketone guidance.
  */
 function maybeShowFirstRunInstall() {
   const standalone = isInstalledApp();
@@ -9097,7 +9080,7 @@ function hideInstallOverlay() {
   )) {
     node.inert = false;
   }
-  // First-run dismissal counts as reminded: no monthly bar for 30 days.
+  // First-run dismissal records the one-time install guidance.
   const now = Date.now();
   if (!installState.firstRunSeenAt) installState.firstRunSeenAt = now;
   installState.lastRemindedAt = now;
@@ -9127,41 +9110,13 @@ async function promptInstall() {
 }
 
 /**
- * Monthly install reminder: a non-blocking bar, only when not running
- * installed and 30+ days since first run / last reminder. "Not now"
- * snoozes it another month; showing instructions also resets the
- * month (the overlay dismissal stamps lastRemindedAt).
+ * No repeat install reminder. Install guidance is shown once on
+ * first run, plus the one-time Sync notice; Settings keeps the
+ * instructions available on request.
  */
 function maybeShowInstallReminder() {
   const bar = $('installBar');
-  if (!bar) return;
-  const standalone = isInstalledApp();
-  const due = shouldShowInstallReminder({
-    standalone,
-    firstRunSeenAt: installState.firstRunSeenAt,
-    lastRemindedAt: installState.lastRemindedAt,
-    now: Date.now()
-  });
-  // A real one-tap Install offer (beforeinstallprompt) is worth
-  // showing straight away, unless dismissed this session. iOS has
-  // no such prompt, so it keeps the monthly instructions reminder.
-  const oneTap = installButtonState({
-    canPrompt: Boolean(deferredInstall),
-    standalone,
-    platform: installPlatform()
-  }).showInstallButton;
-  const show = due || (oneTap && !installBarDismissedThisSession && Boolean(installState.firstRunSeenAt));
-  bar.hidden = !show;
-  const installNow = $('installNowBtn');
-  if (installNow) installNow.hidden = !oneTap;
-  const showBtn = $('installShowBtn');
-  if (showBtn) showBtn.hidden = oneTap;
-  const text = $('installBarText');
-  if (text) {
-    text.textContent = oneTap
-      ? 'Install Pipsteady as an app — one tap, full-screen and offline, with its own Home Screen icon.'
-      : 'Pipsteady works best installed as an app — full-screen and offline, with its own Home Screen icon.';
-  }
+  if (bar) bar.hidden = true;
 }
 
 function renderInstallSettings() {
@@ -9425,9 +9380,6 @@ function bindInstallAndUpdates() {
     maybeShowInstallReminder();
   });
   $('installDismissBtn')?.addEventListener('click', () => {
-    installBarDismissedThisSession = true;
-    installState.lastRemindedAt = Date.now();
-    persistInstallState();
     const bar = $('installBar');
     if (bar) bar.hidden = true;
   });
@@ -9478,7 +9430,7 @@ function bindInstallAndUpdates() {
     e.preventDefault();
     deferredInstall = e;
     renderInstallSettings();
-    applyBrowserSyncGate();
+    updateBrowserInstallButton();
     // If the first-run overlay is already open (prompt arrived late),
     // refresh its steps so the Install button appears.
     const overlay = $('installOverlay');
@@ -9676,8 +9628,8 @@ function init() {
     }
     // First-ever open: install guidance, unless already running
     // installed or a shared-message preview needs attention first
-    // (then it waits until the next open). Otherwise the monthly
-    // install reminder, at most once every 30 days when not installed.
+    // (then it waits until the next open). There is no repeat or
+    // monthly install reminder after that.
     // Existing users acknowledge the disclaimer once on upgrade;
     // install guidance follows it, never stacked. A shared-message
     // preview takes precedence and the disclaimer queues behind it
@@ -9763,7 +9715,7 @@ function init() {
       recalculate();
       renderSyncStatus();
       // Returning to the foreground: check for a newer version and
-      // whether the monthly install reminder is due.
+      // install guidance is one-time; no repeat reminder is due.
       checkForVersionUpdate();
       flushPendingDisclaimer();
       maybeShowInstallReminder();

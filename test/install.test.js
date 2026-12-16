@@ -79,44 +79,20 @@ test('first run shows only when never seen and not installed', () => {
   assert.equal(shouldShowFirstRunInstall({ firstRunSeenAt: 'junk', standalone: false }), true);
 });
 
-test('monthly reminder: 29 days no, 30 days yes, standalone never', () => {
+test('install reminder never repeats after the one-time guidance', () => {
   const firstRunSeenAt = NOW - 40 * DAY;
-  assert.equal(
-    shouldShowInstallReminder({ standalone: false, firstRunSeenAt, lastRemindedAt: NOW - 29 * DAY, now: NOW }),
-    false
-  );
-  assert.equal(
-    shouldShowInstallReminder({ standalone: false, firstRunSeenAt, lastRemindedAt: NOW - 30 * DAY, now: NOW }),
-    true
-  );
-  assert.equal(
-    shouldShowInstallReminder({
-      standalone: false,
-      firstRunSeenAt,
-      lastRemindedAt: NOW - INSTALL_REMINDER_INTERVAL_MS + 1,
-      now: NOW
-    }),
-    false
-  );
-  // First-run dismissal counts as the reminder when none recorded since.
-  assert.equal(
-    shouldShowInstallReminder({ standalone: false, firstRunSeenAt: NOW - 29 * DAY, lastRemindedAt: null, now: NOW }),
-    false
-  );
-  assert.equal(
-    shouldShowInstallReminder({ standalone: false, firstRunSeenAt: NOW - 30 * DAY, lastRemindedAt: null, now: NOW }),
-    true
-  );
-  // Installed: never nag, however old the reminder is.
-  assert.equal(
-    shouldShowInstallReminder({ standalone: true, firstRunSeenAt, lastRemindedAt: NOW - 365 * DAY, now: NOW }),
-    false
-  );
-  // Before first run completes, the first-run screen owns it.
-  assert.equal(
-    shouldShowInstallReminder({ standalone: false, firstRunSeenAt: null, lastRemindedAt: null, now: NOW }),
-    false
-  );
+  for (const input of [
+    { standalone: false, firstRunSeenAt, lastRemindedAt: NOW - 29 * DAY, now: NOW },
+    { standalone: false, firstRunSeenAt, lastRemindedAt: NOW - 365 * DAY, now: NOW },
+    { standalone: false, firstRunSeenAt: NOW - 365 * DAY, lastRemindedAt: null, now: NOW },
+    { standalone: true, firstRunSeenAt, lastRemindedAt: NOW - 365 * DAY, now: NOW },
+    { standalone: false, firstRunSeenAt: null, lastRemindedAt: null, now: NOW }
+  ]) {
+    assert.equal(shouldShowInstallReminder(input), false);
+  }
+  const ui = read('src/ui.js');
+  assert.match(ui, /No repeat install reminder/);
+  assert.match(ui, /function maybeShowInstallReminder\(\) \{\s*const bar = \$\('installBar'\);\s*if \(bar\) bar\.hidden = true;/);
 });
 
 test('semver parse and compare', () => {
@@ -241,6 +217,7 @@ test('install state normalises and round-trips through storage', () => {
     setupCompletedAt: NOW,
     disclaimerAcknowledgedAt: NOW,
     lastRemindedAt: NOW,
+    syncInstallNoticeSeenAt: NOW,
     updateSnoozedUntil: NOW + DAY,
     lastUpdateCheckedAt: NOW
   };

@@ -50,39 +50,31 @@ test('warmer cards every screen: peach/mint/lavender gradients, rounder', () => 
 
 import { appContextGuidance } from '../src/install.js';
 
-test('Sync browser warning: big card first, plain Home Screen steps, app copy exempt', () => {
+test('Sync browser notice: shown once, sync works, never blocks sign-in', () => {
   const ios = appContextGuidance({ standalone: false, platform: 'ios' });
-  assert.match(ios.syncWarning.title, /Stop — add Pipsteady to your Home Screen first/);
+  assert.match(ios.syncWarning.title, /Using Pipsteady in Safari/);
   assert.match(ios.syncWarning.steps.join(' '), /Share button/);
   assert.match(ios.syncWarning.steps.join(' '), /Add to Home Screen/);
-  assert.match(ios.syncWarning.steps.join(' '), /Sign in and set up sync there — not here in Safari/);
-  assert.match(ios.syncWarning.note, /separate settings, log and sign-ins/);
+  assert.doesNotMatch(ios.syncWarning.steps.join(' '), /not here/);
+  assert.match(ios.syncWarning.note, /Syncing works in this browser copy/);
+  assert.match(ios.syncWarning.note, /shown once in this browser copy/);
+  assert.match(ios.syncWarning.note, /If you keep seeing it/);
+  assert.match(ios.syncWarning.note, /install Pipsteady to the Home Screen and open it from there to stop seeing it/);
   const android = appContextGuidance({ standalone: false, platform: 'android' });
   assert.match(android.syncWarning.steps.join(' '), /Install app/);
   assert.equal(appContextGuidance({ standalone: true, platform: 'ios' }).syncWarning, null);
-  // card sits at the top of Sync, before the chooser and any sign-in button
   const syncStart = html.indexOf('id="view-sync"');
   const warningAt = html.indexOf('id="syncBrowserWarning"', syncStart);
   assert.ok(warningAt > syncStart);
   assert.ok(warningAt < html.indexOf('id="syncChooserCard"', syncStart));
-  assert.ok(warningAt < html.indexOf('id="cloudSignInSyncBtn"', syncStart));
-  assert.match(css, /\.sync-browser-warning-title \{[^}]*font-size: 1\.55rem/);
-});
-
-test('browser tick-box gate: sign-in disabled until understood, Android install prompt', () => {
-  assert.match(html, /id="syncBrowserUnderstand"/);
-  assert.match(html, /I understand this browser copy is separate/);
-  assert.match(html, /id="syncBrowserInstallBtn" hidden>Install Pipsteady/);
+  assert.match(html, /id="syncBrowserDismissBtn">Got it — continue in browser/);
+  assert.doesNotMatch(html, /syncBrowserUnderstand|Tick the box above to switch on/);
   const ui = read('../src/ui.js');
-  assert.match(ui, /BROWSER_GATED_SIGNIN_BUTTONS/);
-  for (const id of ['cloudSignInSyncBtn', 'cloudSetupBtn', 'cloudJoinBtn', 'cloudInviteJoinBtn']) {
-    assert.match(ui, new RegExp(`'${id}'`));
-  }
-  assert.match(ui, /const gated = !isInstalledApp\(\) && !browserSyncAcknowledged/);
-  assert.match(ui, /browserSyncAcknowledged = tick\.checked/);
-  assert.match(ui, /installBtn\.hidden = !\(deferredInstall && !isInstalledApp\(\)\)/);
-  // gate re-applied at end of cloud render so busy-loop cannot re-enable
-  assert.match(ui, /renderInvitePanel\(\);\n  applyBrowserSyncGate\(\);/);
+  assert.match(ui, /!installState\.syncInstallNoticeSeenAt/);
+  assert.match(ui, /installState\.syncInstallNoticeSeenAt = Date\.now\(\);\s*persistInstallState\(\);/);
+  assert.doesNotMatch(ui, /BROWSER_GATED_SIGNIN_BUTTONS|applyBrowserSyncGate|browserSyncAcknowledged/);
+  assert.match(ui, /never disables\s*\* sign-in or sync controls/);
+  assert.match(css, /\.sync-browser-warning-title \{[^}]*font-size: 1\.25rem/);
 });
 
 test('no blue box around whole screens after delete/dialog focus, any tab', () => {

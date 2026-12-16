@@ -28,8 +28,8 @@ test('app context guidance: iOS Safari and Home Screen app are separate copies',
   assert.match(browser.title, /in Safari/);
   assert.match(browser.setupText, /not the Home Screen app/);
   assert.match(browser.setupText, /separate settings, log and sign-ins/);
-  assert.match(browser.setupText, /add Pipsteady to the Home Screen first/);
-  assert.match(browser.setupText, /will not carry into the app/);
+  assert.match(browser.setupText, /You can set up and sync here in the browser/);
+  assert.match(browser.setupText, /keep separate settings, log and sign-ins/);
   assert.match(browser.syncText, /Google sign-in and Dexcom login/);
 
   const app = appContextGuidance({ standalone: true, platform: 'ios' });
@@ -46,10 +46,10 @@ test('app context guidance: iOS Safari and Home Screen app are separate copies',
 test('app context guidance: Android and desktop wording stays platform-plain', () => {
   const android = appContextGuidance({ standalone: false, platform: 'android' });
   assert.match(android.setupText, /web browser, not the installed app/);
-  assert.match(android.setupText, /to the Home Screen first/);
+  assert.match(android.setupText, /You can set up and sync here in the browser/);
 
   const desktop = appContextGuidance({ standalone: false, platform: 'desktop' });
-  assert.match(desktop.setupText, /as an installed app first/);
+  assert.match(desktop.setupText, /add Pipsteady as an installed app/);
   assert.doesNotMatch(desktop.setupText, /Home Screen/);
   assert.match(desktop.setupText, /On this computer/);
 

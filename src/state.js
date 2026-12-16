@@ -531,8 +531,8 @@ export function saveTheme(theme, storage = globalThis.localStorage) {
  * Install / setup / update bookkeeping for this device: when the
  * first-run install guidance was seen, when first-use ratio setup
  * was completed (or silently grandfathered for existing users),
- * when the monthly install reminder last
- * showed, and until when the update banner is snoozed. Separate from
+ * when the one-time browser install notice was dismissed,
+ * and until when the update banner is snoozed. Separate from
  * the main state on purpose — these flags are local to this browser,
  * never travel in a backup export, and carry no health data.
  */
@@ -544,6 +544,7 @@ export function defaultInstallState() {
     setupCompletedAt: null,
     disclaimerAcknowledgedAt: null,
     lastRemindedAt: null,
+    syncInstallNoticeSeenAt: null,
     updateSnoozedUntil: null,
     lastUpdateCheckedAt: null
   };
@@ -561,6 +562,7 @@ export function normalizeInstallState(raw) {
     setupCompletedAt: time(raw.setupCompletedAt),
     disclaimerAcknowledgedAt: time(raw.disclaimerAcknowledgedAt),
     lastRemindedAt: time(raw.lastRemindedAt),
+    syncInstallNoticeSeenAt: time(raw.syncInstallNoticeSeenAt),
     updateSnoozedUntil: time(raw.updateSnoozedUntil),
     lastUpdateCheckedAt: time(raw.lastUpdateCheckedAt)
   };

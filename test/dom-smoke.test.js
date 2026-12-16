@@ -17,8 +17,14 @@ test('DOM smoke: fresh state init binds tabs and shows setup', () => {
   assert.equal(result.setupVisible, true);
   assert.match(result.context.setupTitle, /web browser/);
   assert.match(result.context.setupText, /separate settings, log and sign-ins/);
-  assert.match(result.context.setupText, /as an installed app first/);
-  assert.match(result.context.syncText, /Signing in here will not sign in the app/);
+  assert.match(result.context.setupText, /You can set up and sync here in the browser/);
+  assert.match(result.context.syncText, /Syncing works here/);
+  assert.equal(result.context.syncNoticeHiddenBefore, false);
+  assert.match(result.context.syncNoticeText, /shown once in this browser copy/);
+  assert.match(result.context.syncNoticeText, /install Pipsteady .* to stop seeing it/);
+  assert.equal(result.context.cloudSetupDisabled, false);
+  assert.equal(result.context.syncNoticeHiddenAfterDismiss, true);
+  assert.equal(result.context.syncNoticeSeenStored, true);
   assert.equal(result.dexcomPanel.connectedHidden, true);
   assert.equal(result.dexcomPanel.loginFormHidden, false);
   assert.equal(result.dexcomPanel.loginPersistentChecked, true);

@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.82.0',
+    summary:
+      'The Home Screen install message no longer takes over Sync in a browser. Syncing works in the browser copy, sign-in buttons are never switched off by the message, and the notice is shown once in that browser copy. If you keep seeing it in another browser or after clearing site data, install Pipsteady to the Home Screen and open it from there to stop seeing it. Dose maths unchanged.'
+  },
+  {
     version: '4.81.1',
     summary:
       'Sensor changes now read properly in the log and shares: “New Dexcom sensor fitted.” If Dexcom keeps refusing the sign-in, Pipsteady now prompts you to check your login details are correct and pauses automatic retries for 15 minutes so the account does not lock. Dose maths unchanged.'

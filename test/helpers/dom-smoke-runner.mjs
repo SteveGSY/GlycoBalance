@@ -231,8 +231,18 @@ if (scenario === 'child' || scenario === 'android') {
 result.context = {
   setupTitle: doc.getElementById('setupContextTitle')?.textContent,
   setupText: doc.getElementById('setupContextText')?.textContent,
-  syncText: doc.getElementById('syncContextNote')?.textContent
+  syncText: doc.getElementById('syncContextNote')?.textContent,
+  syncNoticeHiddenBefore: doc.getElementById('syncBrowserWarning')?.hidden,
+  syncNoticeText: doc.getElementById('syncBrowserWarning')?.textContent,
+  cloudSetupDisabled: doc.getElementById('cloudSetupBtn')?.disabled
 };
+doc.getElementById('syncBrowserDismissBtn')?.click();
+result.context.syncNoticeHiddenAfterDismiss = doc.getElementById('syncBrowserWarning')?.hidden;
+try {
+  result.context.syncNoticeSeenStored = Boolean(
+    JSON.parse(window.localStorage.getItem('glycobalance_install_v1'))?.syncInstallNoticeSeenAt
+  );
+} catch { result.context.syncNoticeSeenStored = false; }
 result.dexcomPanel = {
   connectedHidden: doc.getElementById('dexcomConnectedPanel')?.hidden,
   loginFormHidden: doc.getElementById('dexcomLoginForm')?.hidden,

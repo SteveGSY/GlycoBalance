@@ -262,16 +262,17 @@ to be excluded.
   where available). If it is already running installed, no install
   guidance is shown. Setup, Sync and Settings say which copy is in
   use: on iPhone/iPad, Safari and the Home Screen app keep separate
-  settings, log, Google sign-in and Dexcom login, so the recommended
-  order is add to Home Screen first, open that icon, then set up and
-  sign in there. Browser setup/sign-in does not carry into the app.
+  settings, log, Google sign-in and Dexcom login. Syncing works in
+  the browser; installing is optional if the app copy is preferred.
+  Browser setup/sign-in does not carry into the app.
   Removing and re-adding the Home Screen app can delete that copy's
   local data and ask for Google sign-in again; that is normal iOS
-  behaviour. Afterwards, if it is still not running as an
-  installed app, a non-blocking reminder offers the install
-  instructions again at most once every 30 days ("Not now" snoozes it
-  another month); running installed silences it for good. Settings →
-  Install as an app always has the steps for the current device.
+  behaviour. Install guidance is shown once, with a one-time Sync
+  notice in a browser copy and no monthly reminder; dismissing it is
+  remembered in that browser copy. If it keeps appearing in another
+  browser or after clearing site data, installing Pipsteady and
+  opening the app stops it. Settings → Install as an app always has
+  the steps for the current device.
 - Four tabs — Calculator, Logbook, Sync, Settings. Every fresh
   opening starts at the top of the Calculator, never restored to a
   previous tab or scroll position (a message shared into the app
@@ -607,13 +608,14 @@ recorded silently for them.
   neither covers ketone guidance.
 
 ## Installing and updates
-First open in a browser shows install guidance for that phone (see
-above); the monthly reminder and Settings → Install as an app cover
-later. Installing is optional — the calculator works in the browser —
-but the installed app is full-screen and reliably offline. Install
-first and set up/sign in in the installed copy if that is the copy
-that will be used, because browser and installed-app storage and
-sign-ins are separate.
+First open in a browser shows install guidance once for that phone
+(see above), and Sync shows its browser-copy notice once; there is
+no monthly reminder. Installing is optional — the calculator and
+syncing work in the browser — but the installed app is full-screen
+and reliably offline. Browser and installed-app storage and
+sign-ins are separate, so set up/sign in in the copy that will be
+used. If the message keeps appearing in another browser or after
+clearing site data, install Pipsteady and open the app to stop it.
 
 App code (HTML/JS/CSS) is network-first with a cache fallback, so an online
 load always runs the newest version as one consistent set, and the cache
