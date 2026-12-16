@@ -371,3 +371,59 @@ export function weekdayHourHeatmap(readings, { minCount = 6 } = {}) {
     })
   );
 }
+
+/**
+ * Meal-ratio pattern guidance, by logged meal window. Observations
+ * only: it never suggests a new ratio and never changes settings.
+ * A flag means the repeated pattern is worth discussing with the
+ * diabetes team (ratio, timing, carb counting and activity can all
+ * look alike). Needs at least five comparable meals in a window.
+ */
+export function mealRatioGuidance(readings, carbEvents, { minMeals = 5 } = {}) {
+  const rows = normalizeReadings(readings);
+  const groups = new Map();
+  const events = (Array.isArray(carbEvents) ? carbEvents : [])
+    .filter((e) => e && Number.isFinite(e.timestamp) && Number(e.carbs) >= 10)
+    .sort((a, b) => a.timestamp - b.timestamp);
+  let lastCountedAt = -Infinity;
+  for (const event of events) {
+    if (event.timestamp - lastCountedAt < 60 * MINUTE) continue;
+    let baseline = null, peak = null, atTwoHours = null, lowestAfter = null;
+    for (const row of rows) {
+      const offset = row.timestamp - event.timestamp;
+      if (offset >= -15 * MINUTE && offset <= 10 * MINUTE) {
+        if (!baseline || Math.abs(offset) < Math.abs(baseline.timestamp - event.timestamp)) baseline = row;
+      } else if (offset >= 30 * MINUTE && offset <= 240 * MINUTE) {
+        if (offset <= 180 * MINUTE && (!peak || row.mmol > peak.mmol)) peak = row;
+        if (!lowestAfter || row.mmol < lowestAfter.mmol) lowestAfter = row;
+        if (offset >= 105 * MINUTE && offset <= 135 * MINUTE &&
+            (!atTwoHours || Math.abs(offset - 120 * MINUTE) < Math.abs(atTwoHours.timestamp - event.timestamp - 120 * MINUTE))) atTwoHours = row;
+      }
+    }
+    if (!baseline || !peak || !atTwoHours) continue;
+    lastCountedAt = event.timestamp;
+    const label = typeof event.window === 'string' && event.window.trim() ? event.window.trim() : 'Meals';
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push({ baseline: baseline.mmol, peak: peak.mmol,
+      twoHour: atTwoHours.mmol, lowAfter: lowestAfter ? lowestAfter.mmol : null, carbs: Number(event.carbs) });
+  }
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const out = [];
+  for (const [label, meals] of groups) {
+    if (meals.length < minMeals) continue;
+    const highTwo = meals.filter((m) => m.twoHour > TARGET_HIGH_MMOL).length;
+    const lowAfter = meals.filter((m) => m.lowAfter !== null && m.lowAfter < TARGET_LOW_MMOL).length;
+    const highPct = Math.round((highTwo / meals.length) * 100);
+    const lowPct = Math.round((lowAfter / meals.length) * 100);
+    let flag = 'no-clear-pattern';
+    if (lowPct >= 30 && highPct >= 40) flag = 'mixed';
+    else if (lowPct >= 30) flag = 'often-low-after';
+    else if (highPct >= 50) flag = 'often-high-at-two-hours';
+    out.push({ label, meals: meals.length, meanCarbs: mean(meals.map((m) => m.carbs)),
+      meanBaselineMmol: mean(meals.map((m) => m.baseline)),
+      meanPeakMmol: mean(meals.map((m) => m.peak)),
+      meanTwoHourMmol: mean(meals.map((m) => m.twoHour)),
+      highAtTwoHoursPercent: highPct, lowAfterPercent: lowPct, flag });
+  }
+  return out.sort((a, b) => b.meals - a.meals);
+}

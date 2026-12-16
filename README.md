@@ -523,9 +523,7 @@ a bigger-than-lag difference prompts checking for a typo/wrong
 entry, washing hands and repeating the finger-prick, and confirming
 the manual number before a dose log, after which manual still wins.
 Logged checks keep the comparison note in the log entry, sync with
-family sync, and build an accuracy history on Data/Insights
-(averages, within 0.8 mmol/L / 15%, weekly change; stale readings
-over 15 minutes excluded from averages). Get from Dexcom alone is
+family sync. Get from Dexcom alone is
 taken as-is with no comparison forced; editing that value switches
 to manual and compares against the original Dexcom reading.
 Optionally (off by default), family shares

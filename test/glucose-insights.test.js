@@ -8,6 +8,7 @@ import {
   hourlyStats,
   hypoEpisodeDetails,
   insulinCarbSummary,
+  mealRatioGuidance,
   percentile,
   postMealRise,
   timeBlockStats,
@@ -215,4 +216,14 @@ test('90 days of readings analyse quickly and completely', () => {
   assert.equal(overlay.length, 14);
   assert.ok(heat.flat().some((c) => c.meanMmol !== null));
   assert.ok(weeks.length >= 12);
+});
+
+test('meal ratio guidance flags repeated patterns, needs five meals', () => {
+  const rows=[];const events=[];
+  for(let d=1;d<=6;d++){const base=at(2026,0,d,8);events.push({timestamp:base.getTime(),carbs:50,window:'Breakfast'});
+    rows.push(reading(base,6),reading(at(2026,0,d,9),12),reading(at(2026,0,d,10),11),reading(at(2026,0,d,11),8));}
+  const guide=mealRatioGuidance(rows,events);
+  assert.equal(guide.length,1);assert.equal(guide[0].flag,'often-high-at-two-hours');
+  assert.equal(guide[0].highAtTwoHoursPercent,100);
+  assert.equal(mealRatioGuidance(rows,events.slice(0,4)).length,0);
 });

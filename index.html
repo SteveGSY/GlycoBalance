@@ -72,7 +72,7 @@
         <div class="status-line">
           <button type="button" class="local-pill family-sync-pill" id="familySyncPill" aria-label="Family sync status. Open the Sync tab.">
             <span class="local-dot" id="familySyncDot"></span>
-            <span id="familySyncText">This phone only · family sync off</span>
+            <span id="familySyncText">This device only · family sync off</span>
           </button>
           <button type="button" class="local-pill update-status-pill" id="updateStatusPill" aria-label="Checking for updates">
             <span class="local-dot" id="updateStatusDot"></span>
@@ -300,7 +300,7 @@
             <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
           </div>
           <div class="iob-chart" id="iobChart" role="img" aria-label="Chart of insulin units fading to zero"></div>
-          <div class="iob-chart-labels" id="iobChartLabels"><span id="iobChartNow">Now</span><span id="iobChartGone">Gone —</span></div>
+          <p class="chart-scrub-readout iob-scrub-readout" id="iobChartReadout" role="status">Drag across the insulin chart to see units left at a time.</p><div class="iob-chart-labels" id="iobChartLabels"><span id="iobChartNow">Now</span><span id="iobChartGone">Gone —</span></div>
           <div class="iob-meta" id="iobMeta">—</div>
           <p class="iob-stacking-warning" id="iobStackingWarning" role="status" hidden></p>
           <details class="iob-details" id="iobDetails" hidden>
@@ -481,7 +481,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.73.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.73.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.74.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.74.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -527,21 +527,13 @@
         <p class="share-note" id="dataStatsCoverage" role="status"></p>
                 <details class="data-help" id="dataStatsHelp">
           <summary>What do these mean?</summary>
-          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0. That is general guidance only. It is not your personal target. Check yours with your diabetes team.</p>
-          <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time.</p>
-          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average. Lower is steadier. Under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period actually has readings; low cover makes every other statistic less reliable.</p>
-          <p><strong>Low-glucose episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
+          <p><strong>Time in range:</strong> readings between 3.9 and 10.0 mmol/L. <strong>Estimated HbA1c (GMI):</strong> from average glucose, not a lab test. <strong>CV:</strong> lower is steadier. Low sensor cover makes figures less reliable. Agree personal targets with your diabetes team.</p>
         </details>
         <div class="data-stats" id="dataStats"></div>
-        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated long-term glucose (HbA1c/GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept for 90 days, syncs encrypted with your family when Google family sync is on, and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
+        <p class="share-note" id="dataStatsNote">In range is 3.9–10.0 mmol/L. Estimated HbA1c is never used for doses.</p>
         <div id="dataInsights"></div>
       </div>
 
-      <div class="card" id="dataAccuracyCard">
-        <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
-        <p class="share-note">When you type a finger-prick glucose and log it, Pipsteady compares it with Dexcom and keeps the note in your log. Your finger-prick always overrides Dexcom for the dose. Dexcom-only readings are taken as they are — no comparison is forced. Stale Dexcom readings over 15 minutes old are listed but left out of the averages.</p>
-        <div id="dataAccuracy"></div>
-      </div>
 
       <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
@@ -557,7 +549,7 @@
     <section id="view-insights" class="view" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
       <div class="card">
         <div class="card-title"><span>Glucose insights</span></div>
-        <p class="observations-note lead-note"><strong class="lead-heading">Observations, not advice</strong>Patterns come from your saved Dexcom and imported Glooko readings. They stay on this phone. Insights describe what the data shows. They are not medical advice. They never change dose calculations. Discuss patterns with your diabetes team.</p>
+        <p class="observations-note lead-note"><strong class="lead-heading">Observations, not advice</strong>Patterns come from your saved Dexcom and imported Glooko readings. Insights describe what the data shows. They are not medical advice. They never change dose calculations. Discuss patterns with your diabetes team.</p>
         <div class="segmented segmented-4" role="group" aria-label="Insights period">
           <button type="button" class="seg-btn" data-insights-days="7" aria-pressed="false">7 days</button>
           <button type="button" class="seg-btn" data-insights-days="14" aria-pressed="true">14 days</button>
@@ -573,16 +565,11 @@
         <div id="insightsPatterns"></div>
       </div>
 
-      <div class="card" id="insightsAccuracyCard">
-        <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
-        <p class="share-note">Logged finger-prick checks compared with Dexcom in the selected period, using the Dexcom 20/20 reliable range (within 20% at or above 3.9 mmol/L, within 1.1 mmol/L below) and about 4 minutes average sensor lag. Observations only — not a medical judgement and never used in dose calculations.</p>
-        <div id="insightsAccuracy"></div>
-      </div>
 
       <div class="card insights-detail-card" id="insightsAgpCard">
         <div class="card-title"><span>Typical day pattern (AGP)</span></div>
         <p class="share-note">How to read this: the dark line is your typical (median) glucose at each time of day. The inner band is where the middle half of readings fell; the outer band covers most readings. The green band is the 3.9–10.0 mmol/L target range. A wide band means that time of day varies a lot.</p>
-        <div class="data-chart" id="insightsAgp" role="img" aria-label="Typical day pattern chart"></div>
+        <div class="data-chart" id="insightsAgp" role="img" aria-label="Typical day pattern chart. Drag across it to inspect times."></div><p class="chart-scrub-readout" id="insightsAgpReadout" role="status">Drag across the chart to see a time of day.</p>
         <p class="data-legend"><span class="legend-swatch legend-median"></span> Median
           <span class="legend-swatch legend-iqr"></span> Middle half (25–75%)
           <span class="legend-swatch legend-outer"></span> Most readings (10–90%)</p>
@@ -590,17 +577,25 @@
 
       <div class="card insights-detail-card" id="insightsDayCard">
         <div class="card-title"><span>Day by day</span></div>
-        <p class="share-note">Each bar is one day: red below 3.9, green in range 3.9–10.0, blue above 10.0 mmol/L. Tap or hover a bar for its date and time in range.</p>
-        <div class="data-chart" id="insightsDayBars" role="img" aria-label="Day by day time in range chart"></div>
+        <p class="share-note">Each bar is one day. Drag across the bars to read it.</p>
+        <div class="data-chart" id="insightsDayBars" role="img" aria-label="Day by day time in range chart. Drag across it to inspect days."></div><p class="chart-scrub-readout" id="insightsDayBarsReadout" role="status">Drag across the bars to see a day.</p>
         <p class="share-note">Below, every day's trace laid over 24 hours (most recent 14 days with data). The bold line is the latest day.</p>
-        <div class="data-chart" id="insightsOverlay" role="img" aria-label="Daily glucose overlay chart"></div>
+        <div class="data-chart" id="insightsOverlay" role="img" aria-label="Daily glucose overlay chart. Drag across it to inspect times."></div><p class="chart-scrub-readout" id="insightsOverlayReadout" role="status">Drag across the chart to see a time of day.</p>
       </div>
 
       <div class="card insights-detail-card" id="insightsPatternsCard">
         <div class="card-title"><span>Patterns by time</span></div>
         <div id="insightsBlocks"></div>
-        <p class="share-note">Weekday and hour chart: average glucose by weekday and hour. Greener is closer to target, red is low, blue is high; blank means not enough data. Hours run midnight to 11pm across the top.</p>
+        <p class="share-note">Average glucose by weekday and hour. Drag or tap a square to read it.</p>
+        <p class="pattern-key" aria-label="Key to patterns by time colours"><strong>Key:</strong>
+          <span><i class="heat-low"></i>Low, under 3.9</span>
+          <span><i class="heat-good"></i>Good, 3.9–7.0</span>
+          <span><i class="heat-ok"></i>In range, 7.1–10.0</span>
+          <span><i class="heat-high"></i>High, 10.1–13.9</span>
+          <span><i class="heat-very-high"></i>Very high, over 13.9</span>
+          <span><i class="heat-none"></i>Not enough data</span></p>
         <div class="insights-heatmap-wrap" id="insightsHeatmap"></div>
+        <p class="chart-scrub-readout" id="insightsHeatmapReadout" role="status">Drag or tap a square to see its weekday, hour and average.</p>
       </div>
 
       <div class="card insights-detail-card" id="insightsHyposCard">
@@ -683,43 +678,26 @@
         <label class="sync-browser-understand"><input type="checkbox" id="syncBrowserUnderstand" /> <span>I understand this browser copy is separate from the Home Screen app — signing in here will not sign in the app.</span></label>
         <p class="sync-browser-gate-note" id="syncBrowserGateNote">Tick the box above to switch on the sign-in buttons below.</p>
       </div>
-      <div class="card data-safety-card" id="syncDataSafetyCard">
-        <div class="card-title"><span>How safe is your data?</span></div>
-        <p class="share-note">Plain and simple. Your family's health data belongs to your family.</p>
-        <details class="sync-explainer"><summary>How safe is it? Tap to read</summary><ul class="data-safety-list">
-            <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
-            <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
-            <li><strong>Family sync is locked.</strong> If you switch it on, the file sits in the family owner's own Google Drive, scrambled with your family passphrase before it leaves the phone. Google cannot read it.</li>
-            <li><strong>Only the sync file.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
-            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked file, never in backups or exports.</li>
-            <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
-            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
-          </ul></details>
-        <p class="share-note">UK GDPR in plain English, including your rights and the ICO, is on the privacy page. It is an explanation, not legal advice.</p>
-        <a class="privacy-row" href="privacy.html"><span>Read the full privacy page</span><span aria-hidden="true">›</span></a>
-      </div>
-
       <div class="card" id="syncChooserCard">
         <div class="card-title"><span>How do you want to share?</span></div>
         <p class="share-note">Pick one. Only that way is shown. The other way stays in Settings → Backup sharing.</p>
         <div class="sync-chooser">
           <button type="button" class="sync-choice" id="syncChoiceCloud" aria-pressed="false">
-            <span class="sync-choice-title">☑ Google — automatic <span class="recommended-badge">Recommended</span></span>
+            <span class="sync-choice-title">Google — automatic <span class="recommended-badge">Recommended</span></span>
             <span class="sync-choice-sub">Family phones update by themselves.</span>
           </button>
           <button type="button" class="sync-choice" id="syncChoiceMessage" aria-pressed="false">
-            <span class="sync-choice-title">☑ WhatsApp — send it yourself</span>
+            <span class="sync-choice-title">WhatsApp — send it yourself</span>
             <span class="sync-choice-sub">Send each update as a message.</span>
           </button>
           <button type="button" class="sync-choice" id="syncChoicePhone" aria-pressed="false">
-            <span class="sync-choice-title">☑ This phone only</span>
+            <span class="sync-choice-title">This device only</span>
             <span class="sync-choice-sub">No sharing. Everything stays here.</span>
           </button>
         </div>
         <button type="button" class="btn-secondary" id="syncBackupSettingsBtn">Backup sharing option (Settings)</button>
         <p class="sync-times" id="syncTimestamps"></p>
-        <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what sharing sends</span><span aria-hidden="true">›</span></a>
-      </div>
+              </div>
 
       <div class="card" id="cloudSyncCard">
         <div class="card-title">
@@ -910,7 +888,7 @@
       </div>
 
       <div class="card" id="phoneOnlyCard" hidden>
-        <div class="card-title"><span>This phone only</span></div>
+        <div class="card-title"><span>This device only</span></div>
         <p class="share-note">Nothing is shared. Your log and settings stay on this phone and work offline.</p>
         <p class="share-note">Want family sharing later? Pick Google or WhatsApp above. The backup option is in Settings → Backup sharing.</p>
       </div>
@@ -980,6 +958,23 @@
         </div>
       </div>
     </section>
+
+      <div class="card data-safety-card" id="syncDataSafetyCard">
+        <div class="card-title"><span>Data safety and disclaimer</span></div>
+        <p class="share-note">Guidance only — not a medical device. Always check settings and dosages yourself.</p>
+        <p class="share-note">Plain and simple. Your family's health data belongs to your family.</p>
+        <details class="sync-explainer"><summary>How safe is it? Tap to read</summary><ul class="data-safety-list">
+            <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
+            <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the file sits in the family owner's own Google Drive, scrambled with your family passphrase before it leaves the phone. Google cannot read it.</li>
+            <li><strong>Only the sync file.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked file, never in backups or exports.</li>
+            <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+          </ul></details>
+        <p class="share-note">UK GDPR in plain English, including your rights and the ICO, is on the privacy page. It is an explanation, not legal advice.</p>
+        <a class="privacy-row" href="privacy.html"><span>Read the full privacy page</span><span aria-hidden="true">›</span></a>
+      </div>
 
     <!-- Settings --------------------------------------------------------- -->
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
@@ -1392,7 +1387,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.73.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.74.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1400,7 +1395,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.73.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.74.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

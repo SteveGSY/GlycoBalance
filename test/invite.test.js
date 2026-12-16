@@ -218,7 +218,7 @@ test('invite: UI wiring — owner panel, banner, paste code, launch', () => {
 test('header pill: family sync state at a glance, tap opens Sync', () => {
   const now = Date.UTC(2026, 11, 15, 20, 0, 0);
   assert.deepEqual(familySyncStatusText({ now }),
-    { tone: 'off', text: 'This phone only · family sync off' });
+    { tone: 'off', text: 'This device only · family sync off' });
   assert.equal(familySyncStatusText({
     cloudEnabled: true, lastSyncedAt: now - 30000, now
   }).text, 'Family sync on · synced just now');

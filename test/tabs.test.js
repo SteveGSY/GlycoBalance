@@ -125,10 +125,25 @@ test('insights tables cannot overflow their card on a narrow phone', () => {
   assert.match(css, /\.insights-table \.insights-cell-label \{ white-space: normal;/);
   // Compact headers and unit-free numeric cells keep columns narrow;
   // units are explained in the note under each table instead.
-  assert.match(ui, /\['Time', 'Avg', 'In', 'Below', 'Above'\]/);
+  assert.match(ui, /\['Time', 'Average', 'In range', 'Below', 'Above'\]/);
   assert.match(ui, /\['Week from', 'In range', 'Average', 'Est. HbA1c', 'Days'\]/);
   assert.ok(!ui.includes("`${block.stats.meanMmol.toFixed(1)} mmol/L`"), 'no unit in block average cell');
   // Heatmap fits the card too: no minimum width forcing sideways scroll.
   assert.match(css, /\.insights-heatmap \{[^}]*table-layout: fixed;/s);
   assert.ok(!/\.insights-heatmap \{[^}]*min-width/s.test(css), 'heatmap has no min-width');
+});
+
+test('v4.74 scrub all charts, patterns key, shorter summary, sync order', () => {
+  for (const id of ['dataChartReadout','insightsAgpReadout','insightsDayBarsReadout','insightsOverlayReadout','insightsHeatmapReadout','iobChartReadout'])
+    assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(ui, /attachGenericScrub\(container,'insightsAgpReadout'/);
+  assert.match(ui, /attachGenericScrub\(container,'insightsOverlayReadout'/);
+  assert.match(ui, /attachGenericScrub\(container,'insightsDayBarsReadout'/);
+  assert.match(ui, /attachGenericScrub\(chart,'iobChartReadout'/);
+  assert.match(html, /Key:<\/strong>/);
+  assert.match(html, /Low, under 3\.9/);
+  assert.ok(!html.includes('dataAccuracyCard') && !html.includes('insightsAccuracyCard'));
+  assert.ok(html.indexOf('syncChooserCard') < html.indexOf('syncDataSafetyCard'));
+  assert.ok(html.indexOf('messageSyncCard') < html.indexOf('syncDataSafetyCard'));
+  assert.match(html, /Data safety and disclaimer/);
 });

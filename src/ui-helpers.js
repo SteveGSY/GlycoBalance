@@ -308,7 +308,7 @@ export function familySyncStatusText({
       text: when ? `Shared with family · ${when}` : 'Shared with family'
     };
   }
-  return { tone: 'off', text: 'This phone only · family sync off' };
+  return { tone: 'off', text: 'This device only · family sync off' };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -584,6 +584,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.74.0',
+    summary:
+      'Every chart can now be scrubbed with a finger or mouse: Data, typical day, day by day, daily overlay, patterns by time and insulin on board all show the value at that point. Patterns by time has a clear colour key and tidier headings. Glucose summary is shorter. The finger-prick versus Dexcom accuracy cards are gone from Data and Insights; the comparison still shows on Calc and in the Log. Insights now checks meal patterns by meal time and flags repeated highs or lows worth discussing with your diabetes team; it never changes ratios. On Sync, sharing settings are at the top and data safety and disclaimer are below them. Dose maths unchanged.'
+  },
   {
     version: '4.73.0',
     summary:

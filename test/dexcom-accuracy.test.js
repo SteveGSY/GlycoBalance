@@ -169,11 +169,11 @@ test('accuracy UI: source tracking, manual wins, confirm step, history cards', (
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
   for (const id of ['dexcomCompare', 'dexcomCompareBadge', 'dexcomCompareMain',
-    'dexcomCompareDetail', 'dexcomCompareWarning', 'dataAccuracy', 'insightsAccuracy']) {
+    'dexcomCompareDetail', 'dexcomCompareWarning']) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
   assert.match(html, /finger-prick always overrides Dexcom for the dose/);
-  assert.match(html, /Get from Dexcom on its own does not create a check|Dexcom-only readings are taken as they are/);
+  assert.ok(!html.includes('id="dataAccuracyCard"')); assert.ok(!html.includes('id="insightsAccuracyCard"'));
   // Dexcom-filled: source dexcom, comparison reset, value taken as-is.
   assert.match(ui, /resetDexcomComparison\(\);\s*\n\s*glucoseSource = 'dexcom';\s*\n\s*\$\('bgInput'\)\.value = reading\.mmolText;/);
   // Editing away switches to manual and compares to original reading.
@@ -195,8 +195,6 @@ test('accuracy UI: source tracking, manual wins, confirm step, history cards', (
   assert.match(ui, /Tell a grown-up/);
   // Log + accuracy history rendering.
   assert.match(ui, /log-dexcom-check/);
-  assert.match(ui, /renderDataAccuracy\(\)/);
-  assert.match(ui, /renderInsightsAccuracy\(start, end\)/);
   assert.match(css, /\.dexcom-compare\.is-large/);
   assert.match(css, /\.dexcom-compare\[hidden\]\{display:none!important\}/);
 });

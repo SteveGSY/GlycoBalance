@@ -182,7 +182,6 @@ import {
   buildDexcomComparison,
   comparisonBand,
   comparisonBandText,
-  dexcomAccuracySummary,
   dexcomComparisonFromEntry,
   dexcomComparisonNote
 } from './dexcom-accuracy.js';
@@ -212,6 +211,7 @@ import {
   hypoEpisodeDetails,
   insulinCarbSummary,
   logEventsInWindow,
+  mealRatioGuidance,
   postMealRise,
   timeBlockStats,
   weekdayHourHeatmap,
@@ -2436,6 +2436,29 @@ function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
   svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) show(e.clientX); });
 }
 
+function attachGenericScrub(container, readoutId, { width, left, right, top, bottom, onFraction }) {
+  const readout = $(readoutId); const svg = container?.querySelector('svg');
+  if (!readout || !svg) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const group = document.createElementNS(ns, 'g'); group.setAttribute('class','chart-scrub'); group.hidden = true;
+  const line = document.createElementNS(ns, 'line'); line.setAttribute('class','chart-scrub-line');
+  line.setAttribute('y1', top); line.setAttribute('y2', bottom);
+  const dot = document.createElementNS(ns, 'circle'); dot.setAttribute('class','chart-scrub-dot'); dot.setAttribute('r','6');
+  group.append(line, dot); svg.append(group);
+  const show = (clientX) => {
+    const rect = svg.getBoundingClientRect(); if (!rect.width) return;
+    const x = Math.min(width-right, Math.max(left, ((clientX-rect.left)/rect.width)*width));
+    const fraction = (x-left)/(width-left-right);
+    const result = onFraction(fraction); if (!result) return;
+    group.hidden = false;
+    const sx = result.x ?? x; line.setAttribute('x1',sx); line.setAttribute('x2',sx);
+    dot.setAttribute('cx',sx); dot.setAttribute('cy',result.y ?? top+10);
+    readout.textContent = result.text;
+  };
+  svg.addEventListener('pointerdown', e=>{svg.setPointerCapture?.(e.pointerId);show(e.clientX);});
+  svg.addEventListener('pointermove', e=>{if(e.pointerType==='mouse'||e.buttons)show(e.clientX);});
+}
+
 function renderDataChart() {
   const container = $('dataChart');
   if (!container) return;
@@ -2613,7 +2636,7 @@ function renderDataStats() {
     statCard('Highest', stats.highestMmol.toFixed(1), 'mmol/L')
   );
   const notes = [];
-  notes.push(`Estimated HbA1c (GMI) ${Math.round(stats.gmiMmolMol)} mmol/mol (${stats.gmiPercent.toFixed(1)}%) from average glucose ${stats.meanMmol.toFixed(1)} mmol/L with sensor readings cover ${pctText(stats.activePercent)}. ${reliability.text}`);
+  notes.push(`Sensor cover ${pctText(stats.activePercent)}. ${reliability.text}`);
   const hypos = hypoEpisodes(rows);
   const hypoMinutes = hypos.reduce((sum, e) => sum + e.minutes, 0);
   notes.push(hypos.length
@@ -2631,102 +2654,10 @@ function renderDataStats() {
   if (averages) {
     notes.push(`From your log: about ${averages.unitsPerDay.toFixed(1)} units of insulin and ${Math.round(averages.carbsPerDay)} g of carbs per day (${averages.entries} entries).`);
   }
-  const logEstimate = logbookGlucoseEstimate(state.history, start, now);
-  if (logEstimate) {
-    notes.push(`Logged glucose values alone would suggest about ${Math.round(logEstimate.gmiMmolMol)} mmol/mol (${logEstimate.gmiPercent.toFixed(1)}%) from ${logEstimate.count} readings — treat with caution, logged readings are often pre-meal and biased, so the CGM estimate above is the headline.`);
-  }
   const list = el('ul', { className: 'data-insights' });
   for (const note of notes) list.append(el('li', { textContent: note }));
   insights.replaceChildren(list);
 }
-
-function renderAccuracyInto(node, summary, periodLabel) {
-  if (!node) return;
-  node.replaceChildren();
-  if (!summary.totalChecks) {
-    node.append(el('p', {
-      className: 'share-note',
-      textContent: `No finger-prick vs Dexcom checks logged ${periodLabel} yet. ` +
-        'Type a finger-prick glucose on Calc and log it — the comparison note will appear here and in the Log. ' +
-        'Get from Dexcom on its own does not create a check.'
-    }));
-    return;
-  }
-  if (!summary.count) {
-    node.append(el('p', {
-      className: 'share-note',
-      textContent: `${summary.staleCount} check${summary.staleCount === 1 ? '' : 's'} ${periodLabel}, ` +
-        'but every Dexcom reading was over 15 minutes old, so no accuracy average is shown.'
-    }));
-  } else {
-    const stats = el('div', { className: 'data-stats' });
-    stats.append(
-      statCard('Checks', String(summary.count), periodLabel),
-      statCard('Average difference', `${summary.meanAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L, size only'),
-      statCard('Typical difference', `${summary.medianAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L median'),
-      statCard('Dexcom bias', `${summary.meanDifferenceMmol > 0 ? '+' : ''}${summary.meanDifferenceMmol.toFixed(2)}`, 'mmol/L vs finger-prick'),
-      statCard('Within 20/20', `${summary.withinReliablePercent}%`, 'reliable range'),
-      statCard('Check sensor', String(summary.largeCount), 'outside 20/20 range')
-    );
-    node.append(stats);
-    node.append(el('p', {
-      className: 'share-note',
-      textContent: `Average percentage difference ${summary.meanAbsoluteDifferencePercent.toFixed(1)}%. ` +
-        (summary.staleCount
-          ? `${summary.staleCount} stale check${summary.staleCount === 1 ? '' : 's'} over 15 minutes old left out of averages. `
-          : '') +
-        'These are observed differences only — sensor lag, trend, finger-prick variation and timing all affect them.'
-    }));
-  }
-  if (summary.weekly.length > 1) {
-    const table = el('table', { className: 'accuracy-weekly' });
-    const head = el('tr', {}, [
-      el('th', { textContent: 'Week ending' }),
-      el('th', { textContent: 'Checks' }),
-      el('th', { textContent: 'Average difference' }),
-      el('th', { textContent: 'Dexcom bias' }),
-      el('th', { textContent: 'Check sensor' })
-    ]);
-    table.append(head);
-    for (const week of summary.weekly) {
-      table.append(el('tr', {}, [
-        el('td', { textContent: fmtDate(week.end) }),
-        el('td', { textContent: String(week.count) }),
-        el('td', { textContent: `${week.meanAbsoluteDifferenceMmol.toFixed(2)} mmol/L` }),
-        el('td', { textContent: `${week.meanDifferenceMmol > 0 ? '+' : ''}${week.meanDifferenceMmol.toFixed(2)} mmol/L` }),
-        el('td', { textContent: String(week.largeCount) })
-      ]));
-    }
-    node.append(el('p', {
-      className: 'share-note',
-      textContent: 'Change over time (rolling 7-day periods; Pipsteady does not know when a sensor was started):'
-    }), table);
-  }
-  const list = el('ul', { className: 'accuracy-list' });
-  for (const row of summary.latest) {
-    list.append(el('li', {
-      textContent: `${fmtDateTime(row.entry.timestamp)} — ${dexcomComparisonNote(row.check, { includeDate: true })}`
-    }));
-  }
-  node.append(el('p', { className: 'share-note', textContent: 'Latest checks:' }), list);
-}
-
-function renderDataAccuracy() {
-  renderAccuracyInto(
-    $('dataAccuracy'),
-    dexcomAccuracySummary(state.history),
-    'in your log'
-  );
-}
-
-function renderInsightsAccuracy(start, end) {
-  renderAccuracyInto(
-    $('insightsAccuracy'),
-    dexcomAccuracySummary(state.history, { start, end }),
-    `in the last ${insightsDays} days`
-  );
-}
-
 
 function glucoseHistoryNote() {
   return cloudState.enabled
@@ -2757,7 +2688,6 @@ function renderDataTab() {
       : 'No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. The chart below is an example only. ' + glucoseHistoryNote() + ' History builds up as you use it.';
   }
   renderDataCurrent();
-  renderDataAccuracy();
   if (hasData) {
     renderDataChart();
     renderDataStats();
@@ -3053,6 +2983,11 @@ function renderInsightsAgp(rows) {
   flushMedian();
   frame.parts.push('</svg>');
   container.innerHTML = frame.parts.join('');
+  attachGenericScrub(container,'insightsAgpReadout',{width:640,left:frame.pad.left,right:frame.pad.right,top:frame.pad.top,bottom:300-frame.pad.bottom,
+    onFraction:(f)=>{const minute=f*1440;let bin=bins[0];for(const b of bins)if(Math.abs(b.startMinute+15-minute)<Math.abs(bin.startMinute+15-minute))bin=b;
+      const time=hourLabel(Math.floor(bin.startMinute/60))+':'+String(bin.startMinute%60).padStart(2,'0');
+      return bin.median===null?{x:frame.xForMinute(bin.startMinute+15),y:frame.yForMmol(7),text:`${time} · Not enough readings at this time.`}
+      :{x:frame.xForMinute(bin.startMinute+15),y:frame.yForMmol(bin.median),text:`${time} · Typical ${bin.median.toFixed(1)} mmol/L · Middle half ${bin.p25.toFixed(1)}–${bin.p75.toFixed(1)} · Most readings ${bin.p10.toFixed(1)}–${bin.p90.toFixed(1)} mmol/L.`};}});
 }
 
 function renderInsightsOverlay(rows) {
@@ -3078,6 +3013,14 @@ function renderInsightsOverlay(rows) {
   });
   frame.parts.push('</svg>');
   container.innerHTML = frame.parts.join('');
+  attachGenericScrub(container,'insightsOverlayReadout',{width:640,left:frame.pad.left,right:frame.pad.right,top:frame.pad.top,bottom:260-frame.pad.bottom,
+    onFraction:(f)=>{const minute=f*1440;const vals=[];let latest=null;
+      days.forEach((day,i)=>{let best=null;for(const seg of day.segments)for(const pt of seg)if(!best||Math.abs(pt.minute-minute)<Math.abs(best.minute-minute))best=pt;
+        if(best&&Math.abs(best.minute-minute)<=30){vals.push(best.mmol);if(i===days.length-1)latest=best;}});
+      const time=hourLabel(Math.floor(minute/60))+':'+String(Math.floor(minute%60)).padStart(2,'0');
+      if(!vals.length)return{x:frame.xForMinute(minute),y:frame.yForMmol(7),text:`${time} · No readings near this time.`};
+      return{x:frame.xForMinute(minute),y:frame.yForMmol(latest?latest.mmol:vals[0]),
+        text:`${time} · Latest day ${latest?latest.mmol.toFixed(1)+' mmol/L':'no reading'} · Across ${vals.length} days ${Math.min(...vals).toFixed(1)}–${Math.max(...vals).toFixed(1)} mmol/L.`};}});
   container.setAttribute('aria-label',
     `Daily overlay chart, ${days.length} days, latest day ${fmtDate(days[days.length - 1].date)} highlighted`);
 }
@@ -3124,6 +3067,10 @@ function renderInsightsDayBars(rows) {
   });
   parts.push('</svg>');
   container.innerHTML = parts.join('');
+  attachGenericScrub(container,'insightsDayBarsReadout',{width,left:pad.left,right:pad.right,top:pad.top,bottom:height-pad.bottom,
+    onFraction:(f)=>{const i=Math.min(bars.length-1,Math.max(0,Math.floor(f*bars.length)));const day=bars[i];
+      return{x:pad.left+i*slot+slot/2,y:pad.top+plotH*(1-day.inRangePercent/100),
+      text:`${fmtDate(day.date)} · ${pctText(day.inRangePercent)} in range · ${pctText(day.belowPercent)} below · ${pctText(day.abovePercent)} above · ${day.count} readings.`};}});
 }
 
 function heatClass(meanMmol) {
@@ -3152,6 +3099,11 @@ function renderInsightsHeatmap(rows) {
     tr.append(el('th', { textContent: dayNames[weekday] }));
     for (const cell of hours) {
       const td = el('td', { className: heatClass(cell.meanMmol) });
+      const heatText = cell.meanMmol === null
+        ? `${dayNames[weekday]} ${hourLabel(cell.hour)}: not enough data (${cell.count} readings)`
+        : `${dayNames[weekday]} ${hourLabel(cell.hour)}: average ${cell.meanMmol.toFixed(1)} mmol/L, ${pctText(cell.inRangePercent)} in range (${cell.count} readings)`;
+      const showHeat=()=>{const r=$('insightsHeatmapReadout');if(r)r.textContent=heatText;};
+      td.addEventListener('pointerdown',showHeat); td.addEventListener('pointerenter',showHeat);
       td.title = cell.meanMmol === null
         ? `${dayNames[weekday]} ${hourLabel(cell.hour)}: not enough data (${cell.count} readings)`
         : `${dayNames[weekday]} ${hourLabel(cell.hour)}: average ${cell.meanMmol.toFixed(1)} mmol/L, ${pctText(cell.inRangePercent)} in range (${cell.count} readings)`;
@@ -3174,7 +3126,6 @@ function renderInsightsTab() {
   const patterns = $('insightsPatterns');
   if (!coverage || !headline || !patterns) return;
   const { start, end } = insightsWindow();
-  renderInsightsAccuracy(start, end);
   const rows = readingsInWindow(glucoseHistory.readings, start, end);
   const stats = glucoseStats(rows, { start, end });
   headline.replaceChildren();
@@ -3286,7 +3237,7 @@ function renderInsightsTab() {
   if (blocksNode) {
     const table = el('table', { className: 'insights-table insights-table--blocks' });
     const head = el('tr');
-    for (const label of ['Time', 'Avg', 'In', 'Below', 'Above']) {
+    for (const label of ['Time', 'Average', 'In range', 'Below', 'Above']) {
       head.append(el('th', { textContent: label }));
     }
     table.append(head);
@@ -3312,7 +3263,7 @@ function renderInsightsTab() {
     }
     const note = el('p', {
       className: 'share-note',
-      textContent: 'Avg is average glucose in mmol/L. In, Below and Above are the share of readings in range (3.9–10.0), below 3.9 and above 10.0 mmol/L.'
+      textContent: 'Average is mmol/L. In range is 3.9–10.0, below is under 3.9, above is over 10.0.'
     });
     blocksNode.replaceChildren(table, note);
   }
@@ -3398,6 +3349,27 @@ function renderInsightsTab() {
     }
     if (!icNotes.length) {
       icNotes.push('No insulin or carb entries in this period yet. Log doses in the Calculator, or import a Glooko export on the Data tab.');
+    }
+    const ratioGuide = mealRatioGuidance(rows, logCarbs);
+    if (ratioGuide.length) {
+      icNotes.push('Meal ratio check — observations, not advice. Pipsteady never changes ratios by itself.');
+      for (const g of ratioGuide) {
+        const slot = (state.settings.slots || []).find((s) => s.name === g.label);
+        const current = slot ? ` Current ratio 1 U per ${slot.icr} g.` : '';
+        const verdict = g.flag === 'often-high-at-two-hours'
+          ? 'Often still high at 2 hours, so it may be worth discussing with your diabetes team whether this meal ratio, dose timing or carb counting needs review.'
+          : g.flag === 'often-low-after'
+            ? 'Often low within 4 hours after eating, so it may be worth discussing with your diabetes team whether this meal ratio or dose timing needs review.'
+            : g.flag === 'mixed'
+              ? 'Both highs at 2 hours and later lows happen often. That mixed pattern is worth discussing with your diabetes team before changing any ratio.'
+              : 'No clear pattern here that points to a ratio change.';
+        icNotes.push(`${g.label}: ${g.meals} meals, average ${Math.round(g.meanCarbs)} g carbs, ` +
+          `${g.meanBaselineMmol.toFixed(1)} before, peak ${g.meanPeakMmol.toFixed(1)}, ` +
+          `${g.meanTwoHourMmol.toFixed(1)} mmol/L at 2 hours. ` +
+          `High at 2 hours ${g.highAtTwoHoursPercent}% of meals; low within 4 hours ${g.lowAfterPercent}%.${current} ${verdict}`);
+      }
+    } else {
+      icNotes.push('Meal ratio check needs at least 5 logged meals in the same meal time, each with sensor readings before and about 2 hours after, before it can spot a pattern.');
     }
     icNotes.push('Pipsteady stores one combined units figure per dose, so no meal-versus-correction split is shown rather than guessing.');
     icNode.replaceChildren(insightsNoteList(icNotes));
@@ -4113,6 +4085,7 @@ function updateIOBDisplay() {
   if (card) card.classList.toggle('is-empty', breakdown.doses.length === 0);
   const chartLabels = $('iobChartLabels');
   if (chartLabels) chartLabels.hidden = breakdown.doses.length === 0;
+  const iobReadout=$('iobChartReadout'); if(iobReadout) iobReadout.hidden=breakdown.doses.length===0;
   if (chart) {
     chart.hidden = breakdown.doses.length === 0;
     const start = now.getTime();
@@ -4132,6 +4105,9 @@ function updateIOBDisplay() {
       '<svg viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">' +
       `<polygon points="0,36 ${coords} 100,36" class="iob-chart-area"></polygon>` +
       `<polyline points="${coords}" class="iob-chart-line"></polyline></svg>`;
+    attachGenericScrub(chart,'iobChartReadout',{width:100,left:0,right:0,top:2,bottom:36,
+      onFraction:(f)=>{const at=start+(end-start)*f;const units=iobBreakdown(state.history,state.settings,at).total;
+        return{x:f*100,y:34-(units/maxUnits)*30,text:`${clock(at)} · ${units.toFixed(2)} U insulin still working.`};}});
     chart.setAttribute('aria-label',
       breakdown.doses.length
         ? `Insulin on board ${breakdown.total.toFixed(2)} units fading to zero by ${clock(breakdown.finishesAt)}`

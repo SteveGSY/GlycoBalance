@@ -5269,3 +5269,37 @@ html[data-age-mode="child"] .settings-menu-row{min-height:62px;border-radius:0}
 .chart-scrub-line{stroke:var(--text);stroke-width:2;stroke-dasharray:5 4}
 .chart-scrub-dot{fill:var(--surface-solid);stroke:var(--text);stroke-width:3}
 .chart-scrub-readout{margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-weight:700;line-height:1.4}
+
+.pattern-key{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0;font-size:.86rem;line-height:1.35}
+.pattern-key span{display:inline-flex;gap:5px;align-items:center}
+.pattern-key i{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid var(--border)}
+.pattern-key .heat-low{background:var(--status-hypo-text)} .pattern-key .heat-good{background:var(--status-in-range-text)}
+.pattern-key .heat-ok{background:color-mix(in srgb,var(--status-in-range-text) 45%,var(--amber))}
+.pattern-key .heat-high{background:var(--status-high-text)}
+.pattern-key .heat-very-high{background:color-mix(in srgb,var(--status-high-text) 70%,var(--status-hypo-text))}
+.pattern-key .heat-none{background:color-mix(in srgb,var(--muted) 10%,transparent)}
+.insights-heatmap td{touch-action:pan-y;cursor:crosshair}
+.iob-chart svg{touch-action:pan-y;cursor:crosshair}
+
+/* v4.74 desktop review fixes */
+.balance-band-labels{display:flex;justify-content:space-between;gap:12px}
+.balance-band-labels span{white-space:nowrap}
+.share-note,.note-text,.lead-note{font-weight:450}
+.card-title{font-weight:750}
+@media(min-width:900px){
+ .top-nav{position:sticky;top:0;z-index:50}
+ .nav-inner{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px 24px;overflow:visible}
+ .nav-btn{width:100%;min-width:0;overflow:visible;white-space:nowrap;justify-content:center}
+ .nav-label{overflow:visible;text-overflow:clip}
+ .app-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:18px}
+ .brand{min-width:0}.balance-line{max-width:420px}
+ .status-line{display:flex;flex-wrap:wrap;gap:8px}
+ .theme-toggle{flex:0 0 44px;width:44px;height:44px;margin-top:4px}
+ .balance-card .grid-calc-inputs>.field{display:flex;flex-direction:column}
+ .balance-card .field label{min-height:1.4em}
+ .example-preview{max-width:640px}
+ #logStats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+ .settings-menu-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center}
+ .settings-menu-chevron{justify-self:end;text-align:right}
+ .sync-choice{text-align:left}
+}
