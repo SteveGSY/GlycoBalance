@@ -786,6 +786,7 @@ let installState = loadInstallState();
 let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
+let lastDexcomPullAt = 0;
 let dexcomEditingAccount = false;
 // Finger-prick vs Dexcom: source decides everything. A value filled
 // by Get from Dexcom is taken as-is with no comparison. Typing or
@@ -1458,6 +1459,35 @@ function rememberDexcomReading(reading) {
     lastDexcomReading = reading;
   }
   renderDexcomLatest();
+}
+
+/** Stephen: pull Dexcom on every app open / return to foreground so
+ *  the trend line under glucose is current. Never fills the glucose
+ *  box, never blocks, calm offline failure. In-flight guard plus a
+ *  short gap stops rapid foreground flips hammering Dexcom logins. */
+async function pullDexcomOnOpen(reason = 'open') {
+  if (!dexcomLogin || dexcomBusy) return;
+  if (reason !== 'open' && Date.now() - lastDexcomPullAt < 45 * 1000) return;
+  lastDexcomPullAt = Date.now();
+  dexcomBusy = true;
+  try {
+    const reading = await fetchLatestGlucose(dexcomLogin);
+    rememberDexcomReading(reading);
+    storeFetchedReadings([reading]);
+    renderDexcomLatest();
+    if (glucoseSource === 'manual') scheduleDexcomComparison(0);
+  } catch {
+    const node = $('dexcomLatest');
+    if (node && dexcomLogin) {
+      node.hidden = false;
+      if (!lastDexcomReading && !dexcomReading) {
+        node.textContent = 'Dexcom connected — could not check just now (offline?). Tap Get from Dexcom to retry.';
+      }
+      node.classList.add('dexcom-stale');
+    }
+  } finally {
+    dexcomBusy = false;
+  }
 }
 
 function manualGlucoseValue() {
@@ -5061,7 +5091,7 @@ function exportData() {
     type: 'application/json'
   });
   const url = URL.createObjectURL(blob);
-  const link = el('a', { href: url, download: `glycobalance-${new Date().toISOString().slice(0, 10)}.json` });
+  const link = el('a', { href: url, download: `pipsteady-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(link);
   link.click();
   link.remove();
@@ -5195,7 +5225,7 @@ async function shareLogSummary() {
  * imports if someone manually imports it in Pipsteady.
  */
 async function shareBackupFile() {
-  const filename = `glycobalance-${new Date().toISOString().slice(0, 10)}.json`;
+  const filename = `pipsteady-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify(buildExport(state), null, 2)], filename, {
     type: 'application/json'
   });
@@ -9064,6 +9094,7 @@ function init() {
       }
     }, 0);
   }
+  pullDexcomOnOpen('open');
   window.addEventListener('hashchange', () => {
     const parsed = inviteFromHash(location.hash);
     if (parsed) {
@@ -9078,6 +9109,7 @@ function init() {
     if (!event.persisted) return;
     checkForVersionUpdate();
     if (cloudState.enabled) forceCloudSync('foreground');
+    pullDexcomOnOpen('foreground');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -9106,6 +9138,7 @@ function init() {
       maybeShowInstallReminder();
       // Every return to the foreground syncs too (debounced).
       if (cloudState.enabled) forceCloudSync('foreground');
+      pullDexcomOnOpen('foreground');
     }
   });
   // Live refresh: recalculate (not just the IOB clock) so the recommended

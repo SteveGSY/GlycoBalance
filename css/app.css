@@ -1,5 +1,5 @@
 /* ===================================================================.cloud-test-results{margin-top:8px}
-   GlycoBalance — app styles
+   Pipsteady — app styles
    Sections:
      1. Tokens (light + dark)
      2. Base / layout
@@ -4568,3 +4568,20 @@ html[data-text-size="extra-large"] .dose-hero-value {
   font-size: 0.82rem; font-weight: 750; color: var(--muted); margin-top: 4px;
 }
 .iob-meta { font-size: 0.88rem; margin-top: 6px; }
+
+/* v4.61.2 Calc order + compact meal tiles (Stephen): carbs sit
+   directly under blood glucose; meal time is a compact strip below
+   so it no longer overpowers the rest of the card. */
+.meal-time-field { margin-top: 14px; }
+.meal-tiles { grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 6px; }
+.meal-tile { min-height: 56px; padding: 6px 3px 5px; border-radius: 16px; }
+.meal-tile-icon { font-size: 1.2rem; line-height: 1.1; }
+.meal-tile-name { font-size: .78rem; }
+.meal-tile-detail { font-size: .62rem; }
+.meal-tiles-note { margin-top: 4px; font-size: .72rem; }
+html[data-age-mode="child"] .meal-tile { min-height: 72px; border-radius: 20px; }
+html[data-age-mode="child"] .meal-tile-icon { font-size: 1.8rem; }
+html[data-age-mode="child"] .meal-tile-name { font-size: .9rem; }
+@media (max-width: 560px) {
+  .meal-tiles { grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
+}

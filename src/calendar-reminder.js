@@ -42,7 +42,7 @@ export function buildRecheckIcs({ dueAt, kind = 'high', now = Date.now() } = {})
   const description = hypo
     ? 'Pipsteady reminder: 15 minutes since hypo treatment. Tell a grown-up and check glucose again. Follow your grown-up plan — it may differ.'
     : 'Pipsteady reminder: check glucose again and tell a grown-up. Follow your grown-up plan — it may differ. No extra insulin unless your plan says so.';
-  const uid = `glycobalance-recheck-${hypo ? 'hypo' : 'high'}-${due}@glycobalance`;
+  const uid = `pipsteady-recheck-${hypo ? 'hypo' : 'high'}-${due}@pipsteady`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -69,6 +69,6 @@ export function buildRecheckIcs({ dueAt, kind = 'high', now = Date.now() } = {})
 
 export function recheckIcsFilename(kind = 'high') {
   return kind === 'hypo'
-    ? 'glycobalance-hypo-recheck.ics'
-    : 'glycobalance-check-again.ics';
+    ? 'pipsteady-hypo-recheck.ics'
+    : 'pipsteady-check-again.ics';
 }

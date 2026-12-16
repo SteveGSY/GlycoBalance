@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.61.2',
+    summary:
+      'Calc order tidied: carbohydrates now sit directly under blood glucose, so the two numbers you type are together, and meal time is a compact strip of smaller tiles below instead of a big card overpowering the rest. Dexcom is pulled automatically every time the app opens or comes back to the front, so the reading and trend arrow under the glucose box stay current; if you are offline it fails calmly and never blocks manual entry. Dose maths unchanged.'
+  },
+  {
     version: '4.61.1',
     summary:
       'Dose card tidy-up: quick-carb buttons are now an even two-column grid with matching sizes, the big Give dose and breakdown use the normal readable app font instead of spaced mono numbers, and entered glucose/carbs sit as two even boxes. Text reads from the left, buttons and the dose stay centred, matching the warmer cards on the rest of the app. The Dexcom difference check is now a dismissible pop-up with a simple verdict using the Dexcom 20/20 reliable range (within 20% at or above 3.9 mmol/L, within 1.1 mmol/L below), about 4 minutes average sensor lag, and best compared when the arrow is steady; the latest Dexcom reading, arrow and age always show under the glucose box when connected. Insulin on board is a compact card at the top of Calc with a small chart of units fading over the action time to the gone time, and it is not sticky. Dose maths unchanged.'

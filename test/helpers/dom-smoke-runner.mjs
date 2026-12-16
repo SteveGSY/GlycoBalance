@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 const scenario = process.argv[2] || 'fresh';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const dom = new JSDOM(html, {
-  url: 'https://stevegsy.github.io/GlycoBalance/',
+  url: 'https://stevegsy.github.io/Pipsteady/',
   pretendToBeVisual: true,
   userAgent: scenario === 'android'
     ? 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'

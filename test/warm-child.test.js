@@ -263,7 +263,7 @@ test('calendar recheck file has alarm, no health values; outside limit is honest
   assert.match(ics, /TRIGGER:-PT0M/);
   assert.match(ics, /No extra insulin/);
   assert.doesNotMatch(ics, /mmol|units|07123/);
-  assert.equal(recheckIcsFilename('hypo'), 'glycobalance-hypo-recheck.ics');
+  assert.equal(recheckIcsFilename('hypo'), 'pipsteady-hypo-recheck.ics');
   assert.equal(buildRecheckIcs({ dueAt: 'nope' }), null);
 
   const html = read('../index.html');

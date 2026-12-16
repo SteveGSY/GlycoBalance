@@ -30,8 +30,8 @@ test('invite: code and link round-trip, IDs only in the fragment', () => {
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.invite, invite);
 
-  const link = buildInviteLink('https://stevegsy.github.io/GlycoBalance/', invite);
-  assert.ok(link.startsWith('https://stevegsy.github.io/GlycoBalance/#invite='));
+  const link = buildInviteLink('https://stevegsy.github.io/Pipsteady/', invite);
+  assert.ok(link.startsWith('https://stevegsy.github.io/Pipsteady/#invite='));
   // Nothing before the fragment carries the code (never sent to server).
   assert.ok(!link.split('#')[0].includes(code));
   assert.deepEqual(parseInviteInput(link).invite, invite);
@@ -60,7 +60,7 @@ test('invite: payload carries only file IDs — extra fields are ignored', () =>
 test('invite: malformed input explains plainly and changes nothing', () => {
   for (const bad of [
     '', 'hello', 'GBINV1.', 'GBINV1.not-base64!!', 'GBINV2.abc',
-    'https://stevegsy.github.io/GlycoBalance/#invite=GBINV1.%%%',
+    'https://stevegsy.github.io/Pipsteady/#invite=GBINV1.%%%',
     INVITE_CODE_PREFIX + Buffer.from('{"v":2,"m":"x"}').toString('base64url'),
     INVITE_CODE_PREFIX + Buffer.from('{"v":1,"m":"short"}').toString('base64url'),
     INVITE_CODE_PREFIX + Buffer.from('not json').toString('base64url'),
@@ -178,7 +178,7 @@ test('invite: Drive share uses permissions.create with drive.file scope', async 
 });
 
 test('invite: QR code is generated on-device as SVG, no third party', () => {
-  const link = buildInviteLink('https://stevegsy.github.io/GlycoBalance/', invite);
+  const link = buildInviteLink('https://stevegsy.github.io/Pipsteady/', invite);
   const svg = inviteQrSvg(link);
   assert.ok(svg.startsWith('<svg'));
   assert.match(svg, /viewBox=/);

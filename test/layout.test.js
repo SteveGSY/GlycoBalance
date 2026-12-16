@@ -230,3 +230,22 @@ test('dose card tidy: even quick carbs, normal font, even entered boxes (v4.61.1
   assert.match(v, /\.dose-entered-title \{[^}]*text-align: left;/s);
   assert.doesNotMatch(v, /font-family: var\(--mono\)/);
 });
+
+test('carbs under glucose, compact meal tiles (v4.61.2)', () => {
+  const bg = html.indexOf('id="bgInput"');
+  const carbs = html.indexOf('id="carbsInput"');
+  const meal = html.indexOf('meal-time-field');
+  const dose = html.indexOf('id="doseHero"');
+  assert.ok(bg < carbs && carbs < meal && meal < dose, 'glucose, carbs, meal, dose order');
+  const v = css.slice(css.indexOf('v4.61.2 Calc order'));
+  assert.match(v, /\.meal-tile \{ min-height: 56px;/);
+  assert.match(v, /\.meal-tile-icon \{ font-size: 1\.2rem;/);
+});
+
+test('Dexcom pulled on open and foreground, calm offline (v4.61.2)', () => {
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /async function pullDexcomOnOpen/);
+  assert.match(ui, /pullDexcomOnOpen\('open'\)/);
+  assert.match(ui, /pullDexcomOnOpen\('foreground'\)/);
+  assert.match(ui, /could not check just now \(offline\?\)/);
+});

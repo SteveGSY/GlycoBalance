@@ -178,7 +178,7 @@ test('version check URL is robust to entry path and cache-busted', () => {
   // The module always lives at <app>/src/ui.js, however the page was
   // opened (/Pipsteady, /Pipsteady/, index.html, hash, query).
   for (const moduleUrl of [
-    'https://stevegsy.github.io/GlycoBalance/src/ui.js',
+    'https://stevegsy.github.io/Pipsteady/src/ui.js',
     'https://example.test/src/ui.js',
     'http://localhost:8080/Pipsteady/src/ui.js?v=1#sync'
   ]) {
@@ -188,12 +188,12 @@ test('version check URL is robust to entry path and cache-busted', () => {
     assert.equal(url.searchParams.get('t'), String(NOW));
   }
   assert.equal(
-    new URL(buildVersionCheckUrl('https://stevegsy.github.io/GlycoBalance/src/ui.js', NOW)).pathname,
-    '/GlycoBalance/version.json'
+    new URL(buildVersionCheckUrl('https://stevegsy.github.io/Pipsteady/src/ui.js', NOW)).pathname,
+    '/Pipsteady/version.json'
   );
   // Demonstrate the old bug: plain relative resolution against a
   // no-trailing-slash page URL points one directory too high.
-  assert.equal(new URL('version.json', 'https://stevegsy.github.io/GlycoBalance').pathname, '/version.json');
+  assert.equal(new URL('version.json', 'https://stevegsy.github.io/Pipsteady').pathname, '/version.json');
   assert.equal(UPDATE_CHECK_INTERVAL_MS, 15 * 60 * 1000);
 });
 

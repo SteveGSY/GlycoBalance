@@ -1,5 +1,7 @@
 # Pipsteady — steady days together
 
+Live app: https://stevegsy.github.io/Pipsteady/ · Source: https://github.com/SteveGSY/Pipsteady · Privacy: https://stevegsy.github.io/Pipsteady/privacy.html
+
 UK insulin bolus calculator (mmol/L). Offline-first PWA: local by
 default, with no Pipsteady account and no Pipsteady server, so
 there is no server cost and the app is independent of an internet
