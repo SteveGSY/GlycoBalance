@@ -51,6 +51,8 @@ function formatEntry(entry) {
     const bg = finite(entry.bg);
     if (bg !== null) parts.push(`glucose ${bg.toFixed(1)} mmol/L`);
     parts.push('no insulin dose for this');
+  } else if (entry.type === 'sensor-change') {
+    parts.push('Dexcom sensor changed');
   } else {
     const units = finite(entry.units);
     if (units === null || units <= 0) return null;

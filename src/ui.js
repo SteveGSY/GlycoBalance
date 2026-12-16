@@ -199,6 +199,7 @@ import {
   mergeReadings,
   overnightStats,
   readingsInWindow,
+  glucoseGaps,
   saveGlucoseHistory
 } from './glucose-data.js';
 import {
@@ -1757,6 +1758,8 @@ function renderDexcomComparison() {
     if (warning) {
       warning.hidden = !current.checkSensor;
       warning.innerHTML = current.checkSensor ? dexcomCompareWarningHtml(current) : '';
+      const calRow = $('dexcomCalibratedRow');
+      if (calRow) calRow.hidden = !current.largeDifference;
     }
     return;
   }
@@ -1898,6 +1901,9 @@ function dexcomCheckFieldsForLog(bg, now = Date.now()) {
       },
       checkedAt: now
     });
+  }
+  if (comparison && $('dexcomCalibratedCheck')?.checked) {
+    comparison = { ...comparison, calibrated: true };
   }
   return comparison ? { dexcomCheck: comparison } : {};
 }
@@ -2408,6 +2414,16 @@ function renderDataChart() {
     parts.push(`<text class="chart-axis" x="${geo.pad.left - 5}" y="${tick.y + 4}" text-anchor="end">${tick.value}</text>`);
   }
   parts.push(`<line class="chart-hypo" x1="${geo.pad.left}" x2="${geo.width - geo.pad.right}" y1="${geo.hypoY}" y2="${geo.hypoY}"></line>`);
+  // No-data gaps: shaded and labelled, never joined with fake readings.
+  const gaps = glucoseGaps(rows);
+  for (const gap of gaps) {
+    const gx = geo.xForTime(gap.from);
+    const gw = Math.max(2, geo.xForTime(gap.to) - gx);
+    parts.push(`<rect class="chart-gap" x="${gx.toFixed(1)}" y="${geo.pad.top}" width="${gw.toFixed(1)}" height="${geo.height - geo.pad.top - geo.pad.bottom}"><title>No Dexcom data ${fmtTime(gap.from)}–${fmtTime(gap.to)} (${gap.minutes} min)</title></rect>`);
+    if (gw > 64) {
+      parts.push(`<text class="chart-gap-label" x="${(gx + gw / 2).toFixed(1)}" y="${geo.pad.top + 16}" text-anchor="middle">No data</text>`);
+    }
+  }
   // Time labels: 5 evenly spaced.
   for (let i = 0; i <= 4; i += 1) {
     const t = start + ((end - start) * i) / 4;
@@ -2456,17 +2472,28 @@ function renderDataChart() {
   container.setAttribute(
     'aria-label',
     `Glucose chart, last ${dataChartHours} hours, ${rows.length} readings, ` +
-    `latest ${rows[rows.length - 1].mmol.toFixed(1)} mmol/L`
+    `latest ${rows[rows.length - 1].mmol.toFixed(1)} mmol/L` +
+    (gaps.length ? `, ${gaps.length} no-data gap${gaps.length === 1 ? '' : 's'} shown shaded` : '')
   );
   // Marker list under the chart (tap targets on SVG are tiny).
   const listNode = $('dataMarkers');
   if (!markers.length) {
-    listNode.replaceChildren(el('p', {
+    const gapNote = gaps.length
+      ? el('p', { className: 'share-note data-gap-note', textContent:
+          'No Dexcom data: ' + gaps.map((g) => `${fmtTime(g.from)}–${fmtTime(g.to)} (${g.minutes} min)`).join(', ') +
+          '. Gaps are left empty, never filled in, and sync with the family history.' })
+      : null;
+    listNode.replaceChildren(...(gapNote ? [gapNote] : []), el('p', {
       className: 'share-note',
       textContent: 'No insulin or carbs logged in this window.'
     }));
     return;
   }
+  const gapList = gaps.length
+    ? el('p', { className: 'share-note data-gap-note', textContent:
+        'No Dexcom data: ' + gaps.map((g) => `${fmtTime(g.from)}–${fmtTime(g.to)} (${g.minutes} min)`).join(', ') +
+        '. Gaps are left empty, never filled in, and sync with the family history.' })
+    : null;
   const shown = markers.slice(-30);
   const list = el('ul', { className: 'data-marker-list' });
   for (const marker of shown) {
@@ -2477,7 +2504,7 @@ function renderDataChart() {
     if (marker.imported) bits.push('imported');
     list.append(el('li', { textContent: bits.join(' · ') }));
   }
-  listNode.replaceChildren(list);
+  listNode.replaceChildren(...(gapList ? [gapList, list] : [list]));
   if (markers.length > shown.length) {
     listNode.append(el('p', {
       className: 'share-note',
@@ -2658,6 +2685,11 @@ function renderInsightsAccuracy(start, end) {
 }
 
 
+function glucoseHistoryNote() {
+  return cloudState.enabled
+    ? 'History is kept for 90 days and syncs with your family in the encrypted Google sync file. It is never in WhatsApp shares, backups or exports.'
+    : 'History is kept on this phone for 90 days. With Google family sync on it also syncs, encrypted, to your family. It is never in WhatsApp shares, backups or exports.';
+}
 function renderDataTab() {
   const prompt = $('dataConnectPrompt');
   const main = $('dataMain');
@@ -2678,8 +2710,8 @@ function renderDataTab() {
   const emptyText = $('dataEmptyText');
   if (emptyText) {
     emptyText.textContent = dexcomLogin
-      ? 'No glucose readings saved yet. Refresh from Dexcom, or import a Glooko export below. The chart below is an example only. Readings are saved on this phone only.'
-      : 'No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. The chart below is an example only. Readings are saved on this phone only — never in family shares, backups or exports — and history builds up as you use it.';
+      ? 'No glucose readings saved yet. Refresh from Dexcom, or import a Glooko export below. The chart below is an example only. ' + glucoseHistoryNote()
+      : 'No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. The chart below is an example only. ' + glucoseHistoryNote() + ' History builds up as you use it.';
   }
   renderDataCurrent();
   renderDataAccuracy();
@@ -2689,7 +2721,7 @@ function renderDataTab() {
   }
   const status = $('dataStatus');
   if (status && !status.textContent && glucoseHistory.lastFetch) {
-    status.textContent = `Last refreshed ${fmtDateTime(glucoseHistory.lastFetch)}. History is saved on this phone only (90 days).`;
+    status.textContent = `Last refreshed ${fmtDateTime(glucoseHistory.lastFetch)}. ${glucoseHistoryNote()}`;
   }
 }
 
@@ -2717,7 +2749,7 @@ async function refreshDataTab() {
     renderDataTab();
     setText(
       'dataStatus',
-      `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. History is saved on this phone only (90 days).`
+      `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. ${glucoseHistoryNote()}`
     );
   } catch (error) {
     setText(
@@ -2809,7 +2841,7 @@ function confirmGlookoImport() {
   setText(
     'glookoImportStatus',
     saved.ok
-      ? 'Glooko data imported — chart and statistics now include it. It stays on this phone only.'
+      ? 'Glooko data imported — chart and statistics now include it. ' + glucoseHistoryNote()
       : 'Imported for this session, but this phone could not save the full history because storage is full. Your dose log is safe. Next tap: export a backup in Settings, then free some space on this phone.'
   );
   toast('Glooko data imported');
@@ -4495,6 +4527,7 @@ async function deleteEntry(id) {
   const isKetone = entry.type === 'ketone';
   const isDeclined = entry.type === 'ketone-declined';
   const isHypoTreatment = entry.type === 'hypo-treatment';
+  const isSensorChange = entry.type === 'sensor-change';
   // Hypo treatments (and ketone entries) have no insulin units.
   // Reading entry.units here crashed delete after the PIN check in
   // v4.57.0, so every entry type describes itself explicitly and
@@ -4505,6 +4538,7 @@ async function deleteEntry(id) {
       ? `Ketone check declined at glucose ${Number(entry.bg || 0).toFixed(1)} mmol/L, logged at ${when}.`
       : isHypoTreatment
         ? `Hypo treatment ${Number(entry.carbs) || 15}g fast carbs logged at ${when}.`
+        : isSensorChange ? `Sensor change logged at ${when}.`
         : `${Number(entry.units || 0).toFixed(2)} U logged at ${when}.`;
 
   if (entry.deleted === true) {
@@ -4689,6 +4723,7 @@ function renderHistory() {
     const isKetone = item.type === 'ketone';
     const isDeclined = item.type === 'ketone-declined';
     const isHypoTreatment = item.type === 'hypo-treatment';
+    const isSensorChange = item.type === 'sensor-change';
     let main;
     if (isDeclined) {
       if (item.bg !== null && item.bg !== undefined) {
@@ -4701,6 +4736,9 @@ function renderHistory() {
       }
       if (item.band && KETONE_BAND_LABELS[item.band]) details.push(KETONE_BAND_LABELS[item.band]);
       main = el('div', { className: 'log-main' }, [`Ketones ${item.ketones.toFixed(1)} mmol/L`]);
+    } else if (isSensorChange) {
+      details.push('new Dexcom sensor fitted');
+      main = el('div', { className: 'log-main' }, ['Dexcom sensor changed']);
     } else if (isHypoTreatment) {
       if (item.bg !== null && item.bg !== undefined) details.push(`glucose ${Number(item.bg).toFixed(1)} mmol/L`);
       details.push('no insulin dose for this');
@@ -4744,6 +4782,7 @@ function renderHistory() {
             ? `Restore deleted ketone check decline from ${details[0]}`
             : isHypoTreatment
               ? `Restore deleted hypo treatment from ${details[0]}`
+              : isSensorChange ? `Restore deleted sensor change from ${details[0]}`
               : `Restore deleted ${item.units.toFixed(2)} unit dose from ${details[0]}`
       );
       restore.addEventListener('click', () => restoreEntry(item.id));
@@ -4764,6 +4803,7 @@ function renderHistory() {
             ? `Delete ketone check decline from ${details[0]}`
             : isHypoTreatment
               ? `Delete hypo treatment from ${details[0]}`
+              : isSensorChange ? `Delete sensor change from ${details[0]}`
               : `Delete ${item.units.toFixed(2)} unit dose from ${details[0]}`
     );
     del.addEventListener('click', () => deleteEntry(item.id));
@@ -8165,6 +8205,14 @@ function bindSettings() {
   });
   $('shareReminderDismissBtn').addEventListener('click', hideShareReminder);
   $('dexcomConnectBtn').addEventListener('click', connectDexcom);
+  $('sensorChangeBtn')?.addEventListener('click', () => {
+    const now = Date.now();
+    const entry = { ...nextEntryIdentity(syncState, 'sensor-change', now), type: 'sensor-change', timestamp: now };
+    state.history = [entry, ...state.history];
+    persist(); persistSync(); renderHistory(); recalculate();
+    toast('Sensor change logged');
+    queueShareReminder(entry);
+  });
   $('dexcomDisconnectBtn').addEventListener('click', disconnectDexcom);
   $('dexcomChangeAccountBtn')?.addEventListener('click', startDexcomAccountChange);
   $('dexcomCancelChangeBtn')?.addEventListener('click', cancelDexcomAccountChange);

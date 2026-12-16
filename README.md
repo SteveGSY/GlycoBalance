@@ -657,3 +657,7 @@ This is an arithmetic helper, not medical advice or a medical device. It does
 not replace a clinician's dosing plan, a pump's own calculator or CGM alarms.
 Always confirm doses with your diabetes team, and never take insulin for a hypo.
 
+
+## Roadmap
+
+LibreLinkUp support is planned later, after Dexcom is polished. Not in the app yet.

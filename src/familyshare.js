@@ -513,6 +513,7 @@ function validSenderEntry(entry) {
     return k !== null && k >= 0 && k <= KETONE_MAX;
   }
   if (entry.type === 'hypo-treatment') { const c=finite(entry.carbs); return c!==null && c>=0 && c<=100; }
+  if (entry.type === 'sensor-change') return true;
   if (entry.type === 'ketone-declined') {
     const bg = finite(entry.bg);
     return bg !== null && bg > KETONE_THRESHOLD && bg <= LIMITS.bg.max;
@@ -541,7 +542,7 @@ function compactPayload(entries, tombstones, meta) {
   };
   const compact = entries.map((entry) => {
     const head = [
-      entry.type === 'ketone' ? 1 : entry.type === 'ketone-declined' ? 2 : entry.type === 'hypo-treatment' ? 3 : 0,
+      entry.type === 'ketone' ? 1 : entry.type === 'ketone-declined' ? 2 : entry.type === 'hypo-treatment' ? 3 : entry.type === 'sensor-change' ? 4 : 0,
       entry.id.slice(0, 64),
       age(entry.timestamp),
       age(entryUpdatedAt(entry)),
@@ -555,7 +556,8 @@ function compactPayload(entries, tombstones, meta) {
       check.dexcomMmol,
       age(check.dexcomAt),
       age(check.checkedAt),
-      check.trendLabel
+      check.trendLabel,
+      check.calibrated ? 1 : 0
     ]] : [];
     if (entry.type === 'ketone') {
       return [...head, round(entry.ketones, 1), bgOrNull(entry.bg), deleted, ...checkFields];
@@ -565,6 +567,9 @@ function compactPayload(entries, tombstones, meta) {
     }
     if (entry.type === 'hypo-treatment') {
       return [...head, Math.round(finite(entry.carbs) ?? 15), bgOrNull(entry.bg), deleted, ...checkFields];
+    }
+    if (entry.type === 'sensor-change') {
+      return [...head, deleted];
     }
     const carbs = finite(entry.carbs);
     return [
@@ -898,10 +903,10 @@ export function validateSyncPayload(payload, options = {}) {
   const seenIds = new Set();
   const decodeDexcomCheck = (raw, entryTimestamp, entryBg) => {
     if (raw === undefined) return {};
-    if (!Array.isArray(raw) || raw.length !== 5) {
+    if (!Array.isArray(raw) || (raw.length !== 5 && raw.length !== 6)) {
       fail('Shared data has an invalid Dexcom comparison.');
     }
-    const [manualMmol, dexcomMmol, dexcomAge, checkedAge, trendLabel] = raw;
+    const [manualMmol, dexcomMmol, dexcomAge, checkedAge, trendLabel, calibratedFlag] = raw;
     for (const ageValue of [dexcomAge, checkedAge]) {
       if (!Number.isInteger(ageValue) || ageValue < 0 || ageValue > 366 * 24 * 3600) {
         fail('Shared data has an invalid Dexcom comparison time.');
@@ -916,7 +921,8 @@ export function validateSyncPayload(payload, options = {}) {
       dexcomMmol,
       dexcomAt: sharedAt - dexcomAge * 1000,
       checkedAt: sharedAt - checkedAge * 1000,
-      trendLabel
+      trendLabel,
+      calibrated: calibratedFlag === 1
     }, entryTimestamp);
     if (!check || (entryBg !== null && Math.abs(entryBg - check.manualMmol) > 0.05)) {
       fail('Shared data has an invalid Dexcom comparison.');
@@ -998,6 +1004,11 @@ export function validateSyncPayload(payload, options = {}) {
       return { ...head, type: 'hypo-treatment', carbs: checkNumber(row[6], 0, 100, 'hypo carbs'),
         bg, ...decodeDexcomCheck(row[9], timestamp, bg),
         ...(checkDeleted(row[8]) ? { deleted: true, deletedAt: updatedAt } : {}) };
+    }
+    if (type === 4) {
+      if (row.length !== 7) fail('Shared data has an invalid sensor-change entry.');
+      return { ...head, type: 'sensor-change',
+        ...(checkDeleted(row[6]) ? { deleted: true, deletedAt: updatedAt } : {}) };
     }
     fail('Shared data has an unknown entry type.');
     return null;
@@ -1334,7 +1345,7 @@ export function planSyncMerge(existingHistory, share, existingTombstones = []) {
  * @returns {'show'|'queue'|'none'}
  */
 export function shareReminderAction({ entryType, guidanceOpen = false, promptOpen = false } = {}) {
-  if (entryType !== 'dose' && entryType !== 'ketone' && entryType !== 'ketone-declined' && entryType !== 'hypo-treatment') {
+  if (entryType !== 'dose' && entryType !== 'ketone' && entryType !== 'ketone-declined' && entryType !== 'hypo-treatment' && entryType !== 'sensor-change') {
     return 'none';
   }
   return guidanceOpen || promptOpen ? 'queue' : 'show';

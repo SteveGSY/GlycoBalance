@@ -311,7 +311,7 @@
         <button type="button" class="btn-mini" id="refreshIobBtn">Refresh</button>
       </div>
 
-      <div class="card">
+      <div class="card balance-card">
         <div class="card-title">
           <span>Balance your meal</span>
         </div>
@@ -341,6 +341,10 @@
             <p class="dexcom-compare-main" id="dexcomCompareMain" role="status"></p>
             <p class="dexcom-compare-detail" id="dexcomCompareDetail"></p>
             <div class="dexcom-compare-warning" id="dexcomCompareWarning" role="alert" hidden></div>
+          <label class="sync-setting-change" id="dexcomCalibratedRow" hidden>
+            <input type="checkbox" id="dexcomCalibratedCheck" />
+            <span>I calibrated in the Dexcom app with this finger-prick</span>
+          </label>
             <p class="share-note dexcom-compare-note">Dexcom 20/20 guide: finger-prick at or above 3.9 mmol/L, sensor within 20%; below 3.9, within 1.1 mmol/L. Sensor lag averages about 4 minutes — best compared when the arrow is steady. Your finger-prick always overrides Dexcom for the dose.</p>
             <button type="button" class="btn-secondary dexcom-compare-dismiss" id="dexcomCompareDismissBtn">Got it</button>
           </section>
@@ -477,7 +481,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.71.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.71.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.72.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.72.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -487,7 +491,7 @@
         <p class="share-note">Your sensor readings and patterns. You can always type glucose by hand on Calc — no sensor needed.</p>
         <p class="data-current" id="dataCurrent" role="status">No Dexcom readings saved yet.</p>
         <div id="dataConnectPrompt" hidden>
-          <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Full reading history is saved on this phone only — never in family shares, backups or exports. A logged finger-prick comparison note is part of that log entry and syncs with the log. History builds up as you use it.</p>
+          <p class="share-note" id="dataEmptyText">No glucose readings yet. Connect Dexcom in Settings to see your glucose chart and statistics here, or import a Glooko export below. Reading history is kept for 90 days. With Google family sync on it syncs with your family in the encrypted sync file; it is never in WhatsApp shares, backups or exports. A logged finger-prick comparison note is part of that log entry and syncs with the log. History builds up as you use it.</p>
           <button type="button" class="btn-primary" id="dataConnectBtn">Connect Dexcom in Settings</button>
           <button type="button" class="btn-secondary" id="dataEmptyRefreshBtn" hidden>Refresh from Dexcom</button>
           <div class="example-preview" id="dataExamplePreview"></div>
@@ -528,7 +532,7 @@
           <p><strong>Low-glucose episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
         </details>
         <div class="data-stats" id="dataStats"></div>
-        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated long-term glucose (HbA1c/GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept on this phone for 90 days and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
+        <p class="share-note" id="dataStatsNote">Ranges: in range 3.9–10.0 mmol/L, below under 3.9 (very low under 3.0), above over 10.0 (very high over 13.9). Estimated long-term glucose (HbA1c/GMI) comes from average glucose, not a lab HbA1c, and is never used in dose calculations. History is kept for 90 days, syncs encrypted with your family when Google family sync is on, and builds each time Dexcom is refreshed — Dexcom Share only offers the last 24 hours, so gaps can appear if the app is not opened for over a day.</p>
         <div id="dataInsights"></div>
       </div>
 
@@ -540,7 +544,7 @@
 
       <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
-        <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only. They are never added to your dose log. That stops active insulin counting insulin twice. Everything stays on this phone.</p>
+        <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only. They are never added to your dose log. That stops active insulin counting insulin twice. Imported readings join the 90-day history, which syncs encrypted with your family when Google family sync is on; they are never in WhatsApp shares, backups or exports.</p>
         <button type="button" class="btn-secondary" id="glookoImportBtn">Import Glooko export</button>
         <input type="file" id="glookoImportFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden />
         <div id="glookoImportPreview"></div>
@@ -1327,7 +1331,7 @@
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
         <p class="dexcom-publisher-warning lead-note"><strong class="lead-heading">Main Dexcom account warning</strong>Use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account. It is not just for glucose viewing. Keep it private. Only share it with family you fully trust.</p>
-        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
+        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are kept for 90 days and, with Google family sync on, sync encrypted with your family; they are never in WhatsApp shares, backups or exports. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="dexcom-connected" id="dexcomConnectedPanel" hidden>
           <p class="dexcom-connected-title"><span aria-hidden="true">✓</span> Logged in and syncing</p>
@@ -1372,6 +1376,8 @@
         </label>
         <p class="share-note" id="dexcomShareReason">Connect Dexcom first — this can only be switched on once a Dexcom login is saved on this phone.</p>
         <p class="share-note">Off unless you switch it on. When sharing, you will be asked for a family passphrase (at least 10 characters) and the login travels encrypted with it. The passphrase is never stored — family must know it, shared separately from the message. Anyone with the message and the passphrase gets the full Dexcom account login. Backups and exports never include the login.</p>
+        <button type="button" class="btn-secondary" id="sensorChangeBtn">Log sensor change now</button>
+        <p class="share-note">Dexcom Share does not tell Pipsteady the sensor serial or session start/end, so log a change here when you fit a new sensor. It goes in the log and syncs with your family. Update family phones first.</p>
         <p class="share-note" id="dexcomSettingsStatus" role="status"></p>
       </div>
 
@@ -1417,7 +1423,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.71.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.72.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1425,7 +1431,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.71.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.72.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

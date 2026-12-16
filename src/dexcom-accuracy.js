@@ -93,7 +93,7 @@ function lagEstimate(manualMmol, dexcomMmol, ageMinutes, trendLabel) {
   };
 }
 
-function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabel) {
+function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabel, calibrated = false) {
   const differenceMmol = round(dexcomMmol - manualMmol, 1);
   const absoluteDifferenceMmol = round(Math.abs(differenceMmol), 1);
   const differencePercent = round((differenceMmol / manualMmol) * 100, 1);
@@ -140,7 +140,8 @@ function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabe
     largeDifference: !stale && !withinReliableRange,
     lag,
     verdict,
-    checkSensor: verdict === 'bigger-than-lag'
+    checkSensor: verdict === 'bigger-than-lag',
+    calibrated: calibrated === true
   };
 }
 
@@ -152,7 +153,8 @@ function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabe
 export function buildDexcomComparison({
   manualMmol,
   reading,
-  checkedAt = Date.now()
+  checkedAt = Date.now(),
+  calibrated = false
 } = {}) {
   const manual = plausibleGlucose(manualMmol);
   const dexcom = plausibleGlucose(reading && reading.mmol);
@@ -167,7 +169,8 @@ export function buildDexcomComparison({
     dexcom,
     Math.round(dexcomAt),
     Math.round(checked),
-    reading.trendLabel
+    reading.trendLabel,
+    calibrated
   );
 }
 
@@ -195,7 +198,8 @@ export function normalizeDexcomComparison(raw, entryTimestamp = null) {
     dexcom,
     Math.round(dexcomAt),
     Math.round(checkedAt),
-    raw.trendLabel
+    raw.trendLabel,
+    raw.calibrated === true
   );
 }
 

@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.72.0',
+    summary:
+      'Desktop Balance your meal is tidier and shorter: glucose and carbs sit in two even bordered halves, inputs are capped instead of stretched, quick carbs fill their row with no empty cell, Clear is a quiet button, and Data, Insights, Sync and Settings use the desktop width two cards across. On phones the Auto meal line is shorter so it wraps to two lines at most. Dose maths unchanged.'
+  },
+  {
     version: '4.71.0',
     summary:
       'Calc home is simpler: meal-time selection icons are gone. One Auto line shows the meal time from your Settings, its times and the carb ratio used, and the check before logging a dose shows that same time slot and carb ratio. Change meal times and ratios in Settings. Dose maths unchanged.'

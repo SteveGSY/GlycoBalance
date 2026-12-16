@@ -158,6 +158,9 @@ function normalizeHistory(list) {
           ...dexcomFields, ...syncFields, ...deletedFields
         };
       }
+      if (h.type === 'sensor-change') {
+        return { id, type: 'sensor-change', timestamp, ...syncFields, ...deletedFields };
+      }
       const units = num(h.units);
       if (units === null || units <= 0) return null;
       const carbs = num(h.carbs);

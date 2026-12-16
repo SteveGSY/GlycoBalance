@@ -259,6 +259,22 @@ export function chartSegments(readings, gapMs = GLUCOSE_GAP_MS) {
 }
 
 /**
+ * No-data gaps between readings (over 20 min). Gaps are shown as
+ * gaps, never filled with invented readings; they sync naturally
+ * because the synced history simply has no readings there.
+ */
+export function glucoseGaps(readings, gapMs = GLUCOSE_GAP_MS) {
+  const rows = normalizeReadings(readings);
+  const gaps = [];
+  for (let i = 1; i < rows.length; i += 1) {
+    const from = rows[i - 1].timestamp;
+    const to = rows[i].timestamp;
+    if (to - from > gapMs) gaps.push({ from, to, minutes: Math.round((to - from) / 60000) });
+  }
+  return gaps;
+}
+
+/**
  * Geometry for the hand-rolled SVG chart: scaled points per segment,
  * y-axis ticks and target-band position. Pure, so it is unit-tested;
  * the UI only turns this into SVG nodes.

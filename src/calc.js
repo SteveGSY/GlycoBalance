@@ -241,8 +241,8 @@ export function autoMealLine(result) {
   const icr = formatRatio(result && result.icr);
   const range = d.range ? ` (${d.range})` : '';
   return d.kind === 'all-day'
-    ? `Meal time: All day · Carb ratio 1 U per ${icr} g`
-    : `Meal time: Auto — ${slot.name || d.title}${range} · Carb ratio 1 U per ${icr} g`;
+    ? `Meal time: All day · 1 U per ${icr} g`
+    : `Auto — ${slot.name || d.title}${range} · 1 U per ${icr} g`;
 }
 
 export function mealWindowDisplay(result) {
