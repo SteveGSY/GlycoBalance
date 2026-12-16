@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.62.1',
+    summary:
+      'Reading tidy-up: bold lead-ins such as Observations, not advice now sit on their own heading line with the paragraph underneath. Similar notes across Calc, Data, Insights, Sync and Settings were rewritten in short sentences, so dashes no longer land awkwardly at the start of a line. Dose maths unchanged.'
+  },
+  {
     version: '4.62.0',
     summary:
       'Polish pass on every page: text no longer sits right against the left edge of cards on Sync, Insights, Log, Data and Settings. Every card, nested panel, stat tile, table, chart and log row now has the same comfortable padding inside its rounded corners, headings and buttons line up consistently, and link rows use the warm app colour instead of stray blue. Checked in light and dark, narrow phones, child mode and extra-large text. Dose maths unchanged.'

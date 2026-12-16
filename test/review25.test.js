@@ -73,7 +73,7 @@ test('25 review edits present', () => {
 test('sign-in needed shows prominent Sign in & sync card, dismiss reveals it', () => {
   assert.match(html, /cloudSignInCard/);
   assert.match(html, /Sign in &amp; sync now/);
-  assert.match(html, /your log is safe on this phone and will sync straight after/);
+  assert.match(html, /Your log is safe on this phone. It will sync straight after/);
   assert.match(ui, /cloudSignInSyncBtn.*runCloudSync\(\{ interactive: true/s);
   assert.match(ui, /Dismissing must never dead-end/);
   assert.match(css, /signin-sync-btn \{ width: 100%; min-height: 54px/);

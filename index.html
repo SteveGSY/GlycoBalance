@@ -109,14 +109,14 @@
     <!-- Calculator ------------------------------------------------------- -->
     <section id="view-calc" class="view" role="tabpanel" aria-labelledby="tab-calc" tabindex="0">
       <div class="example-settings-banner" id="exampleSettingsBanner" hidden>
-        <p><strong>Example settings.</strong> The ratios, target and insulin action time still match the app's example values. Check they are your own, agreed with your diabetes team, before relying on a dose.</p>
+        <p class="lead-note"><strong class="lead-heading">Example settings</strong>The ratios, target and insulin action time still match the app's example values. Check they are your own. Agree them with your diabetes team before relying on a dose.</p>
         <div class="example-settings-actions">
           <button type="button" class="btn-mini" id="exampleSettingsCheckBtn">Check in Settings</button>
           <button type="button" class="btn-mini" id="exampleSettingsConfirmBtn">These are my settings</button>
         </div>
       </div>
       <details class="safety-note safety-compact">
-        <summary><strong>Check every dose</strong> — dose calculator helper, not medical advice. <span class="safety-more">Full warning ›</span></summary>
+        <summary><strong>Check every dose.</strong> This is a dose calculator helper. It is not medical advice. <span class="safety-more">Full warning ›</span></summary>
         <div>This is an dose calculator helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
       </details>
 
@@ -430,7 +430,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.62.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.62.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.62.1. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.62.1</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -475,9 +475,9 @@
         <p class="share-note" id="dataStatsCoverage" role="status"></p>
                 <details class="data-help" id="dataStatsHelp">
           <summary>What do these mean?</summary>
-          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets. Check yours with your diabetes team.</p>
+          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0. That is general guidance only. It is not your personal target. Check yours with your diabetes team.</p>
           <p><strong>Average glucose</strong> is the mean of all readings in the period. <strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts that average into the HbA1c it roughly corresponds to; it is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time.</p>
-          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average — lower is steadier, and under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period actually has readings; low cover makes every other statistic less reliable.</p>
+          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average. Lower is steadier. Under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period actually has readings; low cover makes every other statistic less reliable.</p>
           <p><strong>Low-glucose episodes</strong> count separate runs below 3.9 mmol/L. The overnight figures cover midnight to 6am, when lows are easiest to miss.</p>
         </details>
         <div class="data-stats" id="dataStats"></div>
@@ -493,7 +493,7 @@
 
       <div class="card" id="glookoCard">
         <div class="card-title"><span>Import Glooko data</span></div>
-        <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only — they are never added to your dose log, so active insulin cannot count insulin twice. Everything stays on this phone.</p>
+        <p class="share-note">Fill in your history straight away: in the Glooko web app (my.glooko.com, not the mobile app) choose <strong>Export</strong>, pick 90 days, download the file Glooko gives you (a zip of CSV files), then pick it here. You can also unzip it and select the CSV files. Sensor readings join your chart history; insulin and carbs become chart symbols only. They are never added to your dose log. That stops active insulin counting insulin twice. Everything stays on this phone.</p>
         <button type="button" class="btn-secondary" id="glookoImportBtn">Import Glooko export</button>
         <input type="file" id="glookoImportFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden />
         <div id="glookoImportPreview"></div>
@@ -505,7 +505,7 @@
     <section id="view-insights" class="view" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
       <div class="card">
         <div class="card-title"><span>Glucose insights</span></div>
-        <p class="observations-note"><strong>Observations, not advice.</strong> Patterns from your saved Dexcom and imported Glooko readings, on this phone only. Insights describe what the data shows — they are not medical advice and never change dose calculations. Discuss patterns with your diabetes team.</p>
+        <p class="observations-note lead-note"><strong class="lead-heading">Observations, not advice</strong>Patterns come from your saved Dexcom and imported Glooko readings. They stay on this phone. Insights describe what the data shows. They are not medical advice. They never change dose calculations. Discuss patterns with your diabetes team.</p>
         <div class="segmented segmented-4" role="group" aria-label="Insights period">
           <button type="button" class="seg-btn" data-insights-days="7" aria-pressed="false">7 days</button>
           <button type="button" class="seg-btn" data-insights-days="14" aria-pressed="true">14 days</button>
@@ -567,9 +567,9 @@
         <div id="insightsInsulinCarbs"></div>
         <details class="data-help">
           <summary>What do these mean?</summary>
-          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0 — general guidance only, not your personal targets.</p>
+          <p><strong>Time in range</strong> is the share of readings between 3.9 and 10.0 mmol/L. A general aim many diabetes teams use is over 70% in range, under 4% below 3.9 and under 1% below 3.0. That is general guidance only. It is not your personal target.</p>
           <p><strong>Estimated long-term glucose (HbA1c/GMI)</strong> converts average glucose into the HbA1c it roughly corresponds to. It is most meaningful with at least 14 days of data and the sensor readings cover at least 70% of the time, and it is not a lab HbA1c.</p>
-          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average — lower is steadier, under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period has readings; low cover makes every pattern less reliable.</p>
+          <p><strong>How steady glucose is (variability/CV)</strong> shows how much glucose swings around the average. Lower is steadier. Under 36% is a commonly used general aim. <strong>Sensor readings cover</strong> how much of the period has readings; low cover makes every pattern less reliable.</p>
           <p><strong>Post-meal rise</strong> compares glucose just before logged carbs with the highest reading in the next 3 hours. It describes what was observed; meals, insulin timing and activity all affect it.</p>
           <p>Imported Glooko insulin and carbs are summarised separately from your Pipsteady log and are never added to your dose log, so active insulin cannot count insulin twice.</p>
         </details>
@@ -655,7 +655,7 @@
         <p class="share-note" id="cloudStatus" role="status"></p>
         <p class="share-note app-context-note" id="syncContextNote" role="note"></p>
         <div class="signin-needed-card" id="cloudSignInCard" hidden>
-          <p><strong>Family sync is on.</strong> Google needs you to sign in again — your log is safe on this phone and will sync straight after.</p>
+          <p class="lead-note"><strong class="lead-heading">Family sync is on</strong>Google needs you to sign in again. Your log is safe on this phone. It will sync straight after.</p>
           <button type="button" class="btn-primary signin-sync-btn" id="cloudSignInSyncBtn">Sign in &amp; sync now</button>
         </div>
         <div id="cloudTopAction" hidden>
@@ -732,7 +732,7 @@
             <div id="cloudSettingsList"></div>
             <button type="button" class="btn-primary" id="cloudSettingsApplyBtn">OK — apply ticked settings</button>
           </div>
-          <p class="share-note"><strong>Dexcom login is part of family cloud sync.</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it — there is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the main Dexcom password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
+          <p class="share-note lead-note"><strong class="lead-heading">Dexcom login is part of family cloud sync</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it. There is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the main Dexcom password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
           <div class="sync-preview" id="cloudInvitePanel">
             <div class="card-title card-title--spaced"><span>Invite a family member</span></div>
             <ol class="invite-steps">
@@ -808,7 +808,7 @@
           <div class="card-title card-title--spaced"><span id="cloudJoinTitle" tabindex="-1">Join preview</span></div>
           <p class="share-note" id="cloudJoinBody"></p>
           <div id="cloudJoinSettingsList"></div>
-          <p class="share-note" id="cloudJoinDexcomRow" hidden><strong>Dexcom login included.</strong> It will be set up on this phone when you tap OK — merge and join.</p>
+          <p class="share-note lead-note" id="cloudJoinDexcomRow" hidden><strong class="lead-heading">Dexcom login included</strong>It will be set up on this phone when you tap OK. Then merge and join.</p>
           <div class="grid-2">
             <button type="button" class="btn-primary" id="cloudJoinMergeBtn">OK — merge and join</button>
             <button type="button" class="btn-secondary" id="cloudJoinCancelBtn">Cancel</button>
@@ -885,7 +885,7 @@
     <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
       <p class="settings-error" id="settingsError" role="alert"></p>
       <div class="example-settings-strip" id="settingsExampleStrip" hidden>
-        <strong>Example settings.</strong> Fields marked EXAMPLE still match the app's example values — replace them with your own, agreed with your diabetes team, or confirm below on the Calc tab.
+        <strong class="lead-heading">Example settings</strong>Fields marked EXAMPLE still match the app's example values. Replace them with your own. Agree them with your diabetes team. Or confirm below on the Calc tab.
       </div>
       <div class="settings-menu" id="settingsMenu">
         <div class="settings-menu-head">
@@ -1128,7 +1128,7 @@
             <p class="share-note">Pip never speaks by itself. Sound only starts when the speaker button is tapped, and only in Child mode. Turn this off to hide the speaker buttons.</p>
             <button type="button" class="btn-secondary" id="notificationOptInBtn">Allow notifications for check-again reminders</button>
             <p class="share-note" id="notificationStatus" role="status"></p>
-            <p class="share-note">Honest limit: Pipsteady has no server, so a closed web app cannot guarantee scheduled notifications — especially on iPhone. Allowing notifications lets the installed app try while it or its service worker is still alive. For a reliable reminder outside the app, use <strong>Add reminder to Calendar</strong> on the reminder, or your phone's Clock/Reminders.</p>
+            <p class="share-note">Honest limit: Pipsteady has no server, so a closed web app cannot guarantee scheduled notifications. This is especially true on iPhone. Allowing notifications lets the installed app try while it or its service worker is still alive. For a reliable reminder outside the app, use <strong>Add reminder to Calendar</strong> on the reminder, or your phone's Clock/Reminders.</p>
           </div>
           <label id="themePrefLabel">Theme</label>
           <div class="segmented segmented-3" role="group" aria-labelledby="themePrefLabel">
@@ -1151,7 +1151,7 @@
 
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
-        <p class="dexcom-publisher-warning"><strong>Main Dexcom account warning:</strong> use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
+        <p class="dexcom-publisher-warning lead-note"><strong class="lead-heading">Main Dexcom account warning</strong>Use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account. It is not just for glucose viewing. Keep it private. Only share it with family you fully trust.</p>
         <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="dexcom-connected" id="dexcomConnectedPanel" hidden>
@@ -1181,7 +1181,7 @@
           </div>
           <div class="field">
             <label for="dexcomPassword">Dexcom password</label>
-            <p class="share-note"><strong>Warning:</strong> this password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted — anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
+            <p class="share-note lead-note"><strong class="lead-heading">Warning</strong>This password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted. Anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
             <input type="password" id="dexcomPassword" name="dexcom-password" autocomplete="current-password" />
           </div>
           <label class="sync-setting-change dexcom-persistent-check">
@@ -1223,7 +1223,7 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.62.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.62.1</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
         <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
@@ -1232,7 +1232,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.62.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.62.1</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

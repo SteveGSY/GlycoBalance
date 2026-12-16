@@ -260,6 +260,6 @@ test('header pill: family sync state at a glance, tap opens Sync', () => {
   assert.ok(!html.includes('cloudDexcomToggle'));
   assert.ok(!html.includes('cloudJoinDexcomAccept'));
   assert.match(html, /id="dexcomShareToggle"/);
-  assert.match(html, /Dexcom login included\.<\/strong> It will be set up on this phone/);
+  assert.match(html, /Dexcom login included<\/strong>It will be set up on this phone/);
   assert.match(html, /only the main account/);
 });

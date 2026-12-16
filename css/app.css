@@ -4711,3 +4711,7 @@ button:disabled, .btn-primary:disabled, .btn-secondary:disabled,
   background: color-mix(in srgb, var(--mint) 28%, var(--surface-solid));
   color: var(--text-secondary); border: 1px dashed var(--border-strong);
 }
+
+/* v4.62.1 lead headings (Stephen): bold lead-in on its own line, paragraph under. */
+.lead-heading { display: block; margin: 0 0 6px; color: var(--text); font-size: 1.02em; line-height: 1.35; }
+.lead-note { text-wrap: pretty; }
