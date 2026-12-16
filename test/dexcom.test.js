@@ -141,8 +141,9 @@ test('dexcom: a refused login fails once, without echoing credentials', async ()
   await assert.rejects(
     () => fetchLatestGlucose(LOGIN, fetchImpl),
     (error) => {
-      assert.match(error.message, /Dexcom had a problem at its end/);
-      assert.match(error.message, /Enter glucose manually/);
+      assert.equal(error.code, 'dexcom-auth');
+      assert.match(error.message, /Check your login details are correct/);
+      assert.match(error.message, /Manual glucose entry works/);
       assert.doesNotMatch(error.message, /dexcom-secret-pw|steve@example\.com/);
       return true;
     }

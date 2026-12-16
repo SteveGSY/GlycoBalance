@@ -213,16 +213,24 @@ async function postJson(fetchImpl, base, path, body) {
   }
   const text = await response.text();
   if (!response.ok) {
-    // Status only — never echo a response body that might carry
-    // account details back into the UI or logs.
-    throw new Error(response.status === 401 || response.status === 403
+    // Never echo a response body that might carry account details
+    // back into the UI or logs. Known refusal codes are only used
+    // to classify the error: Dexcom can refuse a wrong password
+    // with HTTP 500, not just 401/403.
+    const refused = response.status === 401 || response.status === 403 ||
+      /AccountPasswordInvalid|InvalidPassword|PasswordInvalid|AccountNotFound|InvalidAccount/i.test(text);
+    const error = new Error(refused
       ? 'Dexcom would not accept that sign-in, so no glucose was fetched. ' +
-        'Check the publisher account, password and region in Settings, and ' +
-        'that Share is on with a follower added. Wait a few minutes before ' +
-        'trying again — repeated attempts can lock the account for 10–15 minutes. ' +
-        'Manual glucose entry works as normal meanwhile. (HTTP ' + response.status + ')'
+        'Check your login details are correct: the publisher account ' +
+        '(the main Dexcom account, not a follower), the password and the ' +
+        'region in Settings → Dexcom, and that Share is on with a follower ' +
+        'added. Wait a few minutes before trying again — repeated attempts ' +
+        'can lock the account for 10–15 minutes. Manual glucose entry ' +
+        'works as normal meanwhile.'
       : 'Dexcom had a problem at its end, so no glucose was fetched. ' +
         'Enter glucose manually, or tap Get from Dexcom again in a few minutes.');
+    if (refused) error.code = 'dexcom-auth';
+    throw error;
   }
   return text;
 }

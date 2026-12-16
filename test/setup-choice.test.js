@@ -34,3 +34,14 @@ test('google setup asks existing account vs new family, only chosen route shows'
   assert.match(ui,/cloudAccountChoice !== 'new'/);
   assert.match(ui,/cloudAccountChoice = 'existing'/);
 });
+
+test('sensor change wording capitalised and punctuated',()=>{
+  assert.match(ui,/New Dexcom sensor fitted\./);
+  assert.doesNotMatch(ui,/new Dexcom sensor fitted/);
+});
+
+test('repeated dexcom refusals prompt login check and back off',()=>{
+  assert.match(ui,/dexcomAuthFailures < 2/);
+  assert.match(ui,/Dexcom keeps refusing the sign-in/);
+  assert.match(ui,/dexcomAuthBackoffUntil = Date\.now\(\) \+ 15 \* 60 \* 1000/);
+});

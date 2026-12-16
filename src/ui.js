@@ -854,6 +854,8 @@ let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
 let lastDexcomPullAt = 0;
+let dexcomAuthFailures = 0; // consecutive refused sign-ins
+let dexcomAuthBackoffUntil = 0; // auto-pull pause after repeats
 let dexcomEditingAccount = false;
 // Finger-prick vs Dexcom: source decides everything. A value filled
 // by Get from Dexcom is taken as-is with no comparison. Typing or
@@ -1570,22 +1572,50 @@ function rememberDexcomReading(reading) {
   renderDexcomLatest();
 }
 
+/** Repeated refused sign-ins: prompt once to check the login
+ *  details are correct, and pause auto-pulls so a wrong saved
+ *  password cannot keep erroring (or lock the Dexcom account).
+ *  Manual Get from Dexcom still works. Returns the prompt to show,
+ *  or null. */
+function noteDexcomFailure(error) {
+  if (!error || error.code !== 'dexcom-auth') return null;
+  dexcomAuthFailures += 1;
+  if (dexcomAuthFailures < 2) return null;
+  dexcomAuthBackoffUntil = Date.now() + 15 * 60 * 1000;
+  return 'Dexcom keeps refusing the sign-in. Check your login details ' +
+    'are correct in Settings → Dexcom: main publisher account, password ' +
+    'and region. Pipsteady will stop retrying automatically for 15 ' +
+    'minutes so the account does not lock. Manual glucose entry works ' +
+    'as normal.';
+}
+function noteDexcomSuccess() {
+  dexcomAuthFailures = 0;
+  dexcomAuthBackoffUntil = 0;
+}
+
 /** Stephen: pull Dexcom on every app open / return to foreground so
  *  the trend line under glucose is current. Never fills the glucose
  *  box, never blocks, calm offline failure. In-flight guard plus a
  *  short gap stops rapid foreground flips hammering Dexcom logins. */
 async function pullDexcomOnOpen(reason = 'open') {
   if (!dexcomLogin || dexcomBusy) return;
+  if (Date.now() < dexcomAuthBackoffUntil) return;
   if (reason !== 'open' && Date.now() - lastDexcomPullAt < 45 * 1000) return;
   lastDexcomPullAt = Date.now();
   dexcomBusy = true;
   try {
     const reading = await fetchLatestGlucose(dexcomLogin);
+    noteDexcomSuccess();
     rememberDexcomReading(reading);
     storeFetchedReadings([reading]);
     renderDexcomLatest();
     if (glucoseSource === 'manual') scheduleDexcomComparison(0);
-  } catch {
+  } catch (error) {
+    const prompt = noteDexcomFailure(error);
+    if (prompt) {
+      renderDexcomStatus(prompt);
+      toast('Dexcom sign-in refused — check your login details are correct', 'error');
+    }
     const node = $('dexcomLatest');
     if (node && dexcomLogin) {
       node.hidden = false;
@@ -2005,6 +2035,7 @@ async function connectDexcom() {
       throw new Error('Dexcom worked, but this phone would not save the login.');
     }
     dexcomLogin = login;
+    noteDexcomSuccess();
     dexcomEditingAccount = false;
     dexcomReading = reading;
     rememberDexcomReading(reading);
@@ -2029,8 +2060,10 @@ async function connectDexcom() {
       scheduleCloudSync(1000);
     }
   } catch (error) {
+    const prompt = noteDexcomFailure(error);
     setText(
       'dexcomSettingsStatus',
+      prompt ? `${prompt} Nothing was saved.` :
       `${error && error.message ? error.message : 'Dexcom connection failed.'} ` +
         'Nothing was saved and manual glucose entry still works. Next tap: check the details above, then tap Connect Dexcom once.'
     );
@@ -2245,6 +2278,7 @@ async function fetchDexcomGlucose() {
   if (btn) { btn.disabled = true; btn.textContent = 'Getting glucose…'; }
   try {
     const reading = await fetchLatestGlucose(dexcomLogin);
+    noteDexcomSuccess();
     dexcomReading = reading;
     rememberDexcomReading(reading);
     storeFetchedReadings([reading]);
@@ -2260,7 +2294,8 @@ async function fetchDexcomGlucose() {
     renderDexcomSettingsKeepStatus();
     if (reading.stale) toast('Dexcom reading is over 15 minutes old — check before using', 'warn');
   } catch (error) {
-    renderDexcomStatus(
+    const prompt = noteDexcomFailure(error);
+    renderDexcomStatus(prompt ||
       `${error && error.message ? error.message : 'Dexcom fetch failed.'} ` +
         'Your log is safe. Next tap: enter glucose manually above, or tap Get from Dexcom once more.'
     );
@@ -2653,6 +2688,7 @@ async function refreshDataTab() {
   setText('dataStatus', 'Fetching the last 24 hours from Dexcom Share…');
   try {
     const fetched = await fetchGlucoseHistory(dexcomLogin);
+    noteDexcomSuccess();
     dexcomReading = fetched[fetched.length - 1];
     rememberDexcomReading(dexcomReading);
     storeFetchedReadings(fetched);
@@ -2668,9 +2704,10 @@ async function refreshDataTab() {
       `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. ${glucoseHistoryNote()}`
     );
   } catch (error) {
+    const prompt = noteDexcomFailure(error);
     setText(
       'dataStatus',
-      `${error && error.message ? error.message : 'Dexcom refresh failed.'} ` +
+      prompt || `${error && error.message ? error.message : 'Dexcom refresh failed.'} ` +
         'Saved readings on this phone are unchanged. Next tap: Refresh from Dexcom once more, or carry on — manual entry still works.'
     );
     renderDataCurrent();
@@ -4716,8 +4753,7 @@ function renderHistory() {
       if (item.band && KETONE_BAND_LABELS[item.band]) details.push(KETONE_BAND_LABELS[item.band]);
       main = el('div', { className: 'log-main' }, [`Ketones ${item.ketones.toFixed(1)} mmol/L`]);
     } else if (isSensorChange) {
-      details.push('new Dexcom sensor fitted');
-      main = el('div', { className: 'log-main' }, ['Dexcom sensor changed']);
+      main = el('div', { className: 'log-main' }, ['New Dexcom sensor fitted.']);
     } else if (isHypoTreatment) {
       if (item.bg !== null && item.bg !== undefined) details.push(`glucose ${Number(item.bg).toFixed(1)} mmol/L`);
       details.push('no insulin dose for this');
@@ -8213,7 +8249,7 @@ function bindSettings() {
     const entry = { ...nextEntryIdentity(syncState, 'sensor-change', now), type: 'sensor-change', timestamp: now };
     state.history = [entry, ...state.history];
     persist(); persistSync(); renderHistory(); recalculate();
-    toast('Sensor change logged');
+    toast('New Dexcom sensor fitted.');
     queueShareReminder(entry);
   });
   $('dexcomDisconnectBtn').addEventListener('click', disconnectDexcom);

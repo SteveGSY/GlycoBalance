@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.81.1',
+    summary:
+      'Sensor changes now read properly in the log and shares: “New Dexcom sensor fitted.” If Dexcom keeps refusing the sign-in, Pipsteady now prompts you to check your login details are correct and pauses automatic retries for 15 minutes so the account does not lock. Dose maths unchanged.'
+  },
+  {
     version: '4.81.0',
     summary:
       'Google Drive setup now asks first: do you already have a Pipsteady Google sync account? Yes restores your settings, log and Dexcom login from your existing account — made for a new phone or after deleting the app. No sets up a new family sync for the first time. Only the route you pick is shown, so nobody starts a second family by mistake. Dose maths unchanged.'
