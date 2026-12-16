@@ -173,10 +173,10 @@
            hypo treatment, ketone guidance or 999/111 advice. -->
       <div class="dot-serious-panel" id="dotSeriousPanel" role="alert" hidden>
         <p class="dot-serious-title">Hey — you need to tell a grown-up</p>
-        <p class="dot-serious-sub" id="dotSeriousSub">Pip is waving to get attention. Get help from a grown-up nearby.</p>
+        <p class="dot-serious-sub" id="dotSeriousSub">Get help from a grown-up nearby.</p>
         <a class="dot-serious-call" id="grownupCallBtn" href="tel:" hidden></a>
         <div class="dot-high-routine" id="dotHighRoutine" hidden>
-          <p class="dot-high-routine-intro">Being high happens. Pip is up high — let's bring it back down together, step by step.</p>
+          <p class="dot-high-routine-intro">Pip is up high. Let's bring it down, step by step.</p>
           <div class="dot-steps" aria-hidden="true">
             <span class="dot-steps-dot" id="dotStepsDot">
               <svg viewBox="0 0 64 64" focusable="false">
@@ -194,17 +194,17 @@
           </div>
           <ol class="dot-routine-list" id="dotRoutineList">
             <li><label><input type="checkbox" data-dot-step="grownup" /> <span>Tell a grown-up</span></label></li>
-            <li><label><input type="checkbox" data-dot-step="dose" /> <span>Check the dose together — only the dose the app and your grown-up plan show. No extra insulin.</span></label></li>
-            <li><label><input type="checkbox" data-dot-step="water" /> <span>Drink some water</span></label></li>
-            <li id="dotRoutineKetoneRow" hidden><label><input type="checkbox" data-dot-step="ketone" /> <span>Do the ketone check the app is asking for</span></label></li>
-            <li><label><input type="checkbox" data-dot-step="wait" /> <span>Wait, then check glucose again</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="dose" /> <span>Check the dose together. No extra insulin.</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="water" /> <span>Drink water</span></label></li>
+            <li id="dotRoutineKetoneRow" hidden><label><input type="checkbox" data-dot-step="ketone" /> <span>Ketone check</span></label></li>
+            <li><label><input type="checkbox" data-dot-step="wait" /> <span>Wait. Then check again.</span></label></li>
           </ol>
           <p class="dot-routine-done" id="dotRoutineDone" role="status" hidden>Pip is back down to the balance line. Well done for following the steps — keep checking with your grown-up.</p>
           <div class="dot-routine-reminder-actions">
-            <button type="button" class="btn-primary" id="dotReminderStartBtn">⏰ Remind me to check again in 15 minutes</button>
+            <button type="button" class="btn-primary" id="dotReminderStartBtn">⏰ Add 15-minute reminder</button>
             <button type="button" class="btn-secondary" id="dotVoiceBtn">🔊 Hear Pip</button>
           </div>
-          <p class="share-note">15 minutes is a reminder only — your grown-up plan may say a different time. Pip only speaks when you tap Hear Pip.</p>
+          <p class="share-note">Your grown-up plan may say a different time.</p>
         </div>
       </div>
 
@@ -218,16 +218,8 @@
         <div class="recheck-reminder-actions">
           <button type="button" class="btn-primary" id="recheckCheckNowBtn" hidden>Check glucose now</button>
           <button type="button" class="btn-secondary" id="recheckVoiceBtn">🔊 Hear Pip</button>
-          <button type="button" class="btn-secondary" id="recheckCalendarBtn">📅 Add reminder to Calendar</button>
-          <button type="button" class="btn-secondary" id="recheckNotifyBtn">Allow notifications</button>
-          <a class="btn-secondary recheck-shortcut-link" id="recheckShortcutLink" href="shortcuts://run-shortcut?name=GlycoBalance%20Timer&amp;input=text&amp;text=Check%20glucose%20again%20in%2015%20minutes">▶ Run my GlycoBalance Timer shortcut</a>
           <button type="button" class="btn-secondary" id="recheckDismissBtn">Dismiss reminder</button>
         </div>
-        <details class="recheck-shortcut-help" id="recheckShortcutHelp">
-          <summary>iPhone Timer/Alarm via Shortcuts (optional, set up once)</summary>
-          <p class="share-note">A web app cannot directly create a Clock alarm or timer. If you make a shortcut yourself, Pipsteady can ask iPhone to run it: open Shortcuts → + → add <strong>Start Timer</strong> for 15 minutes (or <strong>Create Alarm</strong>) → name it exactly <strong>GlycoBalance Timer</strong>. Then the button above runs your shortcut. If the shortcut does not exist, iPhone will say so — Calendar above is the reliable route that needs no setup.</p>
-        </details>
-        <p class="share-note" id="recheckOutsideNote">Reminder outside the app: Pipsteady has no server, so it cannot guarantee a notification when the app is closed — especially on iPhone. If notifications are allowed, it will try while the installed app/service worker is still alive. For a reliable outside reminder, tap <strong>Add reminder to Calendar</strong> and save it (on Android, open the downloaded/shared file with Calendar), or set your phone's Clock/Reminders. Your grown-up plan may say a different check time.</p>
       </div>
 
       <!-- Ketone log: only shown when the app asks for a ketone check
@@ -362,7 +354,7 @@
               <button type="button" class="btn-secondary" id="hypoRepeatBtn">Still low — I took another 15g</button>
               <button type="button" class="btn-secondary" id="hypoDismissBtn" hidden>Dismiss timer</button>
             </div>
-            <button type="button" class="btn-secondary" id="hypoCalendarBtn">📅 Add recheck to Calendar</button>
+            <button type="button" class="btn-secondary" id="hypoCalendarBtn">📅 Add 15-minute reminder</button>
             <p class="share-note hypo-box-note">Recheck after 15 minutes. The countdown stays on this phone if you switch tabs or reopen the app; keep the app open for the in-app alert.</p>
           </section>
         </div>
@@ -426,7 +418,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.58.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.58.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.59.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.59.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1211,7 +1203,7 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.58.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.59.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
         <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
@@ -1220,7 +1212,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.58.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.59.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

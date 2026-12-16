@@ -54,7 +54,7 @@ to be excluded.
 
 ## What it does
 
-- Easier Settings + safety PIN + voice shortcuts (v4.57.0): Settings
+- Easier Settings + safety PIN (v4.57.0): Settings
   home menu with grouped rows, current-value summaries, search and
   section screens (Frequent top, Delete data bottom); Pip can be
   switched on in Adult mode (default off, child always on, per phone);
@@ -83,8 +83,7 @@ to be excluded.
   Outside-the-app reminders cannot be guaranteed by a no-server web
   app when closed, especially iOS: opt-in notifications/service
   worker are best-effort, Add to Calendar (.ics alarm) is primary
-  for high/hypo rechecks, and an optional user-made
-  “GlycoBalance Timer” Shortcut can be run — the app cannot directly
+  for high/hypo rechecks — the app cannot directly
   create a Clock alarm/timer. In the hypo card Pip sips a glucose drink
   beside the big “I took my 15g fast carbs” button. Safety screens,
   dose maths and parent PIN are unchanged.

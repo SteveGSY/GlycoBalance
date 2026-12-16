@@ -476,8 +476,8 @@ function renderDotSeriousPanel(cls) {
     }
   }
   setText('dotSeriousSub', grownupContact
-    ? 'Pip is waving to get attention. Tell a grown-up nearby, or tap to call.'
-    : 'Pip is waving to get attention. Get help from a grown-up nearby.');
+    ? 'Get help nearby, or tap to call.'
+    : 'Get help from a grown-up nearby.');
 }
 function bindDotTap() {
   const dot = $('balanceBandDot');
@@ -510,8 +510,8 @@ function speakDot() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(DOT_VOICE_TEXT);
     utterance.lang = 'en-GB';
-    utterance.rate = 0.95;
-    utterance.pitch = 1.1;
+    utterance.rate = 1.05;
+    utterance.pitch = 1.7; // squeaky Pip voice
     window.speechSynthesis.speak(utterance);
   } catch {
     toast('Pip voice could not play — the words are on screen');
@@ -593,12 +593,6 @@ function renderRecheckReminder() {
   if (voiceBtn) voiceBtn.hidden = !(ageMode === 'child' && dotVoiceEnabled);
   const routineVoice = $('dotVoiceBtn');
   if (routineVoice) routineVoice.hidden = !(ageMode === 'child' && dotVoiceEnabled);
-  // Shortcuts is iPhone-only; Android gets Calendar/share instead.
-  const isIos = installPlatform() === 'ios';
-  const shortcutLink = $('recheckShortcutLink');
-  if (shortcutLink) shortcutLink.hidden = !isIos;
-  const shortcutHelp = $('recheckShortcutHelp');
-  if (shortcutHelp) shortcutHelp.hidden = !isIos;
   renderNotificationSettings();
   if (stateNow.status === 'none') {
     if (recheckReminderInterval) { clearInterval(recheckReminderInterval); recheckReminderInterval = null; }
@@ -636,7 +630,7 @@ function startRecheckReminder(source = 'routine') {
   recheckReminder = saveRecheckReminder(createRecheckReminder(Date.now(), source));
   scheduleServiceWorkerReminder();
   renderRecheckReminder();
-  toast('Check-again reminder set for 15 minutes — grown-up plan may differ. Add it to Calendar for a reliable outside reminder.');
+  toast('Reminder added for 15 minutes — grown-up plan may differ.');
 }
 async function addRecheckToCalendar(kind, dueAt) {
   const ics = buildRecheckIcs({ dueAt, kind });
@@ -654,7 +648,7 @@ async function addRecheckToCalendar(kind, dueAt) {
     }
   } catch (error) {
     if (error?.name === 'AbortError') {
-      toast('Calendar reminder not added — tap Add reminder to Calendar to try again');
+      toast('Reminder is set in the app — calendar file was not saved');
       return;
     }
     // Sharing unavailable (common on Android browsers): download below,
@@ -677,7 +671,7 @@ async function addRecheckToCalendar(kind, dueAt) {
   }
 }
 function bindRecheckReminder() {
-  $('dotReminderStartBtn')?.addEventListener('click', () => startRecheckReminder('routine'));
+  $('dotReminderStartBtn')?.addEventListener('click', async () => { startRecheckReminder('routine'); await addRecheckToCalendar('high', recheckReminder.dueAt); });
   $('dotVoiceBtn')?.addEventListener('click', speakDot);
   $('recheckVoiceBtn')?.addEventListener('click', speakDot);
   $('recheckNotifyBtn')?.addEventListener('click', requestNotificationOptIn);
@@ -719,8 +713,8 @@ function renderWarmGreeting(result, hasGlucose, hasCarbs) {
   const panel = $('childProgress');
   if (!panel) return;
   const child = ageMode === 'child';
-  panel.hidden = !child;
-  if (!child) return;
+  panel.hidden = !child || ['hypo','high','ketone'].includes(result?.status);
+  if (panel.hidden) return;
   const progress = childProgress({ hasGlucose, hasCarbs, status: result?.status });
   const list = $('childProgressSteps');
   if (list) {
@@ -3229,7 +3223,7 @@ function renderAlert(result) {
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
-  setText('alertTitle', (result.status==='hypo'||result.status==='high' ? safetyLead(ageMode) : '') + title);
+  setText('alertTitle', title);
   renderBalanceBand(bg, cls);
   renderDotSeriousPanel(cls);
   const hypoState = hypoTimerState(hypoTimer);
@@ -4010,7 +4004,7 @@ function renderHypoTimer(){
     ? `I took my ${HYPO_TREATMENT_CARBS_G}g fast carbs`
     : `I took ${HYPO_TREATMENT_CARBS_G}g fast carbs`;
   setText('hypoBoxTitle', `Hypo treatment — ${HYPO_TREATMENT_CARBS_G}g fast carbs`);
-  setText('hypoBoxText', (ageMode==='child'?'Hey — you need to tell a grown-up. ':'') +
+  setText('hypoBoxText', '' +
     `Fixed ${HYPO_TREATMENT_CARBS_G}g fast carbs, such as glucose tablets or juice. ` +
     'It is logged on its own and never goes into meal carbs or the dose.');
   const hypoCall=$('hypoGrownupCallBtn');
@@ -4040,7 +4034,7 @@ function renderHypoTimer(){
     setText('hypoCountdown', '00:00');
     setText('hypoTimerText', hypoTimer.acknowledged
       ? 'Recheck prompt acknowledged. Dismiss the timer, or take another 15g if still low.'
-      : (ageMode==='child'?'Hey — you need to tell a grown-up. ':'')+'Check glucose again now. If still low, take another 15g fast carbs.');
+      : 'Check glucose again now. If still low, take another 15g fast carbs.');
     if(dismiss) dismiss.hidden=!hypoTimer.acknowledged;
     if(!hypoTimer.notified){
       hypoTimer=saveHypoTimer({...hypoTimer,notified:true});

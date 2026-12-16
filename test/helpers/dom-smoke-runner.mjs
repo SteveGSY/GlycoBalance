@@ -221,8 +221,7 @@ if (scenario === 'child' || scenario === 'android') {
     userAgent: window.navigator.userAgent,
     innerWidth: window.innerWidth,
     installText: doc.getElementById('settingsInstallText')?.textContent,
-    shortcutHidden: doc.getElementById('recheckShortcutLink')?.hidden,
-    shortcutHelpHidden: doc.getElementById('recheckShortcutHelp')?.hidden
+    shortcutPresent: Boolean(doc.getElementById('recheckShortcutLink'))
   };
 }
 result.context = {
@@ -368,7 +367,7 @@ if (scenario === 'child' || scenario === 'android') {
   result.child.reminderHidden = doc.getElementById('recheckReminderPanel')?.hidden;
   result.child.reminderText = doc.getElementById('recheckReminderText')?.textContent;
   result.child.voiceHidden = doc.getElementById('recheckVoiceBtn')?.hidden;
-  result.child.calendarText = doc.getElementById('recheckCalendarBtn')?.textContent;
+  result.child.calendarText = doc.getElementById('dotReminderStartBtn')?.textContent; result.child.panelCalendarPresent = Boolean(doc.getElementById('recheckCalendarBtn'));
   result.child.storedReminder = JSON.parse(window.localStorage.getItem('glycobalance_recheck_reminder_v1') || 'null');
   await setBg('15');
   result.child.ketoneRowHidden = doc.getElementById('dotRoutineKetoneRow')?.hidden;

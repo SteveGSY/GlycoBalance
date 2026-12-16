@@ -216,7 +216,7 @@ test('Pip animation, serious red wave, hypo drink and Settings-only picker wirin
   assert.equal(isSeriousDotState('in-range'), false);
   for (const status of ['hypo', 'high', 'ketone']) {
     assert.match(childProgress({ hasGlucose: true, status }).message,
-      /Hey — you need to tell a grown-up/);
+      /Pip needs a grown-up/);
   }
 });
 
@@ -269,10 +269,10 @@ test('calendar recheck file has alarm, no health values; outside limit is honest
   const html = read('../index.html');
   const ui = read('../src/ui.js');
   const sw = read('../sw.js');
-  assert.match(html, /Remind me to check again in 15 minutes/);
+  assert.match(html, /Add 15-minute reminder/); assert.doesNotMatch(html, /shortcut|siri/i);
   assert.match(html, /Hear Pip/);
-  assert.match(html, /Add reminder to Calendar/);
-  assert.match(html, /cannot guarantee a notification when the app is closed/);
+  assert.doesNotMatch(html, /id="recheckCalendarBtn"/);
+  assert.match(ui, /addRecheckToCalendar\('high', recheckReminder.dueAt\)/); assert.match(ui, /utterance.pitch = 1.7/);
   assert.match(html, /Pip never speaks by itself/);
   assert.match(ui, /speechSynthesis/);
   assert.match(ui, /requestPermission/);

@@ -105,9 +105,9 @@ test('DOM smoke: child Pip, meal icons, serious contact and hypo drink button', 
   assert.match(result.child.countdownText, /^15:00|14:5\d$/);
   assert.equal(result.child.highRoutineHidden, false);
   assert.equal(result.child.highKetoneRowHidden, true);
-  assert.match(result.child.highRoutineText, /Being high happens/);
+  assert.match(result.child.highRoutineText, /Pip is up high/);
   assert.match(result.child.highRoutineText, /No extra insulin/);
-  assert.match(result.child.highRoutineText, /Drink some water/);
+  assert.match(result.child.highRoutineText, /Drink water/);
   assert.equal(result.child.highDotLeft, '80%');
   assert.equal(result.child.highDoneHidden, false);
   assert.equal(result.child.ketoneRowHidden, false);
@@ -115,7 +115,7 @@ test('DOM smoke: child Pip, meal icons, serious contact and hypo drink button', 
   assert.equal(result.child.reminderHidden, false);
   assert.match(result.child.reminderText, /Check glucose again at/);
   assert.equal(result.child.voiceHidden, false);
-  assert.match(result.child.calendarText, /Add reminder to Calendar/);
+  assert.match(result.child.calendarText, /Add 15-minute reminder/); assert.equal(result.child.panelCalendarPresent, false);
   assert.equal(result.child.storedReminder.dueAt - result.child.storedReminder.startedAt, 15 * 60 * 1000);
 });
 
@@ -130,8 +130,7 @@ test('DOM smoke: Android Chrome child mode, install, icons, tel, voice, reminder
   assert.equal(result.child.hypoButton, 'I took my 15g fast carbs');
   assert.equal(result.child.reminderHidden, false);
   assert.equal(result.child.voiceHidden, false);
-  assert.equal(result.child.shortcutHidden, true);
-  assert.equal(result.child.shortcutHelpHidden, true);
+  assert.equal(result.child.shortcutPresent, false);
 });
 
 test('DOM smoke: Settings home menu, search, section back, adult Pip, PIN before delete', () => {
