@@ -17,3 +17,14 @@
 - Roles today: family owner (invite/passphrase/Dexcom unlink) vs members;
   school/carer view is read-only and local. Full owner/parent/carer/child
   role permissions and device revocation remain future work.
+
+- Dexcom credentials on-device are in browser local storage (plaintext JSON):
+  a strict Content Security Policy limits script injection, credentials are
+  never put in logs/backups/exports/diagnostics, and cloud sharing is opt-in
+  (default off). Browser storage cannot match a native keychain; disconnect
+  wipes them. Message-share checksum is damage detection, not sender
+  authentication; always preview before merging.
+- CI: `.github/workflows/test.yml` runs tests + audit on push/PR (needs
+  adding via GitHub web UI if the integration lacks Workflows permission).
+
+See [REFERENCES.md](REFERENCES.md) for OWASP/WCAG and clinical references.

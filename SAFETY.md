@@ -27,3 +27,5 @@ estimate from logged doses and the configured action time — documented, not
 measured; recorded doses are what was logged, not independently confirmed.
 Clinician-reviewed reference test vectors are still needed before wider
 promotion; unit tests alone do not prove clinical safety.
+
+See [REFERENCES.md](REFERENCES.md) for MHRA/NICE/NHS/Dexcom/WCAG/OWASP sources.

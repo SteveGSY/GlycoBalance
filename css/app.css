@@ -5447,3 +5447,24 @@ html[data-age-mode="child"] .nav-btn{min-height:64px;font-size:.82rem;font-weigh
 html[data-age-mode="child"] .nav-btn[aria-selected="true"]{outline:3px solid var(--mint);outline-offset:-3px}
 @media(min-width:900px){.container{padding-top:24px}.view{gap:16px}.card{margin-bottom:16px}.nav-btn{min-height:52px}}
 @media(max-width:380px){.card{padding:12px}.nav-label{font-size:.68rem}}
+
+/* v4.89 all charts scrub line+dot, hierarchy, desktop calc */
+.data-chart svg,.iob-chart svg{touch-action:pan-y}
+.chart-scrub{pointer-events:none}
+.heatmap-scrub-wrap{position:relative}
+.heatmap-scrub-line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--text);opacity:.85;border-radius:2px;pointer-events:none;z-index:2}
+.heatmap-scrub-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--mint);border:3px solid var(--surface-solid);box-shadow:0 0 0 6px color-mix(in srgb,var(--mint) 28%,transparent);pointer-events:none;z-index:3;box-sizing:border-box}
+.insights-heatmap td.heat-selected{outline:3px solid var(--text);outline-offset:-3px}
+#view-calc .balance-card{border-width:2px}
+#view-calc .today-card{opacity:.98}
+@media(min-width:900px){
+ #view-calc:not([hidden]){grid-template-columns:minmax(0,1.35fr) minmax(320px,.85fr);align-items:start}
+ #view-calc>.balance-card{grid-column:1}
+ #view-calc>#todayCard,#view-calc>#iobCard{grid-column:2}
+ #view-calc>*{grid-column:1/-1}
+}
+@media(max-width:700px){
+ .nav-inner{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .nav-btn{min-width:0}.nav-label{font-size:.66rem;letter-spacing:-.02em}
+ .container{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+}

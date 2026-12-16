@@ -2439,8 +2439,9 @@ function attachGenericScrub(container, readoutId, { width, left, right, top, bot
   const group = document.createElementNS(ns, 'g'); group.setAttribute('class','chart-scrub'); group.hidden = true;
   const line = document.createElementNS(ns, 'line'); line.setAttribute('class','chart-scrub-line');
   line.setAttribute('y1', top); line.setAttribute('y2', bottom);
-  const dot = document.createElementNS(ns, 'circle'); dot.setAttribute('class','chart-scrub-dot'); dot.setAttribute('r','6');
-  group.append(line, dot); svg.append(group);
+  const halo = document.createElementNS(ns, 'circle'); halo.setAttribute('class','chart-scrub-halo'); halo.setAttribute('r','13');
+  const dot = document.createElementNS(ns, 'circle'); dot.setAttribute('class','chart-scrub-dot'); dot.setAttribute('r','7');
+  group.append(line, halo, dot); svg.append(group);
   const show = (clientX) => {
     const rect = svg.getBoundingClientRect(); if (!rect.width) return;
     const x = Math.min(width-right, Math.max(left, ((clientX-rect.left)/rect.width)*width));
@@ -2448,7 +2449,7 @@ function attachGenericScrub(container, readoutId, { width, left, right, top, bot
     const result = onFraction(fraction); if (!result) return;
     group.hidden = false;
     const sx = result.x ?? x; line.setAttribute('x1',sx); line.setAttribute('x2',sx);
-    dot.setAttribute('cx',sx); dot.setAttribute('cy',result.y ?? top+10);
+    dot.setAttribute('cx',sx); dot.setAttribute('cy',result.y ?? top+10); halo.setAttribute('cx',sx); halo.setAttribute('cy',result.y ?? top+10);
     readout.textContent = result.text;
   };
   svg.addEventListener('pointerdown', e=>{svg.setPointerCapture?.(e.pointerId);show(e.clientX);});
@@ -3109,7 +3110,22 @@ function renderInsightsHeatmap(rows) {
     }
     table.append(tr);
   });
-  container.replaceChildren(table);
+  const wrap = el('div', { className: 'heatmap-scrub-wrap' });
+  const line = el('div', { className: 'heatmap-scrub-line', hidden: true });
+  const dot = el('div', { className: 'heatmap-scrub-dot', hidden: true });
+  wrap.append(table, line, dot);
+  container.replaceChildren(wrap);
+  const moveHeat = (e) => {
+    const td = e.target.closest?.('td'); if (!td) return;
+    const wr = wrap.getBoundingClientRect(); const r = td.getBoundingClientRect();
+    const x = r.left - wr.left + r.width / 2; const y = r.top - wr.top + r.height / 2;
+    line.hidden = false; dot.hidden = false;
+    line.style.left = `${x}px`; dot.style.left = `${x}px`; dot.style.top = `${y}px`;
+    table.querySelectorAll('td.heat-selected').forEach((c) => c.classList.remove('heat-selected'));
+    td.classList.add('heat-selected');
+  };
+  wrap.addEventListener('pointerdown', moveHeat);
+  wrap.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) moveHeat(e); });
 }
 
 function insightsNoteList(notes) {

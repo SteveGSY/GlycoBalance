@@ -992,7 +992,15 @@ export class DriveClient {
     }
   }
 
-  async updateFile(fileId, text) {
+  async updateFile(fileId, text, expectedHeadRevisionId = null) {
+    // Narrow the check/write race: re-read revision immediately before
+    // PATCH and fail as a conflict for download-merge-retry.
+    if (expectedHeadRevisionId) {
+      const before = await this.getMeta(fileId);
+      if (before.headRevisionId && before.headRevisionId !== expectedHeadRevisionId) {
+        const e = new Error('Family sync changed on another device.'); e.code='SYNC_CONFLICT'; throw e;
+      }
+    }
     const response = await this.request(
       `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,name,headRevisionId`,
       {
@@ -1345,9 +1353,7 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       setupCompleted: Boolean(local.setupCompleted || local.setupCompletedAt) ||
         incoming.share.setupCompleted === true
     };
-    // Dexcom login is always included in cloud sync (encrypted)
-    // when a phone has it connected — no tick box (Stephen's
-    // decision, v4.40.0). A phone without it preserves the cloud
+    // Dexcom login is included only if owner opted in (shareLogin). A phone without it preserves the cloud
     // copy; only an explicit Dexcom disconnect on a phone
     // (removeDexcom, with no local login) removes it on next sync.
     const dexcomForUpload = dexcomForCloudUpload({
@@ -1380,7 +1386,11 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
         recheck.headRevisionId !== meta.headRevisionId && attempt < 2) {
       continue;
     }
-    await drive.updateFile(cloudState.mainFileId, JSON.stringify(nextEnvelope));
+    try { await drive.updateFile(cloudState.mainFileId, JSON.stringify(nextEnvelope), meta.headRevisionId); }
+    catch (e) { if (e && e.code === 'SYNC_CONFLICT' && attempt < 2) continue; throw e; }
+    // Post-write verify: if another device overwrote after us, merge again.
+    try { const verify = parseCloudEnvelopeText(await drive.downloadText(cloudState.mainFileId), 'main');
+      if ((verify.rev !== nextRevision || verify.dev !== local.syncState.deviceId) && attempt < 2) continue; } catch {}
     cloudState.lastRevision = nextRevision;
     cloudState.removeDexcom = false;
     if (!decision.pending && decision.action !== 'rejected') {
@@ -1445,7 +1455,8 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
         recheck.headRevisionId !== meta.headRevisionId && attempt < 2) {
       continue;
     }
-    await drive.updateFile(cloudState.glucoseFileId, JSON.stringify(nextEnvelope));
+    try { await drive.updateFile(cloudState.glucoseFileId, JSON.stringify(nextEnvelope), meta.headRevisionId); }
+    catch (e) { if (e && e.code === 'SYNC_CONFLICT' && attempt < 2) continue; throw e; }
     return;
   }
 }
