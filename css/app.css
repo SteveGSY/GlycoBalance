@@ -4585,3 +4585,25 @@ html[data-age-mode="child"] .meal-tile-name { font-size: .9rem; }
 @media (max-width: 560px) {
   .meal-tiles { grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
 }
+
+/* v4.61.3 compact quick carbs (Stephen): customisable presets stay,
+   but boxes are smaller and tighter so they take less room on Calc.
+   Three across, 44px minimum touch height kept. */
+.quick-carbs-help { margin-top: 7px; font-size: 0.75rem; }
+.quick-carbs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px; margin-top: 6px;
+}
+.quick-carbs .chip {
+  min-height: 44px; padding: 6px 4px; border-radius: 14px;
+  font-size: 0.82rem; font-weight: 750; line-height: 1.15;
+  overflow-wrap: break-word;
+}
+.quick-carbs .chip-clear { grid-column: 1 / -1; min-height: 44px; }
+html[data-age-mode="child"] .quick-carbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-age-mode="child"] .quick-carbs .chip { min-height: 52px; font-size: 0.9rem; padding: 8px 6px; }
+html[data-text-size="extra-large"] .quick-carbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-text-size="extra-large"] .quick-carbs .chip { min-height: 52px; font-size: 0.95rem; }
+@media (max-width: 380px) {
+  .quick-carbs .chip { font-size: 0.78rem; padding-inline: 3px; }
+}

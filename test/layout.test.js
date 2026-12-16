@@ -249,3 +249,15 @@ test('Dexcom pulled on open and foreground, calm offline (v4.61.2)', () => {
   assert.match(ui, /pullDexcomOnOpen\('foreground'\)/);
   assert.match(ui, /could not check just now \(offline\?\)/);
 });
+
+
+test('compact quick carbs, customisable kept (v4.61.3)', () => {
+  const v = css.slice(css.indexOf('v4.61.3 compact quick carbs'));
+  assert.match(v, /\.quick-carbs \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[^}]*gap: 6px;/s);
+  assert.match(v, /\.quick-carbs \.chip \{[^}]*min-height: 44px;[^}]*padding: 6px 4px;[^}]*font-size: 0\.82rem;/s);
+  assert.match(v, /html\[data-age-mode="child"\] \.quick-carbs \.chip \{ min-height: 52px;/);
+  assert.match(v, /html\[data-text-size="extra-large"\] \.quick-carbs \{ grid-template-columns: repeat\(2,/);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /state\.quickCarbs\.filter/);
+  assert.match(html, /id="quickCarbsEditor"/);
+});

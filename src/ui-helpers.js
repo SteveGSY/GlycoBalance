@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.61.3',
+    summary:
+      'Quick carbs are smaller and tighter on Calc — three compact boxes across instead of big two-column buttons, so they take much less room. They stay fully customisable in Settings, tap targets stay at least 44px, and child mode and extra-large text keep bigger two-across boxes. Dose maths unchanged.'
+  },
+  {
     version: '4.61.2',
     summary:
       'Calc order tidied: carbohydrates now sit directly under blood glucose, so the two numbers you type are together, and meal time is a compact strip of smaller tiles below instead of a big card overpowering the rest. Dexcom is pulled automatically every time the app opens or comes back to the front, so the reading and trend arrow under the glucose box stay current; if you are offline it fails calmly and never blocks manual entry. Dose maths unchanged.'
