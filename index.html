@@ -412,15 +412,10 @@
         </div>
         </div>
 
-          <div class="field meal-time-field">
-            <span class="field-label" id="mealTilesLabel">Meal time</span>
-            <div class="meal-tiles" id="mealTiles" role="radiogroup" aria-labelledby="mealTilesLabel"></div>
-            <p class="meal-tiles-note">Icons are chosen in Settings.</p>
+          <div class="auto-meal-line">
+            <span id="autoMealLine" role="status">Meal time: Auto</span>
+            <button type="button" class="btn-mini" id="slotFlatSettingsBtn">Settings</button>
             <select id="slotSelect" class="visually-hidden-select" aria-hidden="true" tabindex="-1"></select>
-            <div class="slot-flat-note" id="slotFlatNote" hidden>
-              <span>All day (same ratios)</span>
-              <button type="button" class="btn-mini" id="slotFlatSettingsBtn">Settings</button>
-            </div>
           </div>
 
         <!-- Recommended dose summary: one card, each fact once.
@@ -482,7 +477,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.70.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.70.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.71.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.71.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1253,7 +1248,7 @@
         </div>
 
         <div id="panelSlots">
-          <p class="share-note">Choose each meal's icon here in Settings — Calc meal tiles and the log then show the icon you picked, including custom meals. Icons save with settings and travel in family sync with the usual tick-box review; update family phones first, as older versions may reject new settings.</p>
+          <p class="share-note">Meal time on Calc is Auto from these settings. Choose each meal's icon here in Settings — the log shows the icon you picked, including custom meals. Icons save with settings and travel in family sync with the usual tick-box review; update family phones first, as older versions may reject new settings.</p>
           <div id="slotsEditorList"></div>
           <p class="field-error" id="slotWarning" role="status"></p>
           <button type="button" class="btn-secondary" id="addSlotBtn">+ Add meal time</button>
@@ -1422,7 +1417,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.70.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.71.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1430,7 +1425,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.70.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.71.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

@@ -213,6 +213,7 @@ if (scenario === 'child' || scenario === 'android') {
     ageMode: doc.documentElement.dataset.ageMode,
     greeting: doc.getElementById('warmGreetingTitle')?.textContent,
     mealTileIcons: [...doc.querySelectorAll('#mealTiles .meal-tile-icon')].map((n) => n.textContent),
+    autoMealLine: doc.getElementById('autoMealLine')?.textContent,
     pickerCount: doc.querySelectorAll('#slotsEditorList .meal-icon-choice').length,
     pickerSelected: [...doc.querySelectorAll('#slotsEditorList .meal-icon-choice.is-selected')].map((n) => n.textContent),
     logText: doc.getElementById('historyList')?.textContent,

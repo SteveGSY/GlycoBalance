@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.71.0',
+    summary:
+      'Calc home is simpler: meal-time selection icons are gone. One Auto line shows the meal time from your Settings, its times and the carb ratio used, and the check before logging a dose shows that same time slot and carb ratio. Change meal times and ratios in Settings. Dose maths unchanged.'
+  },
+  {
     version: '4.70.0',
     summary:
       'Desktop now looks like a proper centred webpage, with its own wider layout and top menu, while phones keep the compact bottom-menu layout. Invite a family member only shows once this device has joined as the file owner, never before an invite is accepted. Sync now explains clearly when no credentials are asked because this device already joined and remembers the passphrase key, or the browser was already signed in to Google, and that a fresh join still needs Google sign-in, the family passphrase and a preview check. Dose maths unchanged.'

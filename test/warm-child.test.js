@@ -46,11 +46,11 @@ test('warm child UI wiring keeps safety and parent gate intact', () => {
   const ui = read('../src/ui.js');
   const css = read('../css/app.css');
   assert.match(html, /id="warmGreeting"/);
-  assert.match(html, /id="mealTiles" role="radiogroup"/);
-  assert.match(html, /Icons are chosen in Settings/);
+  assert.doesNotMatch(html, /id="mealTiles"/);
+  assert.match(html, /id="autoMealLine"/);
   assert.match(ui, /navigator\.vibrate/);
   assert.match(ui, /Great checking — all logged/);
-  assert.match(css, /html\[data-age-mode="child"\] \.meal-tile-icon/);
+  assert.match(css, /\.auto-meal-line\{display:flex/);
   assert.match(html, /balance-dot-character/);
   assert.match(css, /balance-band\.hypo \.dot-mouth-concerned/);
   assert.match(css, /balance-band\.high \.dot-mouth-concerned/);

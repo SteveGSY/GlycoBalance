@@ -234,6 +234,17 @@ const formatRatio = (value) => {
  * @returns {{kind:string, title:string, detail:string, sticky:string,
  *            ariaLabel:string}}
  */
+/** One-line Auto meal check for Calc home + dose confirmation. */
+export function autoMealLine(result) {
+  const d = mealWindowDisplay(result);
+  const slot = (result && result.slot) || {};
+  const icr = formatRatio(result && result.icr);
+  const range = d.range ? ` (${d.range})` : '';
+  return d.kind === 'all-day'
+    ? `Meal time: All day · Carb ratio 1 U per ${icr} g`
+    : `Meal time: Auto — ${slot.name || d.title}${range} · Carb ratio 1 U per ${icr} g`;
+}
+
 export function mealWindowDisplay(result) {
   const slot = (result && result.slot) || {};
   const icr = formatRatio(result && result.icr);

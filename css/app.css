@@ -5095,3 +5095,8 @@ html[data-age-mode="child"]{--warm-tile:#d6bd90;--warm-tile-ink:#2a2015}
 @media (min-width: 701px) and (max-width: 899px) {
   .container, .nav-inner { margin-left: auto; margin-right: auto; }
 }
+
+/* v4.71.0 Auto meal one line (Stephen): no home selection icons. */
+.auto-meal-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin:10px 0;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-weight:650;line-height:1.4}
+.auto-meal-line .btn-mini{flex:0 0 auto;min-height:44px;padding:6px 14px}
+@media(max-width:380px){.auto-meal-line{padding:8px 10px;font-size:.92rem}}

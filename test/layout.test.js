@@ -207,8 +207,8 @@ test('Calc accent lines gone, Dexcom under reading and bolder (v4.61.0)', () => 
   // Button sits after the glucose input and before Meal time.
   const bg = html.indexOf('id="bgInput"');
   const dex = html.indexOf('id="dexcomFetchBtn"');
-  const meal = html.indexOf('meal-time-field');
-  assert.ok(bg < dex && dex < meal, 'Dexcom directly under reading, above meal tiles');
+  const meal = html.indexOf('auto-meal-line');
+  assert.ok(bg < dex && dex < meal, 'Dexcom directly under reading, above Auto meal line');
 });
 
 test('severity colours + Dexcom difference headline (v4.61.0)', () => {
@@ -231,15 +231,14 @@ test('dose card tidy: even quick carbs, normal font, even entered boxes (v4.61.1
   assert.doesNotMatch(v, /font-family: var\(--mono\)/);
 });
 
-test('carbs under glucose, compact meal tiles (v4.61.2)', () => {
+test('carbs under glucose, Auto meal one line (v4.71.0)', () => {
   const bg = html.indexOf('id="bgInput"');
   const carbs = html.indexOf('id="carbsInput"');
-  const meal = html.indexOf('meal-time-field');
+  const meal = html.indexOf('auto-meal-line');
   const dose = html.indexOf('id="doseHero"');
-  assert.ok(bg < carbs && carbs < meal && meal < dose, 'glucose, carbs, meal, dose order');
-  const v = css.slice(css.indexOf('v4.61.2 Calc order'));
-  assert.match(v, /\.meal-tile \{ min-height: 56px;/);
-  assert.match(v, /\.meal-tile-icon \{ font-size: 1\.2rem;/);
+  assert.ok(bg < carbs && carbs < meal && meal < dose, 'glucose, carbs, Auto meal, dose order');
+  assert.doesNotMatch(html, /id="mealTiles"/);
+  assert.match(css, /\.auto-meal-line\{display:flex/);
 });
 
 test('Dexcom pulled on open and foreground, calm offline (v4.61.2)', () => {

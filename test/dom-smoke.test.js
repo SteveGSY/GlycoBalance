@@ -89,7 +89,7 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
 test('DOM smoke: child Pip, meal icons, serious contact and hypo drink button', () => {
   const result = runSmoke('child');
   assert.equal(result.child.ageMode, 'child');
-  assert.ok(result.child.mealTileIcons.includes('🍕'));
+  assert.equal(result.child.mealTileIcons.length, 0); assert.match(result.child.autoMealLine, /Meal time: (Auto|All day)/); assert.match(result.child.autoMealLine, /Carb ratio 1 U per/);
   assert.equal(result.child.pickerCount, 72); // 4 meals x 18 icons, Settings only
   assert.deepEqual(result.child.pickerSelected, ['🍳', '🍕', '🍝', '🥣']);
   assert.match(result.child.logText, /🍕 4\.50 U \(Lunch\)/);
@@ -124,7 +124,7 @@ test('DOM smoke: Android Chrome child mode, install, icons, tel, voice, reminder
   assert.match(result.child.userAgent, /Android/);
   assert.equal(result.child.innerWidth, 360);
   assert.equal(result.child.ageMode, 'child');
-  assert.ok(result.child.mealTileIcons.includes('🍕'));
+  assert.equal(result.child.mealTileIcons.length, 0); assert.match(result.child.autoMealLine, /Meal time: (Auto|All day)/); assert.match(result.child.autoMealLine, /Carb ratio 1 U per/);
   assert.equal(result.child.pickerCount, 72);
   assert.equal(result.child.callHref, 'tel:+447123456789');
   assert.equal(result.child.hypoButton, 'I took my 15g fast carbs');

@@ -13,6 +13,7 @@ import {
   iobBreakdown,
   isRecentDuplicateDose,
   MEAL_ICONS,
+  autoMealLine,
   mealWindowDisplay,
   minutesToTime,
   newSlotWindow,
@@ -1550,83 +1551,17 @@ function setSegmentedText(id, text) {
 }
 
 function renderSlotOptions() {
+  // Home is Auto only (Stephen): meal time follows Settings by the
+  // clock, no selection icons. The hidden select stays as the
+  // calculation input, always Auto (or All day).
   const sel = $('slotSelect');
   if (!sel) return;
-  const previous = sel.value || 'auto';
   sel.replaceChildren();
-  const tiles = $('mealTiles');
-  if (tiles) tiles.replaceChildren();
-
-  const flatNote = $('slotFlatNote');
-  if (state.settings.scheduleMode === '24h') {
-    sel.append(el('option', { value: '24h', textContent: 'All day (same ratios)' }));
-    sel.value = '24h';
-    sel.hidden = true;
-    sel.disabled = true;
-    if (tiles) {
-      const tile = el('button', { type: 'button', className: 'meal-tile is-selected' });
-      tile.setAttribute('role', 'radio');
-      tile.setAttribute('aria-checked', 'true');
-      tile.append(
-        el('span', { className: 'meal-tile-icon', textContent: '🍽️' }),
-        el('span', { className: 'meal-tile-name', textContent: 'All day' })
-      );
-      tile.addEventListener('click', () => {
-        gentleTapFeedback();
-        switchTab('settings');
-        jumpToSettingsSection('settings-ratios');
-      });
-      tiles.append(tile);
-    }
-    if (flatNote) flatNote.hidden = false;
-    return;
-  }
+  const flat = state.settings.scheduleMode === '24h';
+  sel.append(el('option', { value: flat ? '24h' : 'auto', textContent: flat ? 'All day' : 'Auto' }));
+  sel.value = flat ? '24h' : 'auto';
   sel.hidden = true;
-  if (flatNote) flatNote.hidden = true;
-  sel.disabled = false;
-  sel.append(el('option', { value: 'auto', textContent: 'Auto' }));
-  const slots = normalizeSlots(state.settings.slots);
-  for (const slot of slots) {
-    sel.append(
-      el('option', {
-        value: slot.id,
-        textContent: slot.name,
-        title: `${slot.name} · ${slot.start}–${slot.end}`
-      })
-    );
-  }
-  sel.value = [...sel.options].some((o) => o.value === previous) ? previous : 'auto';
-  if (!tiles) return;
-  const choices = [
-    { id: 'auto', name: 'Auto', icon: '🕒', detail: 'By time' },
-    ...slots.map((slot) => ({ ...slot, detail: `${slot.start}–${slot.end}` }))
-  ];
-  for (const choice of choices) {
-    const selected = sel.value === choice.id;
-    const tile = el('button', {
-      type: 'button',
-      className: 'meal-tile' + (selected ? ' is-selected' : '')
-    });
-    tile.dataset.slotId = choice.id;
-    tile.setAttribute('role', 'radio');
-    tile.setAttribute('aria-checked', String(selected));
-    tile.setAttribute('aria-label', `${choice.name}, ${choice.detail}`);
-    const icon = el('span', { className: 'meal-tile-icon', textContent: choice.icon });
-    icon.setAttribute('aria-hidden', 'true');
-    tile.append(
-      icon,
-      el('span', { className: 'meal-tile-name', textContent: choice.name }),
-      el('span', { className: 'meal-tile-detail', textContent: choice.detail })
-    );
-    tile.addEventListener('click', () => {
-      gentleTapFeedback();
-      sel.value = choice.id;
-      resetDoseAdjustment();
-      renderSlotOptions();
-      recalculate();
-    });
-    tiles.append(tile);
-  }
+  sel.disabled = flat;
 }
 
 /**
@@ -3931,6 +3866,7 @@ function recalculate() {
   setText('mealWindowTitle', `${normalizeMealIcon(result.slot?.icon, result.slot)} ${mealWindow.title}`);
   setText('mealWindowRange', mealWindow.range);
   setSegmentedText('mealWindowDetail', mealWindow.ratios);
+  setText('autoMealLine', autoMealLine(result));
   const hero = $('doseHero');
   if (hero && hero.getAttribute('aria-label') !== mealWindow.ariaLabel) {
     hero.setAttribute('aria-label', mealWindow.ariaLabel);
@@ -4501,7 +4437,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   if (!givenConfirmed) {
     const adjusted = Math.abs(units - result.total) > 0.001;
     const ok = await confirmAction({title:`Have you given ${units} units?`,
-      body: (adjusted
+      body: `${autoMealLine(result)}. Check this is the right meal time before dosing. ` + (adjusted
         ? `Warning: this is an adjusted dose — ${units} units instead of the recommended ${result.total.toFixed(2)} units. ` +
           (ageMode==='child' ? 'Check with a grown-up. ' : 'Only log it if that is part of your agreed plan. ')
         : '') +
