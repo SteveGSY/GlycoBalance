@@ -227,14 +227,15 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.89.1');
-  assert.match(CHANGELOG[0].summary, /Data glucose chart scrub/);
-  assert.match(CHANGELOG[1].summary, /Every chart now scrubs/);
-  assert.match(CHANGELOG[2].summary, /Safety first/);
-  assert.match(CHANGELOG[3].summary, /scrubs like Insights/);
-  assert.match(CHANGELOG[5].summary, /Family view on Calc/);
-  assert.match(CHANGELOG[6].summary, /meal ratios working/);
-  assert.match(CHANGELOG[8].summary, /Latest glucose and Last dose/);
+  assert.equal(CHANGELOG[0].version, '4.89.2');
+  assert.match(CHANGELOG[0].summary, /scrub indicator line and dot/);
+  assert.match(CHANGELOG[1].summary, /Data glucose chart scrub/);
+  assert.match(CHANGELOG[2].summary, /Every chart now scrubs/);
+  assert.match(CHANGELOG[3].summary, /Safety first/);
+  assert.match(CHANGELOG[4].summary, /scrubs like Insights/);
+  assert.match(CHANGELOG[6].summary, /Family view on Calc/);
+  assert.match(CHANGELOG[7].summary, /meal ratios working/);
+  assert.match(CHANGELOG[9].summary, /Latest glucose and Last dose/);
   const byVersion = Object.fromEntries(CHANGELOG.map((e) => [e.version, e.summary]));
   assert.match(byVersion['4.82.0'], /no longer takes over Sync/);
   assert.match(byVersion['4.81.1'], /New Dexcom sensor fitted\./);

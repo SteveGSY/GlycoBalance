@@ -5466,3 +5466,5 @@ html[data-age-mode="child"] .nav-btn[aria-selected="true"]{outline:3px solid var
  .nav-btn{min-width:0}.nav-label{font-size:.66rem;letter-spacing:-.02em}
  .container{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 }
+
+.chart-scrub-main,.chart-scrub-detail{display:block}.chart-scrub-detail{margin-top:2px}

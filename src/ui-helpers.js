@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.89.2',
+    summary: 'The Data glucose chart scrub indicator line and dot now show clearly on the selected reading while you drag, like the typical day pattern chart. The nearby insulin or carbs note underneath sits on its own line. Dose maths unchanged.'
+  },
+  {
     version: '4.89.1',
     summary: 'The Data glucose chart scrub now shows its indicator line and dot on the selected reading, like the typical day pattern chart. Day by day and patterns by time no longer show a scrub line or dot — tap or move across them for the readout underneath. Opening Data or Insights now refreshes Dexcom history first. Dose maths unchanged.'
   },

@@ -2420,17 +2420,23 @@ function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
         scrubMmol = a.mmol + (b.mmol - a.mmol) * ((time - a.timestamp) / span);
       }
     }
-    group.hidden = false;
+    group.removeAttribute('hidden');
+    group.style.display = 'block';
+    group.style.visibility = 'visible';
     line.setAttribute('x1', x);
     line.setAttribute('x2', x);
     dot.setAttribute('cx', x);
     dot.setAttribute('cy', geo.yForMmol(scrubMmol));
     const halo = group.querySelector('.chart-scrub-halo');
     if (halo) { halo.setAttribute('cx', x); halo.setAttribute('cy', geo.yForMmol(scrubMmol)); }
-    readout.textContent = gap
+    const main = gap
       ? `${fmtTime(time)} · No Dexcom data (${fmtTime(gap.from)}–${fmtTime(gap.to)}, ${gap.minutes} min). Nearest reading ${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}.`
-      : `${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}` +
-        (nearby.length ? ` · Nearby: ${nearby.join('; ')}` : ' · No insulin or carbs within 30 min.');
+      : `${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}`;
+    const detail = nearby.length ? `Nearby: ${nearby.join('; ')}` : 'No insulin or carbs within 30 min.';
+    readout.replaceChildren(
+      el('span', { className: 'chart-scrub-main', textContent: main }),
+      el('span', { className: 'chart-scrub-detail', textContent: detail })
+    );
   };
   svg.addEventListener('pointerdown', (e) => { svg.setPointerCapture?.(e.pointerId); show(e.clientX); });
   svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) show(e.clientX); });
@@ -2532,7 +2538,7 @@ function renderDataChart() {
       parts.push(`<circle class="chart-marker-carbs${cls}" cx="${x}" cy="${y}" r="5"><title>${label}</title></circle>`);
     }
   }
-  parts.push('<g class="chart-scrub" hidden><line class="chart-scrub-line" y1="' + geo.pad.top + '" y2="' + (geo.height - geo.pad.bottom) + '"></line><circle class="chart-scrub-halo" r="13"></circle><circle class="chart-scrub-dot" r="7"></circle></g>');
+  parts.push('<g class="chart-scrub" style="display:none"><line class="chart-scrub-line" stroke="#0b2e2a" stroke-width="3" y1="' + geo.pad.top + '" y2="' + (geo.height - geo.pad.bottom) + '"></line><circle class="chart-scrub-halo" fill="#19e3a2" opacity="0.35" r="14"></circle><circle class="chart-scrub-dot" fill="#19e3a2" stroke="#ffffff" stroke-width="3" r="8"></circle></g>');
   parts.push('</svg>');
   container.innerHTML = parts.join('');
   attachChartScrub(container, { rows, gaps, markers, geo, start, end });
