@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.87.0',
+    summary: 'Safety first: stale or future-dated Dexcom glucose, implausible settings or a future-dated logged dose now suppress the dose suggestion instead of guessing — get a fresh reading or finger-prick. Family sync behind still warns to check nobody else has just dosed. Dose maths for valid fresh inputs unchanged.'
+  },
+  {
     version: '4.86.2',
     summary: 'The Data glucose chart now scrubs like Insights: a solid bar and dot follow your finger or mouse smoothly across the chart, with the time, glucose, trend and nearby insulin or carbs underneath. Dose maths unchanged.'
   },

@@ -4000,7 +4000,12 @@ function recalculate() {
       bg: $('bgInput')?.value,
       carbs: $('carbsInput')?.value,
       slotId: $('slotSelect')?.value,
-      history: state.history
+      history: state.history,
+      glucoseSource,
+      glucoseTimestamp: (dexcomReading || lastDexcomReading)?.timestamp || null,
+      syncEnabled: cloudState.enabled,
+      syncPending: cloudState.pending,
+      lastSyncedAt: cloudState.lastSyncedAt
     },
     effectiveSettings(state.settings, modeProfiles),
     new Date()

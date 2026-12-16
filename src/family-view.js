@@ -4,6 +4,7 @@ export function ageLabel(ts,now=Date.now()){if(!finite(ts))return'never';const m
 export function freshness({latestReadingAt=null,lastSyncedAt=null,syncEnabled=false,syncPending=false,now=Date.now()}={}){
  const readingAge=latestReadingAt?now-latestReadingAt:null;
  const reading=!latestReadingAt?{level:'none',text:'No glucose reading yet — connect Dexcom or enter a finger-prick.'}
+  :readingAge<-5*60000?{level:'future',text:'Glucose reading is future-dated — check the phone clock / Dexcom before dosing.'}
   :readingAge<=15*60000?{level:'fresh',text:`Glucose reading is fresh (${ageLabel(latestReadingAt,now)}).`}
   :{level:'stale',text:`Glucose reading may be stale (${ageLabel(latestReadingAt,now)}). Check Dexcom / do a finger-prick before dosing.`};
  const sync=!syncEnabled?{level:'off',text:'Family sync is off on this device — this view may not include doses logged elsewhere.'}

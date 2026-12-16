@@ -502,6 +502,71 @@ export function stackingStatus(settings, breakdown) {
   return { iob, threshold, thresholdLabel: stackingThresholdLabel(threshold), warningReached, atCap };
 }
 
+
+/** Max age for a Dexcom-sourced glucose to drive a recommendation. */
+export const MAX_READING_AGE_MS = 15 * 60 * 1000;
+
+/**
+ * Explicit data-freshness state. Never treat cached as current.
+ * @returns {{state:'LIVE'|'STALE'|'UNKNOWN'|'FUTURE', ageMs:number|null}}
+ */
+export function readingFreshness(timestamp, nowMs = Date.now()) {
+  const ts = num(timestamp);
+  if (ts === null || ts <= 0) return { state: 'UNKNOWN', ageMs: null };
+  const ageMs = nowMs - ts;
+  if (ageMs < -5 * 60 * 1000) return { state: 'FUTURE', ageMs };
+  if (ageMs > MAX_READING_AGE_MS) return { state: 'STALE', ageMs };
+  return { state: 'LIVE', ageMs: Math.max(0, ageMs) };
+}
+
+/**
+ * Fail-closed safety gate, centralised in the calculation engine.
+ * The UI must not override a 'block'. Dose maths for valid, fresh
+ * inputs is unchanged; uncertain inputs suppress the recommendation
+ * instead of guessing. Sync being behind is a 'confirm' (another
+ * phone may hold a newer dose), matching the log-time check.
+ */
+export function doseSafetyGate(input, settings, now = new Date()) {
+  const nowMs = now instanceof Date ? now.getTime() : num(now) ?? Date.now();
+  const reasons = [];
+  const bg = num(input && input.bg);
+  const carbs = num(input && input.carbs);
+  if (bg !== null && (bg < LIMITS.bg.min || bg > LIMITS.bg.max)) reasons.push('Glucose is outside the accepted range.');
+  if (carbs !== null && (carbs < LIMITS.carbs.min || carbs > LIMITS.carbs.max)) reasons.push('Carbs are outside the accepted range.');
+  if ((input && input.bg) !== '' && input && input.bg != null && bg === null) reasons.push('Glucose is not a number.');
+  if ((input && input.carbs) !== '' && input && input.carbs != null && carbs === null) reasons.push('Carbs are not a number.');
+  const slot = resolveActiveSlot(settings || {}, new Date(nowMs), input && input.slotId);
+  for (const [label, value, limits] of [
+    ['Carb ratio', slot.icr, LIMITS.icr],
+    ['Correction ratio', slot.isf, LIMITS.isf],
+    ['Target glucose', num(settings && settings.targetBg), LIMITS.targetBg],
+    ['Insulin action time', num(settings && settings.dia), LIMITS.dia]
+  ]) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value)) || Number(value) < limits.min || Number(value) > limits.max) {
+      // Only block when a dose would actually be worked out.
+      if (bg !== null || carbs) reasons.push(`${label} setting is missing or implausible — check Settings with your diabetes team.`);
+    }
+  }
+  let freshness = null;
+  if (input && input.glucoseSource === 'dexcom' && bg !== null) {
+    freshness = readingFreshness(input.glucoseTimestamp, nowMs);
+    if (freshness.state !== 'LIVE') {
+      reasons.push('This glucose came from Dexcom and is stale, future-dated or its time is unknown. Get a fresh Dexcom reading or enter a finger-prick first.');
+    }
+  }
+  // Future-dated recorded doses make IOB uncertain.
+  const futureDose = (Array.isArray(input && input.history) ? input.history : []).some(
+    (h) => h && h.deleted !== true && num(h.units) > 0 && num(h.timestamp) > nowMs + 5 * 60 * 1000
+  );
+  if (futureDose && (bg !== null || carbs)) reasons.push('A logged dose is future-dated, so insulin on board is uncertain — check the log time / phone clock.');
+  if (reasons.length) return { action: 'block', valid: false, safeToDisplay: false, reasons, freshness };
+  if (input && input.syncEnabled && (input.syncPending || !input.lastSyncedAt || nowMs - input.lastSyncedAt > 60 * 60 * 1000)) {
+    return { action: 'confirm', valid: true, safeToDisplay: true, freshness,
+      reasons: ['Family sync may be behind, so a dose logged on another phone might not show here yet. Check nobody else has just dosed.'] };
+  }
+  return { action: 'ok', valid: true, safeToDisplay: true, reasons: [], freshness };
+}
+
 /**
  * The bolus recommendation.
  * @returns {{status:'empty'|'hypo'|'meal-only'|'below-target'|'in-range'|'high'|'blocked',
@@ -531,7 +596,9 @@ export function calculateBolus(input, settings, now = new Date()) {
     errors.carbs = `Enter carbs between ${LIMITS.carbs.min} and ${LIMITS.carbs.max} g`;
   }
 
+  const safety = doseSafetyGate(input, s, now);
   const base = {
+    safety,
     slot,
     targetBg,
     targetLow,
@@ -549,6 +616,9 @@ export function calculateBolus(input, settings, now = new Date()) {
   };
 
   if (errors.bg || errors.carbs) return { ...base, status: 'blocked' };
+  if (safety.action === 'block' && !(bg !== null && bg < LIMITS.hypoThreshold)) {
+    return { ...base, status: 'blocked', warnings: safety.reasons };
+  }
   if (bg === null && !carbs) return { ...base, status: 'empty' };
 
   // Hypoglycaemia always wins: no correction, no meal bolus suggested.
