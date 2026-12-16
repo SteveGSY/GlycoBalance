@@ -16,6 +16,9 @@ export { KETONE_THRESHOLD };
  */
 export function alertForResult(result, bg, dia) {
   const target = result.targetBg.toFixed(1);
+  const rangeLow = Number(result.targetLow ?? 3.9).toFixed(1);
+  const rangeHigh = Number(result.targetHigh ?? 10.0).toFixed(1);
+  const range = `${rangeLow}–${rangeHigh}`;
   const reading = bg === null || bg === undefined ? null : `${bg.toFixed(1)} mmol/L`;
 
   switch (result.status) {
@@ -42,16 +45,24 @@ export function alertForResult(result, bg, dia) {
             'are vomiting, have abdominal pain or rapid breathing, or glucose stays high.'
         };
       }
-      // Severity follows the reading, not just the personal target:
-      // 3.9–10.0 is in range and stays calm mint even when a bit over
-      // target (gentle note only); over 10.0 is amber high; serious
-      // red is reserved for hypo and over-14 ketone states. Banner,
-      // Pip and balance band all use this same class so they agree.
-      if (bg <= 10.0) {
+      // Severity follows the reading and the personal target range:
+      // inside the range stays calm mint even when a bit over the
+      // correction target; above the personal range (but 10.0 or
+      // under) is a calm amber note, not a grown-up alarm; over
+      // 10.0 is amber high; serious red is reserved for hypo and
+      // over-14 ketone states. Banner, Pip and band agree.
+      if (bg <= Number(rangeHigh)) {
         return {
           cls: 'in-range',
           title: `Steady, in range: ${reading}`,
-          sub: `A bit over your ${target} target (+${over} mmol/L). Correction included, minus insulin on board.`
+          sub: `Inside your ${range} range. A bit over your ${target} target (+${over} mmol/L). Correction included, minus insulin on board.`
+        };
+      }
+      if (bg <= 10.0) {
+        return {
+          cls: 'above-range',
+          title: `Above your range: ${reading}`,
+          sub: `Your range is ${range} mmol/L. Correction toward your ${target} target included, minus insulin on board.`
         };
       }
       return {
@@ -60,15 +71,18 @@ export function alertForResult(result, bg, dia) {
         sub: `+${over} mmol/L over your ${target} target. Correction included, minus insulin on board.`
       };
     }
-    case 'below-target':
+    case 'below-target': {
+      const belowRange = bg < Number(rangeLow);
       return {
-        cls: 'in-range', // 3.9+ is in range: calm mint, gentle wording
-        title: `Below target: ${reading}`,
+        // Below the personal range is calm amber; inside it stays mint.
+        cls: belowRange ? 'below-target' : 'in-range',
+        title: belowRange ? `Below your range: ${reading}` : `Below target: ${reading}`,
         sub:
           bg <= 4.4
-            ? `Close to hypo range. Meal bolus only. No insulin has been taken off for low glucose. Target ${target} mmol/L. Check this dose against your own plan.`
-            : `Meal bolus only. No insulin has been taken off for low glucose. Target ${target} mmol/L.`
+            ? `Close to hypo range. Meal bolus only. No insulin has been taken off for low glucose. Your range is ${range} mmol/L. Target ${target} mmol/L. Check this dose against your own plan.`
+            : `Meal bolus only. No insulin has been taken off for low glucose. Your range is ${range} mmol/L. Target ${target} mmol/L.`
       };
+    }
     case 'meal-only':
       return {
         cls: '',
@@ -79,13 +93,13 @@ export function alertForResult(result, bg, dia) {
       return {
         cls: 'in-range',
         title: `Steady, in target: ${reading}`,
-        sub: `Meal bolus only. Target ${target} mmol/L.`
+        sub: `Meal bolus only. Your range is ${range} mmol/L. Target ${target} mmol/L.`
       };
     default:
       return {
         cls: '',
         title: 'Enter glucose and carbs',
-        sub: `Target ${target} mmol/L. Insulin action ${Number(dia).toFixed(1)} hours.`
+        sub: `Your range is ${range} mmol/L. Target ${target} mmol/L. Insulin action ${Number(dia).toFixed(1)} hours.`
       };
   }
 }

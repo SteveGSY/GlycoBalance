@@ -166,7 +166,7 @@
               <path class="dot-mouth dot-mouth-concerned" d="M25 44 Q32 40 39 44"/>
             </svg></button>
         </div>
-        <div class="balance-band-labels" aria-hidden="true"><span>Low</span><span>In range 3.9–10.0</span><span>High</span></div>
+        <div class="balance-band-labels" aria-hidden="true"><span>Low</span><span id="balanceBandRangeLabel">Your range 3.9–10.0</span><span>High</span></div>
       </div>
 
       <!-- Serious Pip (Child mode, low/high/ketone): softer red Pip
@@ -436,7 +436,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.64.1. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.64.1</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.65.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.65.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1041,6 +1041,20 @@
             </div>
           </div>
           <div class="field">
+            <label for="setTargetLow">Target range low</label>
+            <div class="input-unit">
+              <input type="number" id="setTargetLow" inputmode="decimal" step="0.1" min="3.9" max="8" />
+              <span class="unit" aria-hidden="true">mmol/L</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="setTargetHigh">Target range high</label>
+            <div class="input-unit">
+              <input type="number" id="setTargetHigh" inputmode="decimal" step="0.1" min="5" max="10" />
+              <span class="unit" aria-hidden="true">mmol/L</span>
+            </div>
+          </div>
+          <div class="field">
             <label for="setDia">Insulin action <span class="example-tag example-field-tag" hidden>EXAMPLE</span></label>
             <div class="input-unit">
               <input type="number" id="setDia" inputmode="decimal" step="0.5" min="2" max="8" />
@@ -1058,6 +1072,7 @@
           </div>
         </div>
 
+        <p class="share-note">Your target range is between the low and high numbers, for example 4.5–7.5. It sets the colours and wording. Corrections still aim at the single target glucose above, so dose maths does not change. Agree your range with your diabetes team.</p>
         <div class="field">
           <label for="setRoundingRule">Dose rounding</label>
           <select id="setRoundingRule">
@@ -1147,6 +1162,8 @@
           <label class="sync-setting-change"><input type="checkbox" id="keepSimpleToggle" /> <span>Keep simple wording at any age</span></label>
           <div class="field"><label for="parentPinInput">Parent PIN (gates Settings and Sync in Child mode)</label>
           <input type="text" class="masked-secret" id="parentPinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="4–8 digits" />
+          <label for="parentPinConfirmInput">Type the new PIN again to confirm</label>
+          <input type="text" class="masked-secret" id="parentPinConfirmInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Same PIN again" />
           <button type="button" class="btn-secondary" id="parentPinSetBtn">Set / change parent PIN</button>
           <button type="button" class="btn-secondary" id="parentBiometricBtn" hidden>Use Face ID / fingerprint to unlock</button>
           <p class="share-note" id="parentBiometricNote" hidden>Optional. Your phone checks it is you — Pipsteady never sees fingerprint or face data. The parent PIN always works as a fallback.</p>
@@ -1274,7 +1291,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.64.1</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.65.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1282,7 +1299,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.64.1</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.65.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

@@ -7,6 +7,7 @@ import {
   DEFAULT_SLOTS,
   LIMITS,
   normalizeSlots,
+  normalizeTargetRange,
   normalizeStackingThreshold,
   num
 } from './calc.js';
@@ -37,6 +38,8 @@ export function defaultState() {
     version: 4,
     settings: {
       targetBg: 5.5,
+      targetLow: 3.9,
+      targetHigh: 10.0,
       dia: 4.0,
       roundStep: 0.05,
       roundingRule: 'nearest',
@@ -271,6 +274,7 @@ export function migrate(raw) {
   const rs = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
   const settings = {
     targetBg: num(rs.targetBg) ?? base.settings.targetBg,
+    ...normalizeTargetRange(rs),
     dia: num(rs.dia) ?? base.settings.dia,
     roundStep: [0.05, 0.1, 0.5, 1].includes(num(rs.roundStep)) ? num(rs.roundStep) : 0.05,
     roundingRule: ['nearest','down','up'].includes(rs.roundingRule) ? rs.roundingRule : 'nearest',

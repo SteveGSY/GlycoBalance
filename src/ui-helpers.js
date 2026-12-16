@@ -475,6 +475,8 @@ export function saveSettingsConfirmed(storage = globalThis.localStorage) {
 export function settingsLookLikeExamples(settings, defaultSlots = []) {
   if (!settings) return false;
   if (finite(settings.targetBg) !== 5.5 || finite(settings.dia) !== 4) return false;
+  if ((finite(settings.targetLow) ?? 3.9) !== 3.9) return false;
+  if ((finite(settings.targetHigh) ?? 10) !== 10) return false;
   if (settings.scheduleMode === '24h') {
     return finite(settings.flatIcr) === 10 && finite(settings.flatIsf) === 2.5;
   }
@@ -582,6 +584,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.65.0',
+    summary:
+      'Your target range, between two numbers. Dose settings now has Target range low and high, for example 4.5 to 7.5, instead of only the broad 3.9 to 10.0. The range sets the colours, wording and balance band; corrections still aim at the single target glucose, so dose maths is unchanged. Light theme is toned down to deeper warm cream so it is not so bright on the eyes, with readable contrast checked. Entering Settings asks for the PIN once; setting or changing a PIN asks twice so both entries match. Family phones should update before sharing settings with a target range. Dose maths unchanged.'
+  },
   {
     version: '4.64.1',
     summary:

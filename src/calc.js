@@ -17,6 +17,10 @@ export const LIMITS = {
   isf: { min: 0.2, max: 15 },
   dia: { min: 2, max: 8 },
   targetBg: { min: 4.0, max: 10.0 },
+  // Personal target range (colours/wording only; the correction
+  // still aims at the single targetBg point, dose maths unchanged).
+  targetLow: { min: 3.9, max: 8.0 },
+  targetHigh: { min: 5.0, max: 10.0 },
   // Below this the app stops calculating and shows a hypo alert instead.
   hypoThreshold: 3.9,
   // Hard safety ceiling on a single recommended bolus (U).
@@ -106,6 +110,24 @@ export function roundDose(value, step, rule = 'nearest') {
       : rule === 'up' ? Math.ceil(units - 1e-9)
       : Math.round(units)) * s;
   return Number(rounded.toFixed(2));
+}
+
+/**
+ * Personal target range between two numbers (Stephen: 3.9–10.0 is
+ * too broad for everyone). Colours and wording only — the correction
+ * still aims at the single targetBg point, so dose maths is
+ * unchanged. Defaults keep the old broad range until a narrower
+ * personal range is set in Settings.
+ */
+export function normalizeTargetRange(settings) {
+  const s = settings || {};
+  const low = clamp(num(s.targetLow) ?? 3.9, LIMITS.targetLow.min, LIMITS.targetLow.max);
+  let high = clamp(num(s.targetHigh) ?? 10.0, LIMITS.targetHigh.min, LIMITS.targetHigh.max);
+  if (high < low + 0.5) high = Math.min(LIMITS.targetHigh.max, low + 0.5);
+  return {
+    targetLow: Number(low.toFixed(1)),
+    targetHigh: Number(high.toFixed(1))
+  };
 }
 
 export function normalizeRoundingRule(rule, fallback = 'nearest') {
@@ -483,6 +505,7 @@ export function calculateBolus(input, settings, now = new Date()) {
   const icr = slot.icr;
   const isf = slot.isf;
   const targetBg = clamp(num(s.targetBg) ?? 5.5, LIMITS.targetBg.min, LIMITS.targetBg.max);
+  const { targetLow, targetHigh } = normalizeTargetRange(s);
   const step = num(s.roundStep) ?? 0.05;
   const iob = computeIOB(input && input.history, s, now.getTime());
 
@@ -500,6 +523,8 @@ export function calculateBolus(input, settings, now = new Date()) {
   const base = {
     slot,
     targetBg,
+    targetLow,
+    targetHigh,
     icr,
     isf,
     iob,
@@ -630,6 +655,29 @@ export function validateClinicalSettings(input) {
   };
 
   check('targetBg', 'Target glucose', s.targetBg, LIMITS.targetBg, 'mmol/L');
+  // Personal range: only checked when the caller supplies it
+  // (Settings does; first-use setup keeps the broad default).
+  if ('targetLow' in s || 'targetHigh' in s) {
+    check('targetLow', 'Target range low', s.targetLow, LIMITS.targetLow, 'mmol/L');
+    check('targetHigh', 'Target range high', s.targetHigh, LIMITS.targetHigh, 'mmol/L');
+    const low = num(s.targetLow);
+    const high = num(s.targetHigh);
+    const target = num(s.targetBg);
+    if (low !== null && high !== null && high < low + 0.5) {
+      errors.push({
+        field: 'targetHigh',
+        message: 'Target range high must be at least 0.5 mmol/L above the low number'
+      });
+    } else if (
+      low !== null && high !== null && target !== null &&
+      (target < low || target > high)
+    ) {
+      errors.push({
+        field: 'targetBg',
+        message: 'Target glucose must sit inside your target range'
+      });
+    }
+  }
   check('dia', 'Insulin action', s.dia, LIMITS.dia, 'hours');
   // Stacking-warning threshold: null = Off, 0 = Always, otherwise a
   // units figure. Only checked when present (first-use setup does

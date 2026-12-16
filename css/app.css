@@ -4917,3 +4917,79 @@ input,select,textarea{max-width:100%;font-size:16px}
  .btn-primary,.btn-secondary{padding-inline:10px}
  .dexcom-compare-head{gap:6px}.dexcom-compare-dismiss{min-width:0;width:100%}
 }
+
+/* Personal target range + PIN + softer light (Stephen): the confirm
+   PIN field was showing when unlocking because .field{display:flex}
+   overrode the hidden attribute. Hidden always means hidden now:
+   unlocking asks once; setting a PIN asks twice to confirm. */
+[hidden] { display: none !important; }
+.alert-banner.above-range {
+  --banner-bg: var(--status-below-target-bg);
+  --banner-ink: var(--status-below-target-ink);
+  --banner-sub: var(--status-below-target-ink);
+  --banner-edge: var(--status-below-target-edge);
+  --banner-icon-bg: var(--status-below-target-icon-bg);
+  --banner-icon: var(--status-below-target-icon);
+}
+.dose-hero.above-range { background: var(--status-below-target-bg); border: 3px solid var(--status-below-target-edge); color: var(--status-below-target-ink); }
+.dose-hero.above-range .meal-window-range, .dose-hero.above-range .dose-hero-label,
+.dose-hero.above-range .meal-window-detail, .dose-hero.above-range .dose-breakdown-note { color: inherit; }
+.balance-band.above-range .dot-body { fill: #f3d9ae; }
+
+/* Light theme toned down (Stephen: way too bright on the eyes).
+   Deeper warm cream instead of near-white, less neon mint, softer
+   status fills. Dark text kept at AA contrast on every surface. */
+:root[data-theme="light"] {
+  --bg: #efe5d2;
+  --bg-grad: linear-gradient(180deg, #e7d7ba 0, #efe5d2 340px, #e9dec9 100%);
+  --paper: #f3ead8;
+  --surface: rgba(246, 238, 222, 0.96);
+  --surface-2: #f6eedd;
+  --surface-solid: #f3ead8;
+  --border: rgba(96, 70, 38, 0.24);
+  --text: #2b2118;
+  --text-secondary: #4a3826;
+  --muted: #5c4832;
+  --mint: #2fbd8f;
+  --warm-card: #f6eedd;
+  --warm-tile: #ead9ba;
+  --status-in-range-bg: #34b877;
+  --status-below-target-bg: #e5a33e;
+  --status-neutral-bg: #e6d7ba;
+  --status-neutral-ink: #2b2118;
+  --status-neutral-sub: #4a3826;
+  --card-peach: linear-gradient(145deg, #f0d9bc, #f5ead6);
+  --card-mint: linear-gradient(145deg, #cfe4d6, #e9efe0);
+  --card-lavender: linear-gradient(145deg, #d9d1e9, #eee8f2);
+  --card-warm: linear-gradient(145deg, #f6eedd, #efe2cb);
+  --card-warm-border: rgba(110, 84, 48, 0.26);
+  --shadow: 0 2px 6px rgba(96,70,38,.10), 0 12px 28px rgba(96,70,38,.12);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #efe5d2;
+    --bg-grad: linear-gradient(180deg, #e7d7ba 0, #efe5d2 340px, #e9dec9 100%);
+    --paper: #f3ead8;
+    --surface: rgba(246, 238, 222, 0.96);
+    --surface-2: #f6eedd;
+    --surface-solid: #f3ead8;
+    --border: rgba(96, 70, 38, 0.24);
+    --text: #2b2118;
+    --text-secondary: #4a3826;
+    --muted: #5c4832;
+    --mint: #2fbd8f;
+    --warm-card: #f6eedd;
+    --warm-tile: #ead9ba;
+    --status-in-range-bg: #34b877;
+    --status-below-target-bg: #e5a33e;
+    --status-neutral-bg: #e6d7ba;
+    --status-neutral-ink: #2b2118;
+    --status-neutral-sub: #4a3826;
+    --card-peach: linear-gradient(145deg, #f0d9bc, #f5ead6);
+    --card-mint: linear-gradient(145deg, #cfe4d6, #e9efe0);
+    --card-lavender: linear-gradient(145deg, #d9d1e9, #eee8f2);
+    --card-warm: linear-gradient(145deg, #f6eedd, #efe2cb);
+    --card-warm-border: rgba(110, 84, 48, 0.26);
+    --shadow: 0 2px 6px rgba(96,70,38,.10), 0 12px 28px rgba(96,70,38,.12);
+  }
+}

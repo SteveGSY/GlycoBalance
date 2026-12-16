@@ -146,7 +146,7 @@ function wrapBlock(encoded) {
  * purpose: appearance is a per-device choice, not a clinical setting.
  */
 export const SHARED_SETTINGS_FIELDS = Object.freeze([
-  'targetBg', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf',
+  'targetBg', 'targetLow', 'targetHigh', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf',
   'stackingWarnIobU', 'slots', 'quickCarbs'
 ]);
 const ROUND_STEPS = [0.05, 0.1, 0.5, 1];
@@ -172,6 +172,10 @@ export function canonicalSharedSettings(settings, quickCarbs, { incomingShare = 
     }));
   return {
     targetBg: round(cleanNum(s.targetBg, 5.5, LIMITS.targetBg.min, LIMITS.targetBg.max), 3),
+    targetLow: incomingShare && s.targetLow === undefined ? undefined
+      : round(cleanNum(s.targetLow, 3.9, LIMITS.targetLow.min, LIMITS.targetLow.max), 3),
+    targetHigh: incomingShare && s.targetHigh === undefined ? undefined
+      : round(cleanNum(s.targetHigh, 10, LIMITS.targetHigh.min, LIMITS.targetHigh.max), 3),
     dia: round(cleanNum(s.dia, 4, LIMITS.dia.min, LIMITS.dia.max), 3),
     roundStep: ROUND_STEPS.includes(finite(s.roundStep)) ? finite(s.roundStep) : 0.05,
     roundingRule: incomingShare && s.roundingRule===undefined ? undefined : (['nearest','down','up'].includes(s.roundingRule) ? s.roundingRule : 'nearest'),
@@ -217,7 +221,9 @@ function compactSharedSettings(canonical) {
     canonical.stackingWarnIobU === null ? -1 : canonical.stackingWarnIobU,
     canonical.slots.map((s) => [s.id, s.name, s.start, s.end, s.icr, s.isf, s.icon]),
     canonical.quickCarbs.map((q) => [q.label, q.carbs]),
-    canonical.roundingRule
+    canonical.roundingRule,
+    canonical.targetLow,
+    canonical.targetHigh
   ];
 }
 
@@ -235,7 +241,7 @@ function validateSharedSettings(raw, payloadVersion = 3) {
   // v3 settings carry the stacking-warning level (9 fields); v2
   // shares predate it (8 fields) and import with it absent.
   const expected = payloadVersion >= 3 ? 9 : 8;
-  if (!Array.isArray(raw) || (raw.length !== expected && raw.length !== expected + 1)) failSettings('shape');
+  if (!Array.isArray(raw) || ![expected, expected + 1, expected + 3].includes(raw.length)) failSettings('shape');
   const [targetBg, dia, roundStep, mode, flatIcr, flatIsf] = raw;
   const stackingRaw = payloadVersion >= 3 ? raw[6] : undefined;
   const slots = raw[payloadVersion >= 3 ? 7 : 6];
@@ -292,8 +298,18 @@ function validateSharedSettings(raw, payloadVersion = 3) {
     if (!Number.isInteger(carbs) || carbs < 1 || carbs > 300) failSettings('preset carbs');
     return { label: label.trim(), carbs };
   });
+  const targetLow = raw[expected + 1];
+  const targetHigh = raw[expected + 2];
+  if (raw.length === expected + 3) {
+    if (!inRange(targetLow, LIMITS.targetLow.min, LIMITS.targetLow.max)) failSettings('target range low');
+    if (!inRange(targetHigh, LIMITS.targetHigh.min, LIMITS.targetHigh.max)) failSettings('target range high');
+    if (targetHigh < targetLow + 0.5) failSettings('target range');
+    if (targetBg < targetLow || targetBg > targetHigh) failSettings('target inside range');
+  }
   return {
     targetBg: round(targetBg, 3),
+    targetLow: raw.length === expected + 3 ? round(targetLow, 3) : undefined,
+    targetHigh: raw.length === expected + 3 ? round(targetHigh, 3) : undefined,
     dia: round(dia, 3),
     roundStep,
     roundingRule: ['nearest','down','up'].includes(raw[expected]) ? raw[expected] : undefined,
@@ -327,6 +343,8 @@ export function diffSharedSettings(currentSettings, currentQuickCarbs, incoming)
     else changes.push({ id, label: `${label}: ${format(from)} → ${format(to)}` });
   };
   compare('targetBg', 'Target glucose (mmol/L)', current.targetBg, next.targetBg);
+  if (next.targetLow !== undefined) compare('targetLow', 'Target range low (mmol/L)', current.targetLow, next.targetLow);
+  if (next.targetHigh !== undefined) compare('targetHigh', 'Target range high (mmol/L)', current.targetHigh, next.targetHigh);
   compare('dia', 'Insulin action time (h)', current.dia, next.dia);
   compare('roundStep', 'Injection device step (U)', current.roundStep, next.roundStep);
   if (next.roundingRule !== undefined) compare('roundingRule', 'Dose rounding rule', current.roundingRule, next.roundingRule, (v)=>v);
@@ -419,7 +437,7 @@ export function applySharedSettings(currentSettings, currentQuickCarbs, incoming
   );
   const applied = changes.filter((c) => accepted.has(c.id)).map((c) => c.id);
   const result = JSON.parse(JSON.stringify(current));
-  for (const field of ['targetBg', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf', 'stackingWarnIobU']) {
+  for (const field of ['targetBg', 'targetLow', 'targetHigh', 'dia', 'roundStep', 'roundingRule', 'scheduleMode', 'flatIcr', 'flatIsf', 'stackingWarnIobU']) {
     if (accepted.has(field)) result[field] = next[field];
   }
   if (accepted.has('quickCarbs')) result.quickCarbs = JSON.parse(JSON.stringify(next.quickCarbs));

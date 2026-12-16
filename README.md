@@ -372,6 +372,8 @@ to be excluded.
     IDs) and a checksum; a truncated or damaged message fails its
     integrity check and merges nothing.
   - Settings: ALL settings travel in every share — target glucose,
+    personal target range (low/high, colours and wording only;
+    corrections still aim at the single target glucose),
     insulin-action time (DIA), dose rounding step, schedule mode,
     24-hour flat ICR/ISF, the stacking-warning level, every time slot
     (name, times, ICR, ISF) and quick-carb presets. (There are no credentials in settings;

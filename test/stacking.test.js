@@ -244,7 +244,7 @@ test('old v2 share imports settings without inventing a stacking change', () => 
   // 8-field settings block, hash over the settings without stacking.
   const v2 = structuredClone(built.payload);
   v2.v = 2;
-  v2.set.splice(6, 1); v2.set.pop(); // rounding rule
+  v2.set.splice(6, 1); v2.set.pop(); v2.set.pop(); v2.set.pop(); // target range + rounding rule
   // The old hash covered canonical settings JSON without the field;
   // reconstruct it from the validated shape minus stackingWarnIobU.
   const validatedShape = {

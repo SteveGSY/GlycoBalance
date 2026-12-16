@@ -1219,7 +1219,7 @@ function settingsMenuSummaries() {
   const theme = normalizeThemePref(document.documentElement.dataset.theme);
   return {
     'settings-clinical':
-      `Target ${Number(state.settings.targetBg).toFixed(1)} mmol/L · insulin action ${Number(state.settings.dia).toFixed(1)} h · ${state.settings.roundStep} U steps`,
+      `Range ${Number(state.settings.targetLow ?? 3.9).toFixed(1)}–${Number(state.settings.targetHigh ?? 10).toFixed(1)} · target ${Number(state.settings.targetBg).toFixed(1)} mmol/L · insulin action ${Number(state.settings.dia).toFixed(1)} h · ${state.settings.roundStep} U steps`,
     'settings-ratios': state.settings.scheduleMode === '24h'
       ? `Same ratios all day · ICR ${state.settings.flatIcr} g/U · ISF ${state.settings.flatIsf} mmol/L/U`
       : `${slots.map((slot) => `${slot.icon} ${slot.name}`).join(' · ')}`,
@@ -3377,6 +3377,17 @@ function renderBalanceBand(bg, cls) {
   if (!band || !dot) return;
   const pct = (v) => Math.min(100, Math.max(0, ((v - 2) / 14) * 100));
   if (tick) tick.style.left = pct(state.settings.targetBg) + '%';
+  const rangeLow = state.settings.targetLow ?? 3.9;
+  const rangeHigh = state.settings.targetHigh ?? 10;
+  const track = band.querySelector('.balance-band-track');
+  if (track) {
+    track.style.background =
+      `linear-gradient(90deg, var(--status-hypo-bg) 0 ${pct(rangeLow)}%, ` +
+      `var(--mint) ${pct(rangeLow)}% ${pct(rangeHigh)}%, ` +
+      `#e0a458 ${pct(rangeHigh)}% ${pct(14)}%, var(--status-hypo-bg) ${pct(14)}% 100%)`;
+  }
+  setText('balanceBandRangeLabel',
+    `Your range ${Number(rangeLow).toFixed(1)}–${Number(rangeHigh).toFixed(1)}`);
   const has = bg !== null && bg !== undefined && Number.isFinite(bg);
   const settling = has && lastBalanceBg !== bg;
   band.className = 'balance-band' + (has ? (cls ? ' ' + cls : '') : ' is-empty') +
@@ -4760,6 +4771,8 @@ function readStackingSetting() {
 
 function renderSettings() {
   $('setTargetBg').value = String(state.settings.targetBg);
+  if ($('setTargetLow')) $('setTargetLow').value = String(state.settings.targetLow ?? 3.9);
+  if ($('setTargetHigh')) $('setTargetHigh').value = String(state.settings.targetHigh ?? 10);
   $('setDia').value = String(state.settings.dia);
   $('setRoundStep').value = String(state.settings.roundStep);
   if($('setRoundingRule')) $('setRoundingRule').value = state.settings.roundingRule || 'nearest';
@@ -5014,6 +5027,8 @@ function saveSettings() {
   const mode = $('panel24h').hidden ? 'slots' : '24h';
   const candidate = {
     targetBg: num($('setTargetBg').value),
+    targetLow: num($('setTargetLow')?.value),
+    targetHigh: num($('setTargetHigh')?.value),
     dia: num($('setDia').value),
     stackingWarnIobU: readStackingSetting(),
     scheduleMode: mode,
@@ -5036,6 +5051,8 @@ function saveSettings() {
   state.settings = {
     ...state.settings,
     targetBg: candidate.targetBg,
+    targetLow: candidate.targetLow,
+    targetHigh: candidate.targetHigh,
     dia: candidate.dia,
     stackingWarnIobU: normalizeStackingThreshold(candidate.stackingWarnIobU),
     roundStep: num($('setRoundStep').value) ?? 0.05,
@@ -7902,6 +7919,8 @@ function settingsDirty() {
   readCarbsFromInputs();
   const snapshot = {
     targetBg: num($('setTargetBg').value),
+    targetLow: num($('setTargetLow')?.value),
+    targetHigh: num($('setTargetHigh')?.value),
     dia: num($('setDia').value),
     stackingWarnIobU: readStackingSetting(),
     roundStep: num($('setRoundStep').value),
@@ -7913,6 +7932,8 @@ function settingsDirty() {
   const s = state.settings;
   return (
     snapshot.targetBg !== s.targetBg ||
+    snapshot.targetLow !== (s.targetLow ?? 3.9) ||
+    snapshot.targetHigh !== (s.targetHigh ?? 10) ||
     snapshot.dia !== s.dia ||
     snapshot.stackingWarnIobU !== normalizeStackingThreshold(s.stackingWarnIobU) ||
     snapshot.roundStep !== s.roundStep || snapshot.roundingRule !== (s.roundingRule||'nearest') ||
@@ -8167,10 +8188,13 @@ function bindSettings() {
     toast('Grown-up contact removed');
   });
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
+    // Setting a PIN asks twice so the two entries match; unlocking
+    // Settings asks once (see askPinDialog verify mode).
     const pin=$('parentPinInput').value;
     if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
+    if(pin!==($('parentPinConfirmInput')?.value||'')){toast('The two PINs do not match — type the same PIN twice. Nothing was saved.','error');return;}
     if(hasPin() && !(await requireDestructivePin('Changing the PIN'))) return;
-    if(await setPin(pin)){parentUnlockedUntil=Date.now()+5*60*1000;$('parentPinInput').value='';renderAgeSettings();toast('Parent PIN set');}
+    if(await setPin(pin)){parentUnlockedUntil=Date.now()+5*60*1000;$('parentPinInput').value='';if($('parentPinConfirmInput'))$('parentPinConfirmInput').value='';renderAgeSettings();toast('Parent PIN set');}
   });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
     btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
