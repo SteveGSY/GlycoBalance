@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.78.0',
+    summary:
+      'Ketone prompt is calmer over 14 mmol/L: a falling or just-after-eating reading now gets a gentle optional check and does not block logging, with advice to recheck and check ketones if not dropping or still over 14 after about 2 hours. The full check stays when glucose is not dropping, has stayed high, or sick-day mode is on, and feeling unwell always means check now. Dose maths unchanged.'
+  },
+  {
     version: '4.77.0',
     summary:
       'Balance your meal is much more compact on desktop and phones: tighter spacing, slimmer meal-time line and dose card, and no repeated help lines. Same controls and touch targets. The self-levelling check wording was also checked against NHS and Dexcom trend guidance: fresh readings only, rapid falls flagged, no prediction promised. Dose maths unchanged.'

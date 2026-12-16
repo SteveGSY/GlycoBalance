@@ -34,7 +34,9 @@ import {
   KETONE_BAND_LABELS,
   KETONE_MAX,
   clearKetoneRequirementForEntry,
+  KETONE_CALM_NOTE,
   ketoneCheckPrompt,
+  ketonePromptLevel,
   ketoneCheckRequired,
   ketoneGuidance,
   satisfyKetoneCheck,
@@ -3495,11 +3497,23 @@ function renderBalanceBand(bg, cls) {
   }
 }
 
+function ketoneContext() {
+  const dex = dexcomReading || lastDexcomReading;
+  return {
+    trendLabel: dex?.trendLabel,
+    dexcomAt: dex?.timestamp,
+    readings: glucoseHistory.readings,
+    history: state.history,
+    unwell: Boolean(modeProfiles?.sick?.active) || ageMode === 'child',
+    now: Date.now()
+  };
+}
+
 function renderAlert(result) {
   const banner = $('alertBanner');
   if (!banner) return;
   const bg = num($('bgInput').value);
-  const { cls, title, sub } = alertForResult(result, bg, state.settings.dia);
+  const { cls, title, sub } = alertForResult(result, bg, state.settings.dia, ketoneContext());
   banner.className = 'alert-banner' + (cls ? ' ' + cls : '');
   const hero = $('doseHero');
   if (hero) hero.className = 'dose-hero' + (cls ? ' ' + cls : '');
@@ -3535,8 +3549,10 @@ function renderKetoneCard(bg, status) {
       ? ketoneRequirement.kind === 'ketone'
         ? 'Ketones logged for this glucose reading — you can log your dose now.'
         : 'Ketone check declined for this glucose reading — you can log your dose now.'
-      : 'Your glucose is over 14 mmol/L, so check your blood ketones and log the reading here. ' +
-        'A dose cannot be logged for this reading until ketones are logged or the check is declined.';
+      : ketonePromptLevel(bg, status, ketoneContext()) === 'calm'
+        ? `Optional ketone check. ${KETONE_CALM_NOTE} You can log a ketone reading here if you check, and your dose is not blocked.`
+        : 'Your glucose is over 14 mmol/L and is not dropping, has stayed high, or you are unwell, so please check your blood ketones and log the reading here. ' +
+          'A dose cannot be logged for this reading until ketones are logged or the check is declined.';
   }
   card.hidden = !show;
   for (const id of ['ketoneInput', 'ketoneStepDown', 'ketoneStepUp', 'logKetoneBtn']) {
@@ -3777,7 +3793,7 @@ function hideKetonePrompt({ returnFocus = true } = {}) {
 function declineKetoneCheck() {
   const bg = num($('bgInput').value);
   const result = recalculate();
-  if (!ketoneCheckRequired(bg, result.status, ketoneRequirement)) {
+  if (!ketoneCheckRequired(bg, result.status, ketoneRequirement, ketoneContext())) {
     hideKetonePrompt();
     return;
   }
@@ -4434,7 +4450,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   // dose button, any carbs, actual-dose override included) until
   // ketones are logged for this reading or the check is explicitly
   // declined. Blocked/hypo states never reach here as 'high'.
-  if (ketoneCheckRequired(bg, result.status, ketoneRequirement)) {
+  if (ketoneCheckRequired(bg, result.status, ketoneRequirement, ketoneContext())) {
     showKetonePrompt(bg);
     return;
   }

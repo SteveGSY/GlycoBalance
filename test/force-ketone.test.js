@@ -77,7 +77,7 @@ test('prompt wording: honest decline option, symptoms, no dose instructions', ()
   const prompt = ketoneCheckPrompt(15.2);
   assert.match(prompt.title, /Check ketones — glucose 15\.2 mmol\/L/);
   assert.match(prompt.body, /over 14 mmol\/L/);
-  assert.match(prompt.body, /NHS guidance recommends checking/);
+  assert.match(prompt.body, /not dropping, has stayed high/);
   assert.match(prompt.body, /cannot be logged until you log a ketone reading/);
   assert.match(prompt.body, /Without a ketone result the app cannot show you ketone guidance/);
   assert.match(prompt.body, /vomiting/);
@@ -157,7 +157,7 @@ test('forced prompt is a full-screen modal and dose logging is guarded', () => {
 
   // Guard sits in the shared logDose handler, so both Log dose buttons
   // (main + sticky) are covered, and typing never opens the prompt.
-  assert.match(ui, /ketoneCheckRequired\(bg, result\.status, ketoneRequirement\)/);
+  assert.match(ui, /ketoneCheckRequired\(bg, result\.status, ketoneRequirement, ketoneContext\(\)\)/);
   assert.match(ui, /showKetonePrompt\(bg\)/);
   assert.match(ui, /\$\('logDoseBtn'\)\.addEventListener\('click', \(\) => logDose\(\)\)/);
   assert.doesNotMatch(ui, /stickyLogBtn/);
@@ -169,4 +169,17 @@ test('forced prompt is a full-screen modal and dose logging is guarded', () => {
   assert.match(ui, /Ketone check declined/);
   // Escape/back is "not now", never a decline.
   assert.match(ui, /Escape is "not now", never a decline/);
+});
+
+test('ketone prompt softens for falling or post-meal, stays for sustained/unwell', async () => {
+  const { ketonePromptLevel } = await import('../src/ketone.js');
+  const now = Date.now();
+  assert.equal(ketonePromptLevel(15,'high',{now,trendLabel:'falling ↓',dexcomAt:now-5*60000}),'calm');
+  assert.equal(ketonePromptLevel(15,'high',{now,history:[{type:'dose',carbs:60,timestamp:now-30*60000}]}),'calm');
+  assert.equal(ketonePromptLevel(15,'high',{now,trendLabel:'steady →',dexcomAt:now}),'required');
+  assert.equal(ketonePromptLevel(15,'high',{now,unwell:true,trendLabel:'falling ↓',dexcomAt:now}),'required');
+  const readings=[0,40,80,115].map(m=>({mmol:15,timestamp:now-(115-m)*60000}));
+  assert.equal(ketonePromptLevel(15,'high',{now,readings,trendLabel:'falling ↓',dexcomAt:now}),'required');
+  assert.equal(ketoneCheckRequired(15,'high',null,{now,trendLabel:'falling ↓',dexcomAt:now}),false);
+  assert.equal(ketonePromptLevel(14,'high',{now}),'none');
 });

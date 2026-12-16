@@ -4,7 +4,7 @@
  * is unit-tested in test/alert.test.js. ui.js only paints what this returns.
  */
 
-import { KETONE_THRESHOLD } from './ketone.js';
+import { KETONE_CALM_NOTE, KETONE_THRESHOLD, ketonePromptLevel } from './ketone.js';
 
 export { KETONE_THRESHOLD };
 
@@ -14,7 +14,7 @@ export { KETONE_THRESHOLD };
  * @param {number} dia  insulin action time in hours, for the empty state
  * @returns {{cls:string, title:string, sub:string}}
  */
-export function alertForResult(result, bg, dia) {
+export function alertForResult(result, bg, dia, ketoneContext) {
   const target = result.targetBg.toFixed(1);
   const rangeLow = Number(result.targetLow ?? 3.9).toFixed(1);
   const rangeHigh = Number(result.targetHigh ?? 10.0).toFixed(1);
@@ -34,6 +34,13 @@ export function alertForResult(result, bg, dia) {
       const over = (bg - result.targetBg).toFixed(1);
       // Over 14 mmol/L the banner becomes a ketone-check prompt. This is
       // wording/colour only — the calculated correction is unchanged.
+      if (bg > KETONE_THRESHOLD && ketonePromptLevel(bg, result.status, ketoneContext) === 'calm') {
+        return {
+          cls: 'high',
+          title: `High, over range: ${reading}`,
+          sub: `+${over} mmol/L over your ${target} target. Correction included below, minus insulin on board. ${KETONE_CALM_NOTE}`
+        };
+      }
       if (bg > KETONE_THRESHOLD) {
         return {
           cls: 'ketone',

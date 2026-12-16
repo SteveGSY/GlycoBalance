@@ -41,6 +41,61 @@ export function shouldShowKetoneLog(bg, status) {
   return status === 'high' && typeof bg === 'number' && Number.isFinite(bg) && bg > KETONE_THRESHOLD;
 }
 
+/**
+ * How strongly to prompt over 14. A falling post-meal spike is common
+ * and a full alarm can cause panic, so that is a calm optional check.
+ * The full check is kept when glucose is not dropping, has stayed
+ * over 14 for about 2 hours, or the person is unwell (sick-day mode).
+ * Unknown trend/history is treated as not dropping: safety first.
+ * context: {trendLabel, dexcomAt, readings, history, unwell, now}
+ * @returns {'none'|'calm'|'required'}
+ */
+export function ketonePromptLevel(bg, status, context = {}) {
+  if (!shouldShowKetoneLog(bg, status)) return 'none';
+  const now = Number.isFinite(context.now) ? context.now : Date.now();
+  if (context.unwell) return 'required';
+  const readings = (Array.isArray(context.readings) ? context.readings : [])
+    .filter((r) => r && Number.isFinite(r.mmol) && Number.isFinite(r.timestamp) && r.timestamp <= now + 5*60000)
+    .sort((a,b) => a.timestamp-b.timestamp);
+  // Still over 14 for about 2 hours: a run of high readings spanning
+  // >=110 minutes with no reading at/below 14 inside it.
+  const recent = readings.filter((r) => now - r.timestamp <= 150*60000);
+  if (recent.length >= 3) {
+    let start = null;
+    for (const r of recent) {
+      if (r.mmol > KETONE_THRESHOLD) { if (start === null) start = r.timestamp; }
+      else start = null;
+    }
+    const last = recent[recent.length-1];
+    if (start !== null && last.mmol > KETONE_THRESHOLD && last.timestamp - start >= 110*60000) return 'required';
+  }
+  const trend = String(context.trendLabel || '').toLowerCase();
+  const freshTrend = Number.isFinite(context.dexcomAt) && now - context.dexcomAt <= 15*60000 && context.dexcomAt <= now + 5*60000;
+  const fallingTrend = freshTrend && trend.includes('falling');
+  // Or the saved readings themselves show a clear fall.
+  let fallingReadings = false;
+  if (recent.length >= 2) {
+    const last = recent[recent.length-1];
+    const earlier = [...recent].reverse().find((r) => last.timestamp - r.timestamp >= 10*60000 && last.timestamp - r.timestamp <= 45*60000);
+    if (earlier && earlier.mmol - last.mmol >= 0.6) fallingReadings = true;
+  }
+  const history = Array.isArray(context.history) ? context.history : [];
+  const recentMeal = history.some((h) => h && h.deleted !== true && h.type === 'dose' &&
+    Number(h.carbs) >= 10 && Number.isFinite(h.timestamp) && now - h.timestamp >= 0 && now - h.timestamp <= 2*3600000);
+  if (fallingTrend || fallingReadings) return 'calm';
+  if (recentMeal) return 'calm';
+  return 'required';
+}
+
+export const KETONE_CALM_NOTE =
+  'Glucose often rises after eating, then comes down as insulin works. ' +
+  'Check ketones now if you feel unwell, are vomiting, have stomach pain, ' +
+  'are breathing faster or deeper than usual, or feel confused or drowsy. ' +
+  'Otherwise recheck soon, and check ketones if it is not dropping or is ' +
+  'still over 14 mmol/L after about 2 hours. Follow the plan agreed with ' +
+  'your diabetes team.';
+
+
 /* ------------------------------------------------------------------ *
  * Forced ketone check before dose logging (glucose over 14).
  *
@@ -59,8 +114,8 @@ const roundedBg = (bg) =>
   typeof bg === 'number' && Number.isFinite(bg) ? Number(bg.toFixed(1)) : null;
 
 /** True when dose logging must wait for a ketone log or a decline. */
-export function ketoneCheckRequired(bg, status, requirement) {
-  if (!shouldShowKetoneLog(bg, status)) return false;
+export function ketoneCheckRequired(bg, status, requirement, context) {
+  if (ketonePromptLevel(bg, status, context) !== 'required') return false;
   return !(
     requirement &&
     requirement.entryId &&
@@ -101,8 +156,8 @@ export function ketoneCheckPrompt(bg) {
   return {
     title: `Check ketones — glucose ${reading}`,
     body:
-      `Your glucose is over 14 mmol/L. NHS guidance recommends checking ` +
-      `your blood ketones when your glucose is high, so this dose cannot ` +
+      `Your glucose is over 14 mmol/L and is not dropping, has stayed high, ` +
+      `or you are unwell, so please check your blood ketones. This dose cannot ` +
       `be logged until you log a ketone reading for this glucose, or ` +
       `confirm below that you do not want to do a ketone test. Without a ` +
       `ketone result the app cannot show you ketone guidance. ${SYMPTOMS} ${GUIDE}`,

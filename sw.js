@@ -13,7 +13,7 @@
  * Keep VERSION in sync with src/version.js and package.json
  * (test/sw.test.js checks this).
  */
-const VERSION = 'pipsteady-v4.77.0';
+const VERSION = 'pipsteady-v4.78.0';
 const SHELL = [
   './',
   './index.html',
