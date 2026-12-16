@@ -4715,3 +4715,19 @@ button:disabled, .btn-primary:disabled, .btn-secondary:disabled,
 /* v4.62.1 lead headings (Stephen): bold lead-in on its own line, paragraph under. */
 .lead-heading { display: block; margin: 0 0 6px; color: var(--text); font-size: 1.02em; line-height: 1.35; }
 .lead-note { text-wrap: pretty; }
+
+/* v4.62.2 setup restore first (Stephen): sync/restore at the top of
+   first setup and reinstall setup, prominent and impossible to miss
+   by scrolling. */
+.setup-restore-card {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 2px solid var(--mint);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--mint) 12%, var(--surface-solid));
+  box-shadow: var(--shadow);
+}
+.setup-restore-card h3 { margin: 0 0 6px; font-size: 1.12rem; line-height: 1.3; }
+.setup-restore-card p { margin: 0 0 12px; line-height: 1.5; color: var(--text-secondary); }
+.setup-restore-btn { width: 100%; min-height: 54px; font-size: 1.02rem; }
+.setup-restore-card .setup-restore-note { margin: 10px 0 0; font-size: 0.92rem; }

@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.62.2',
+    summary:
+      'First setup and reinstall setup now put Restore from family sync / share in a prominent card at the very top, before the setup questions, so it cannot be missed by scrolling. Restoring saved settings still skips ratio setup. Dose maths unchanged.'
+  },
+  {
     version: '4.62.1',
     summary:
       'Reading tidy-up: bold lead-ins such as Observations, not advice now sit on their own heading line with the paragraph underneath. Similar notes across Calc, Data, Insights, Sync and Settings were rewritten in short sentences, so dashes no longer land awkwardly at the start of a line. Dose maths unchanged.'

@@ -186,7 +186,10 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   assert.match(html, /agreed with your diabetes team/);
   assert.match(html, /Grey values are examples only/);
   assert.match(html, /go through each meal one at a time/);
-  assert.match(html, /Restore from family sync \/ share instead/);
+  assert.match(html, /Already using Pipsteady\?/);
+  assert.match(html, /Restore from family sync \/ share/);
+  assert.ok(html.indexOf('id="setupImportBtn"') < html.indexOf('id="setupAgeAdult"'), 'restore/sync must be at top of setup, before setup questions');
+  assert.ok(html.indexOf('setup-restore-card') < html.indexOf('setupContextTitle'), 'restore card must precede context/setup form');
 });
 
 test('setup wiring: detection before save, import completes, dose guard', () => {
