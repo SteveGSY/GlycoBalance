@@ -48,7 +48,7 @@ test('25 review edits present', () => {
   assert.match(html, /btn-danger-outline" id="clearBtn"/);
   assert.ok(html.indexOf('resetCarbsBtn') > html.indexOf('addCarbsBtn'));
   assert.match(html, /placeholder="—" autocomplete="off" aria-describedby="doseError adjustDoseWarning"/);
-  assert.match(privacy, /In short:/);
+  assert.match(privacy, /How safe is your data\?/);
   assert.match(privacy, /glycobalance_theme/);
   assert.doesNotMatch(html, /id="appVersion"/);
   assert.match(html, /id="aboutVersion"/);
