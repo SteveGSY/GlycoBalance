@@ -500,7 +500,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.87.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.87.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.88.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.88.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1350,7 +1350,7 @@
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
         <p class="dexcom-publisher-warning lead-note"><strong class="lead-heading">Main Dexcom account warning</strong>Use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account. It is not just for glucose viewing. Keep it private. Only share it with family you fully trust.</p>
-        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are kept for 90 days and, with Google family sync on, sync encrypted with your family; they are never in WhatsApp shares, backups or exports. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
+        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file only if you switch Dexcom sharing on (off by default), so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are kept for 90 days and, with Google family sync on, sync encrypted with your family; they are never in WhatsApp shares, backups or exports. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="dexcom-connected" id="dexcomConnectedPanel" hidden>
           <p class="dexcom-connected-title"><span aria-hidden="true">✓</span> Logged in and syncing</p>
@@ -1391,7 +1391,7 @@
         </div>
         <label class="sync-setting-change dexcom-share-toggle">
           <input type="checkbox" id="dexcomShareToggle" aria-describedby="dexcomShareReason" />
-          <span>Include Dexcom login in family shares (encrypted)</span>
+          <span>Share Dexcom login with family (encrypted, off by default)</span>
         </label>
         <p class="share-note" id="dexcomShareReason">Connect Dexcom first — this can only be switched on once a Dexcom login is saved on this phone.</p>
         <p class="share-note">Off unless you switch it on. When sharing, you will be asked for a family passphrase (at least 10 characters) and the login travels encrypted with it. The passphrase is never stored — family must know it, shared separately from the message. Anyone with the message and the passphrase gets the full Dexcom account login. Backups and exports never include the login.</p>
@@ -1442,7 +1442,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for a PIN in Child mode, or on an adult phone only if that option is switched on.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.87.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.88.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1450,7 +1450,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.87.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.88.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

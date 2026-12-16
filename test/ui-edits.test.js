@@ -227,7 +227,7 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.87.0');
+  assert.equal(CHANGELOG[0].version, '4.88.0');
   assert.match(CHANGELOG[0].summary, /Safety first/);
   assert.match(CHANGELOG[1].summary, /scrubs like Insights/);
   assert.match(CHANGELOG[3].summary, /Family view on Calc/);

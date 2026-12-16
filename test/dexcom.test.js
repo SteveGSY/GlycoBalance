@@ -289,7 +289,7 @@ test('dexcom share encryption UI: toggle, passphrase dialog, preview tick box', 
   ]) {
     assert.ok(html.includes(`id="${id}"`), `index.html missing #${id}`);
   }
-  assert.match(html, /Include Dexcom login in family shares \(encrypted\)/);
+  assert.match(html, /Share Dexcom login with family \(encrypted, off by default\)/);
   assert.match(html, /passphrase is never stored/);
   assert.match(html, /Anyone with the message and the passphrase gets the full Dexcom account login/);
   assert.match(html, /Dexcom login included \(encrypted\)/);

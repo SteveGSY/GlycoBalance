@@ -315,7 +315,7 @@ to be excluded.
   for tick-box review, never applied silently. View-only sharing
   receives updates without uploading. The Dexcom login is always
   part of cloud sync when connected on the main account, encrypted
-  inside the cloud file with no tick box; joined phones receive it
+  inside the cloud file only with explicit opt-in (off by default); joined phones receive it
   automatically and cannot change, unlink or overwrite it — only
   the main account (the Google account owning the sync file, on
   any of its devices) can unlink Dexcom, removing the cloud copy

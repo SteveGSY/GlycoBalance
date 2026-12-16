@@ -116,6 +116,7 @@ function decodeBase64Url(encoded) {
 }
 
 /** FNV-1a hash (hex) — block checksum and manifest ID hash. */
+/** FNV-1a checksum: detects accidental corruption only; NOT sender authentication. Preview-and-confirm remains required. */
 export function shareHash(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

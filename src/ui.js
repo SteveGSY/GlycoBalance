@@ -1945,7 +1945,7 @@ function renderDexcomSettings(statusMessage = null) {
     const managedText = dexcomLocked
       ? ' Managed by the main account through family cloud sync.'
       : cloudState.enabled
-        ? ' Included encrypted in family cloud sync.'
+        ? ' Included encrypted in family sync only if sharing is switched on below.'
         : ' Login remembered on this phone only.';
     setText(
       'dexcomConnectedStatus',
@@ -1976,7 +1976,7 @@ function renderDexcomSettings(statusMessage = null) {
       dexcomLocked
         ? `Logged in and syncing as ${dexcomLogin.account} — managed by the main account through family cloud sync.`
         : cloudState.enabled
-          ? `Logged in and syncing as ${dexcomLogin.account} — included encrypted in family cloud sync.`
+          ? `Logged in and syncing as ${dexcomLogin.account} — included encrypted in family sync only if you switch sharing on.`
           : `Logged in and syncing as ${dexcomLogin.account} — login remembered on this phone only.`
     );
   } else {
@@ -2043,7 +2043,7 @@ async function connectDexcom() {
     storeFetchedReadings(fetched);
     renderDexcomSettings(
       cloudState.enabled
-        ? `Logged in and syncing — ${dexcomStatusText(reading)}. The login is kept on this phone and will be included encrypted in family cloud sync.`
+        ? `Logged in and syncing — ${dexcomStatusText(reading)}. The login is kept on this phone and will be included encrypted in family sync only if you switch sharing on.`
         : `Logged in and syncing — ${dexcomStatusText(reading)}. Login kept on this phone only.`
     );
     if (glucoseSource === 'manual') {
@@ -2139,10 +2139,11 @@ function onDexcomShareToggle() {
   }
   dexcomLogin = { ...dexcomLogin, shareLogin: Boolean(toggle && toggle.checked) };
   saveDexcomLogin(dexcomLogin);
+  if (cloudState.enabled) scheduleCloudSync(500);
   renderDexcomSettings(
     dexcomLogin.shareLogin
-      ? 'Family shares will include the Dexcom login, encrypted. You will be asked for the family passphrase each time you share — it is never stored.'
-      : 'Family shares will not include the Dexcom login.'
+      ? 'Family sync/shares will include the Dexcom login, encrypted. Anyone with the sync file/message and passphrase can sign in to that Dexcom account — only trusted family.'
+      : 'Dexcom login sharing is off. It will be removed from family cloud sync on next sync.'
   );
 }
 

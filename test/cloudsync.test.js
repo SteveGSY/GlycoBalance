@@ -238,9 +238,9 @@ test('cloud: conflict revision check retries and merges both phones', async () =
   assert.equal(a.history.length, 3);
 });
 
-test('cloud: Dexcom always included encrypted, only main account unlinks', async () => {
-  const login = { account: 'parent@example.com', password: 'dexcom-secret-pw', region: 'ous', shareLogin: false };
-  // No tick box: connected on the main account means it is in the
+test('cloud: Dexcom opt-in included encrypted, only main account unlinks', async () => {
+  const login = { account: 'parent@example.com', password: 'dexcom-secret-pw', region: 'ous', shareLogin: true };
+  // Explicit opt-in: connected on the main account means it is in the
   // encrypted cloud file from setup, never plaintext.
   const fam = await setupFamily({ dexcomLogin: login });
   const text = fam.drive.files.get(fam.aState.mainFileId).text;
@@ -283,7 +283,7 @@ test('cloud: Dexcom control — owner, joined, same-account, unknown', async () 
   assert.equal(unknown.canUnlink, false);
   assert.match(unknown.reason, /Sync now/);
   // Upload guard matrix.
-  const local = { account: 'a@x', password: 'p' };
+  const local = { account: 'a@x', password: 'p', shareLogin: true };
   const incoming = { account: 'b@x', password: 'q' };
   assert.equal(dexcomForCloudUpload({
     cloudState: { enabled: true, role: 'owner' }, localLogin: local, incomingLogin: incoming

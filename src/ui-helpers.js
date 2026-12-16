@@ -585,7 +585,7 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
-    version: '4.87.0',
+    version: '4.88.0',
     summary: 'Safety first: stale or future-dated Dexcom glucose, implausible settings or a future-dated logged dose now suppress the dose suggestion instead of guessing — get a fresh reading or finger-prick. Family sync behind still warns to check nobody else has just dosed. Dose maths for valid fresh inputs unchanged.'
   },
   {

@@ -1210,9 +1210,10 @@ export function cloudDexcomControl(cloudState) {
 export function dexcomForCloudUpload({ cloudState, localLogin, incomingLogin } = {}) {
   const control = cloudDexcomControl(cloudState);
   if (!control.isOwner) return incomingLogin || null;
-  if (localLogin) return localLogin;
-  if (cloudState && cloudState.removeDexcom) return null;
-  return incomingLogin || null;
+  // Opt-in only (default off): owner login travels only if shareLogin true.
+  // Turning it off / disconnecting removes existing cloud copy next sync.
+  if (localLogin && localLogin.shareLogin === true) return localLogin;
+  return null;
 }
 
 /* ------------------------------------------------------------ sync engine */
@@ -1576,7 +1577,7 @@ export async function createCloudFiles({
 
   const built = buildCloudMainPlaintext(local, {
     now,
-    dexcomLogin: local.dexcomLogin || null,
+    dexcomLogin: local.dexcomLogin && local.dexcomLogin.shareLogin===true ? local.dexcomLogin : null,
     glucoseFileId: progress.glucoseFileId
   });
   const mainEnvelope = await encryptCloudEnvelope(
@@ -1672,7 +1673,7 @@ export async function resetCloudSyncFiles({
     await drive.updateFile(cleanGlucose, JSON.stringify(glucoseEnvelope));
   }
   const built = buildCloudMainPlaintext(local, {
-    now, dexcomLogin: local.dexcomLogin || null, glucoseFileId: cleanGlucose
+    now, dexcomLogin: local.dexcomLogin && local.dexcomLogin.shareLogin===true ? local.dexcomLogin : null, glucoseFileId: cleanGlucose
   });
   const mainEnvelope = await encryptCloudEnvelope({
     kind: 'main', plaintext: built.plaintext, masterSecret, familySalt,

@@ -5438,3 +5438,12 @@ html[data-age-mode="child"] .big-log-btn{min-height:60px}
 .family-fresh{margin:0;font-size:.92rem;font-weight:600}
 .carer-view-note{margin:2px 0 0;color:var(--text-secondary);font-size:.88rem;line-height:1.35}
 .carer-summary{white-space:pre-wrap;font:inherit;font-size:.92rem;margin:0;padding:10px;border:1px solid var(--border,#999);border-radius:12px}
+
+/* v4.88 layout hierarchy: clear headings, child nav, spacing, desktop */
+.card>h2,.card>h3{line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+.card p{line-height:1.45}.view{gap:12px}
+.nav-inner{gap:2px}.nav-btn{min-height:56px;padding:6px 2px}
+html[data-age-mode="child"] .nav-btn{min-height:64px;font-size:.82rem;font-weight:750}
+html[data-age-mode="child"] .nav-btn[aria-selected="true"]{outline:3px solid var(--mint);outline-offset:-3px}
+@media(min-width:900px){.container{padding-top:24px}.view{gap:16px}.card{margin-bottom:16px}.nav-btn{min-height:52px}}
+@media(max-width:380px){.card{padding:12px}.nav-label{font-size:.68rem}}
