@@ -4094,7 +4094,11 @@ function updateIOBDisplay() {
   // gone time, over the insulin action time. Not sticky — it scrolls
   // away with the rest of Calc.
   const chart = $('iobChart');
+  if (card) card.classList.toggle('is-empty', breakdown.doses.length === 0);
+  const chartLabels = $('iobChartLabels');
+  if (chartLabels) chartLabels.hidden = breakdown.doses.length === 0;
   if (chart) {
+    chart.hidden = breakdown.doses.length === 0;
     const start = now.getTime();
     const end = breakdown.finishesAt || (start + breakdown.diaHours * 3600 * 1000);
     const points = [];

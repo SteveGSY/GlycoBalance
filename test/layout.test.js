@@ -282,5 +282,20 @@ test('PIN fields are masked non-credentials; pages clear bottom menu', () => {
     assert.doesNotMatch(tag, /one-time-code|current-password|new-password/, id);
   }
   assert.doesNotMatch(html, /autocomplete="one-time-code"/);
-  assert.match(css, /padding-bottom: calc\(124px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /padding-bottom:calc\(92px \+ env\(safe-area-inset-bottom\)\)/);
+});
+
+
+test('v4.68.1 screenshot: muted light, flush tab bar, top safe, compact empty IOB', () => {
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  const v = css.slice(css.indexOf('v4.68.1 screenshot fixes'));
+  assert.match(v, /--bg:#ddd0b2/);
+  assert.match(v, /\.container\{padding-top:calc\(max\(env\(safe-area-inset-top\),44px\) \+ 12px\)/);
+  assert.match(v, /\.top-nav\{bottom:0;padding-bottom:env\(safe-area-inset-bottom\)\}/);
+  assert.match(v, /\.nav-inner\{padding:6px 6px 6px\}/);
+  assert.doesNotMatch(v, /nav-inner\{[^}]*safe-area/);
+  assert.match(v, /\.iob-card\.is-empty \.iob-chart/);
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /classList\.toggle\('is-empty', breakdown\.doses\.length === 0\)/);
+  assert.match(ui, /chart\.hidden = breakdown\.doses\.length === 0/);
 });

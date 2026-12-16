@@ -6,7 +6,7 @@
   <title>Pipsteady — UK insulin bolus calculator</title>
   <meta name="description" content="Offline-first UK insulin bolus calculator with insulin on board and a dose log. mmol/L only. Data stays on this phone unless optional encrypted family sync is switched on." />
   <meta name="theme-color" content="#071a18" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#fff6e9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#ddd0b2" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -300,7 +300,7 @@
             <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
           </div>
           <div class="iob-chart" id="iobChart" role="img" aria-label="Chart of insulin units fading to zero"></div>
-          <div class="iob-chart-labels"><span id="iobChartNow">Now</span><span id="iobChartGone">Gone —</span></div>
+          <div class="iob-chart-labels" id="iobChartLabels"><span id="iobChartNow">Now</span><span id="iobChartGone">Gone —</span></div>
           <div class="iob-meta" id="iobMeta">—</div>
           <p class="iob-stacking-warning" id="iobStackingWarning" role="status" hidden></p>
           <details class="iob-details" id="iobDetails" hidden>
@@ -482,7 +482,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.68.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.68.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.68.1. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.68.1</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1393,7 +1393,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.68.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.68.1</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1401,7 +1401,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.68.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.68.1</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

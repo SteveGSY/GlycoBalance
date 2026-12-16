@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.68.1',
+    summary:
+      'Light theme toned down again to deeper muted cream so it is easier on the eyes. The bottom menu now sits flush with only the phone safe area under it, the greeting clears the status bar, and the insulin on board card is compact when nothing is active. Dose maths unchanged.'
+  },
+  {
     version: '4.68.0',
     summary:
       'Google family sharing is simpler: one encrypted file, not two. Log, settings and glucose history now travel together in a single fixed-name file, Pipsteady family sync, so inviting family shares one file and joining picks one file. Older families keep working: the old separate glucose file is folded into the combined file on sync and kept updated for older phones during the changeover. Old invite links still work. Dose maths unchanged.'

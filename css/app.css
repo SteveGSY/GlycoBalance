@@ -5016,3 +5016,46 @@ input,select,textarea{max-width:100%;font-size:16px}
 @media (min-width: 701px) {
   .container { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 }
+
+
+/* v4.68.1 screenshot fixes (Stephen): light still too bright, huge
+   gap under bottom menu, greeting under status bar, empty IOB huge.
+   Safe-area was double-counted (nav padding + nav-inner padding);
+   a compact shorthand had reset container top padding. */
+:root[data-theme="light"]{
+  --bg:#ddd0b2;--bg-grad:linear-gradient(180deg,#d2be99 0,#ddd0b2 340px,#e0d2b6 100%);
+  --paper:#e7dbc0;--surface:rgba(231,219,192,.97);--surface-2:#e3d5b8;--surface-solid:#e7dbc0;
+  --border:rgba(84,60,30,.30);--text:#2a2015;--text-secondary:#46341f;--muted:#513d27;
+  --mint:#23a67a;--warm-card:#e7dbc0;--warm-tile:#d6bd90;
+  --status-neutral-bg:#dcc9a2;--card-peach:linear-gradient(145deg,#e3c8a2,#ead9ba);
+  --card-mint:linear-gradient(145deg,#bcd3c0,#d9e0c8);--card-lavender:linear-gradient(145deg,#c6bcd8,#ddd6e6);
+  --card-warm:linear-gradient(145deg,#e7dbc0,#dfcfae);--card-warm-border:rgba(96,70,38,.34);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    --bg:#ddd0b2;--bg-grad:linear-gradient(180deg,#d2be99 0,#ddd0b2 340px,#e0d2b6 100%);
+    --paper:#e7dbc0;--surface:rgba(231,219,192,.97);--surface-2:#e3d5b8;--surface-solid:#e7dbc0;
+    --border:rgba(84,60,30,.30);--text:#2a2015;--text-secondary:#46341f;--muted:#513d27;
+    --mint:#23a67a;--warm-card:#e7dbc0;--warm-tile:#d6bd90;
+    --status-neutral-bg:#dcc9a2;--card-peach:linear-gradient(145deg,#e3c8a2,#ead9ba);
+    --card-mint:linear-gradient(145deg,#bcd3c0,#d9e0c8);--card-lavender:linear-gradient(145deg,#c6bcd8,#ddd6e6);
+    --card-warm:linear-gradient(145deg,#e7dbc0,#dfcfae);--card-warm-border:rgba(96,70,38,.34);
+  }
+}
+html[data-age-mode="child"]{--warm-tile:#d6bd90;--warm-tile-ink:#2a2015}
+:root[data-theme="dark"] html[data-age-mode="child"]{--warm-tile:#3b3126;--warm-tile-ink:#fff7e8}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) html[data-age-mode="child"]{--warm-tile:#3b3126;--warm-tile-ink:#fff7e8}
+}
+@media (max-width:700px){
+  body{padding-bottom:0}
+  .container{padding-top:calc(max(env(safe-area-inset-top),44px) + 12px);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .top-nav{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+  .nav-inner{padding:6px 6px 6px}
+  main .view,.tab-panel{padding-bottom:8px}
+}
+/* Empty IOB: no chart, no duplicate labels, one compact row. */
+#view-calc .iob-card.is-empty{padding:12px 14px}
+.iob-card.is-empty .iob-chart,.iob-card.is-empty .iob-chart-labels{display:none}
+.iob-card.is-empty .iob-value{font-size:1.25rem}
+.iob-card.is-empty .iob-meta{margin-top:2px}
