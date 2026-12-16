@@ -5452,8 +5452,6 @@ html[data-age-mode="child"] .nav-btn[aria-selected="true"]{outline:3px solid var
 .data-chart svg,.iob-chart svg{touch-action:pan-y}
 .chart-scrub{pointer-events:none}
 .heatmap-scrub-wrap{position:relative}
-.heatmap-scrub-line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--text);opacity:.85;border-radius:2px;pointer-events:none;z-index:2}
-.heatmap-scrub-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--mint);border:3px solid var(--surface-solid);box-shadow:0 0 0 6px color-mix(in srgb,var(--mint) 28%,transparent);pointer-events:none;z-index:3;box-sizing:border-box}
 .insights-heatmap td.heat-selected{outline:3px solid var(--text);outline-offset:-3px}
 #view-calc .balance-card{border-width:2px}
 #view-calc .today-card{opacity:.98}

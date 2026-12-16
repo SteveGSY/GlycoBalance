@@ -855,6 +855,7 @@ let dexcomLogin = loadDexcomLogin();
 let dexcomReading = null;
 let dexcomBusy = false;
 let lastDexcomPullAt = 0;
+let lastDexcomHistoryFetchAt = 0;
 let dexcomAuthFailures = 0; // consecutive refused sign-ins
 let dexcomAuthBackoffUntil = 0; // auto-pull pause after repeats
 let dexcomEditingAccount = false;
@@ -1424,9 +1425,12 @@ async function switchTab(tab) {
   if (tab === 'calc') recalculate();
   if (tab === 'data') {
     renderDataTab();
-    maybeAutoRefreshData();
+    maybeAutoRefreshData('data');
   }
-  if (tab === 'insights') renderInsightsTab();
+  if (tab === 'insights') {
+    renderInsightsTab();
+    maybeAutoRefreshData('insights');
+  }
   if (tab === 'log') {
     // Log is the log alone, with the slim sync reminder on top;
     // renderSyncStatus keeps that reminder's count current.
@@ -2383,7 +2387,7 @@ function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
   const group = container.querySelector('.chart-scrub');
   if (!svg || !group || !readout) return;
   const line = group.querySelector('line');
-  const dot = group.querySelector('circle');
+  const dot = group.querySelector('.chart-scrub-dot');
   const show = (clientX) => {
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return;
@@ -2432,7 +2436,7 @@ function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
   svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) show(e.clientX); });
 }
 
-function attachGenericScrub(container, readoutId, { width, left, right, top, bottom, onFraction }) {
+function attachGenericScrub(container, readoutId, { width, left, right, top, bottom, onFraction, indicator = true }) {
   const readout = $(readoutId); const svg = container?.querySelector('svg');
   if (!readout || !svg) return;
   const ns = 'http://www.w3.org/2000/svg';
@@ -2441,7 +2445,7 @@ function attachGenericScrub(container, readoutId, { width, left, right, top, bot
   line.setAttribute('y1', top); line.setAttribute('y2', bottom);
   const halo = document.createElementNS(ns, 'circle'); halo.setAttribute('class','chart-scrub-halo'); halo.setAttribute('r','13');
   const dot = document.createElementNS(ns, 'circle'); dot.setAttribute('class','chart-scrub-dot'); dot.setAttribute('r','7');
-  group.append(line, halo, dot); svg.append(group);
+  if (indicator) { group.append(line, halo, dot); svg.append(group); }
   const show = (clientX) => {
     const rect = svg.getBoundingClientRect(); if (!rect.width) return;
     const x = Math.min(width-right, Math.max(left, ((clientX-rect.left)/rect.width)*width));
@@ -2695,18 +2699,20 @@ function renderDataTab() {
   }
 }
 
-async function refreshDataTab() {
+async function refreshDataTab(tab = 'data') {
   if (dexcomBusy) return;
   if (!dexcomLogin) {
     renderDataTab();
     return;
   }
+  if (Date.now() < dexcomAuthBackoffUntil) return;
   dexcomBusy = true;
   const btn = $('dataRefreshBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Refreshing…'; }
   setText('dataStatus', 'Fetching the last 24 hours from Dexcom Share…');
   try {
     const fetched = await fetchGlucoseHistory(dexcomLogin);
+    lastDexcomHistoryFetchAt = Date.now();
     noteDexcomSuccess();
     dexcomReading = fetched[fetched.length - 1];
     rememberDexcomReading(dexcomReading);
@@ -2717,7 +2723,8 @@ async function refreshDataTab() {
     } else {
       renderDexcomStatus();
     }
-    renderDataTab();
+    if (tab === 'insights' && currentTab === 'insights') renderInsightsTab();
+    else renderDataTab();
     setText(
       'dataStatus',
       `Updated ${fmtTime(Date.now())} — ${fetched.length} readings from the last 24 hours. ${glucoseHistoryNote()}`
@@ -2729,19 +2736,22 @@ async function refreshDataTab() {
       prompt || `${error && error.message ? error.message : 'Dexcom refresh failed.'} ` +
         'Saved readings on this phone are unchanged. Next tap: Refresh from Dexcom once more, or carry on — manual entry still works.'
     );
-    renderDataCurrent();
-    renderDataChart();
-    renderDataStats();
+    if (tab === 'insights' && currentTab === 'insights') renderInsightsTab();
+    else { renderDataCurrent(); renderDataChart(); renderDataStats(); }
   } finally {
     dexcomBusy = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Refresh from Dexcom'; }
   }
 }
 
-function maybeAutoRefreshData() {
+// Opening Data or Insights refreshes Dexcom history (last 24 hours),
+// then re-renders that tab. A 60-second guard stops rapid tab flips
+// hammering Dexcom logins; readings only arrive about every 5 minutes.
+// Tracked separately from glucoseHistory.lastFetch, which the
+// latest-only pull on app open also updates.
+function maybeAutoRefreshData(tab = 'data') {
   if (!dexcomLogin || dexcomBusy) return;
-  const last = glucoseHistory.lastFetch;
-  if (!last || Date.now() - last > 5 * 60000) refreshDataTab();
+  if (Date.now() - lastDexcomHistoryFetchAt > 60 * 1000) refreshDataTab(tab);
 }
 
 /* ------------------------------------------------- Glooko import UI */
@@ -2855,8 +2865,8 @@ async function handleGlookoFiles(fileList) {
 }
 
 function bindDataTab() {
-  $('dataRefreshBtn')?.addEventListener('click', refreshDataTab);
-  $('dataEmptyRefreshBtn')?.addEventListener('click', refreshDataTab);
+  $('dataRefreshBtn')?.addEventListener('click', () => refreshDataTab('data'));
+  $('dataEmptyRefreshBtn')?.addEventListener('click', () => refreshDataTab('data'));
   $('dataConnectBtn')?.addEventListener('click', () => {
     switchTab('settings');
     jumpToSettingsSection('settings-dexcom');
@@ -3066,7 +3076,7 @@ function renderInsightsDayBars(rows) {
   });
   parts.push('</svg>');
   container.innerHTML = parts.join('');
-  attachGenericScrub(container,'insightsDayBarsReadout',{width,left:pad.left,right:pad.right,top:pad.top,bottom:height-pad.bottom,
+  attachGenericScrub(container,'insightsDayBarsReadout',{width,left:pad.left,right:pad.right,top:pad.top,bottom:height-pad.bottom,indicator:false,
     onFraction:(f)=>{const i=Math.min(bars.length-1,Math.max(0,Math.floor(f*bars.length)));const day=bars[i];
       return{x:pad.left+i*slot+slot/2,y:pad.top+plotH*(1-day.inRangePercent/100),
       text:`${fmtDate(day.date)} · ${pctText(day.inRangePercent)} in range · ${pctText(day.belowPercent)} below · ${pctText(day.abovePercent)} above · ${day.count} readings.`};}});
@@ -3111,16 +3121,10 @@ function renderInsightsHeatmap(rows) {
     table.append(tr);
   });
   const wrap = el('div', { className: 'heatmap-scrub-wrap' });
-  const line = el('div', { className: 'heatmap-scrub-line', hidden: true });
-  const dot = el('div', { className: 'heatmap-scrub-dot', hidden: true });
-  wrap.append(table, line, dot);
+  wrap.append(table);
   container.replaceChildren(wrap);
   const moveHeat = (e) => {
     const td = e.target.closest?.('td'); if (!td) return;
-    const wr = wrap.getBoundingClientRect(); const r = td.getBoundingClientRect();
-    const x = r.left - wr.left + r.width / 2; const y = r.top - wr.top + r.height / 2;
-    line.hidden = false; dot.hidden = false;
-    line.style.left = `${x}px`; dot.style.left = `${x}px`; dot.style.top = `${y}px`;
     table.querySelectorAll('td.heat-selected').forEach((c) => c.classList.remove('heat-selected'));
     td.classList.add('heat-selected');
   };

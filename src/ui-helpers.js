@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.89.1',
+    summary: 'The Data glucose chart scrub now shows its indicator line and dot on the selected reading, like the typical day pattern chart. Day by day and patterns by time no longer show a scrub line or dot — tap or move across them for the readout underneath. Opening Data or Insights now refreshes Dexcom history first. Dose maths unchanged.'
+  },
+  {
     version: '4.89.0',
     summary: 'Every chart now scrubs with a line and dot following your finger or mouse: Data, typical day, day by day, daily overlay, patterns by time (heatmap), and insulin on board. Layout hierarchy and desktop calculator tidied, stricter browser security policy, and family sync retries safely if another phone writes at the same moment. Dose maths unchanged.'
   },

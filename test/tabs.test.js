@@ -110,7 +110,7 @@ test('insights tab has period selector and report sections', () => {
     assert.equal(html.split(`id="${id}"`).length - 1, 1, `${id} appears once`);
   }
   assert.match(insights, /not medical advice/);
-  assert.match(ui, /if \(tab === 'insights'\) renderInsightsTab\(\);/);
+  assert.match(ui, /if \(tab === 'insights'\) \{[^}]*renderInsightsTab\(\);[^}]*maybeAutoRefreshData\('insights'\)/s);
   assert.match(ui, /from '.\/glucose-insights\.js';/);
 });
 
@@ -138,7 +138,10 @@ test('v4.74 scrub all charts, patterns key, shorter summary, sync order', () => 
     assert.ok(html.includes(`id="${id}"`), id);
   assert.match(ui, /attachGenericScrub\(container,'insightsAgpReadout'/);
   assert.match(ui, /attachGenericScrub\(container,'insightsOverlayReadout'/);
-  assert.match(ui, /attachGenericScrub\(container,'insightsDayBarsReadout'/);
+  assert.match(ui, /attachGenericScrub\(container,'insightsDayBarsReadout'[^)]*indicator:false/);
+  // Data scrub dot is the .chart-scrub-dot, not the halo (first circle).
+  assert.match(ui, /group\.querySelector\('\.chart-scrub-dot'\)/);
+  assert.ok(!ui.includes('heatmap-scrub-line') && !ui.includes('heatmap-scrub-dot'));
   assert.match(ui, /attachGenericScrub\(chart,'iobChartReadout'/);
   assert.match(html, /Key:<\/strong>/);
   assert.match(html, /Low, under 3\.9/);
