@@ -4447,3 +4447,124 @@ button, .btn-primary, .btn-secondary, .btn-mini, .btn-danger, .chip,
 /* Glucose/carbs numbers centred, labels left. */
 #bgInput, #carbsInput { text-align: center; font-weight: 800; }
 label[for="bgInput"], label[for="carbsInput"] { text-align: left; }
+
+
+/* v4.61.1 dose-card tidy (Stephen's screenshot): make the dose card
+   match the warmer cards elsewhere. Quick-carb buttons become an even
+   two-column grid instead of uneven flex pills; the dose and breakdown
+   use the normal app font (no spaced mono); entered glucose/carbs are
+   two even full-width rows; text reads from the left, buttons and the
+   dose itself stay centred. */
+.quick-carbs {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin-top: 10px;
+}
+.quick-carbs .chip {
+  width: 100%; min-width: 0; min-height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px 10px; border-radius: 18px;
+  font-size: 0.95rem; font-weight: 750; line-height: 1.25;
+  text-align: center; white-space: normal;
+}
+.dose-hero { padding: 20px; text-align: left; }
+.dose-hero-head {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 2px; text-align: left;
+}
+.meal-window-title { font-size: 1.35rem; letter-spacing: -0.02em; }
+.meal-window-range { font-family: inherit; font-size: 0.95rem; opacity: 0.78; }
+.dose-hero-centre {
+  align-items: stretch; gap: 6px; padding: 16px 0 4px; text-align: left;
+}
+.dose-hero-label {
+  font-size: 0.78rem; letter-spacing: 0.06em; text-align: left;
+}
+.dose-hero-value {
+  font-family: inherit; font-size: clamp(2.9rem, 13vw, 4rem);
+  font-weight: 850; letter-spacing: -0.03em; line-height: 1.05;
+  text-align: center; align-self: center;
+}
+.dose-hero-value.is-empty { font-size: clamp(1.8rem, 8vw, 2.4rem); }
+.dose-worked-out {
+  font-family: inherit; font-size: 0.95rem; line-height: 1.45;
+  text-align: center; opacity: 0.82; margin-top: 2px;
+}
+.dose-entered-title { margin: 14px 0 8px; text-align: left; }
+.dose-entered {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin-top: 0; justify-content: stretch;
+}
+.dose-entered-chip {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 10px 12px; border-radius: 16px;
+  font-family: inherit; font-size: 0.95rem; line-height: 1.3;
+  text-align: center; overflow-wrap: break-word;
+}
+.dose-breakdown { margin-top: 16px; text-align: left; }
+.dose-breakdown-row { padding: 12px 0; gap: 16px; }
+.dose-breakdown dt { font-family: inherit; font-size: 1rem; }
+.dose-breakdown dd {
+  font-family: inherit; font-size: 1.05rem; font-weight: 800;
+  letter-spacing: -0.01em; text-align: right;
+}
+@media (max-width: 380px) {
+  .dose-hero { padding: 18px 16px; }
+  .dose-entered { grid-template-columns: minmax(0, 1fr); }
+  .quick-carbs .chip { font-size: 0.9rem; padding-inline: 8px; }
+}
+html[data-text-size="extra-large"] .dose-hero-value {
+  font-size: clamp(2.4rem, 11vw, 3.4rem);
+}
+
+/* v4.61.1 Dexcom difference pop-up + latest line (Stephen):
+   latest Dexcom reading/arrow/age always under the glucose input
+   when connected; difference check is a dismissible pop-up card,
+   not a static block pushing the page down. */
+.dexcom-latest {
+  margin: 10px 0 8px; padding: 10px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--mint) 14%, var(--surface-solid));
+  border: 1px solid var(--card-warm-border);
+  font-weight: 800; font-size: 1rem; line-height: 1.35; text-align: left;
+}
+.dexcom-latest[hidden] { display: none !important; }
+.dexcom-latest.dexcom-stale { opacity: 0.75; }
+.dexcom-row { position: relative; }
+.dexcom-compare {
+  position: relative; z-index: 30; margin-top: 12px; padding: 16px;
+  border-radius: 24px; border: 1px solid var(--card-warm-border);
+  background: linear-gradient(145deg, #fff8ec, #fff1dc);
+  box-shadow: 0 18px 40px rgba(11, 46, 42, 0.22);
+  display: grid; gap: 10px; text-align: left;
+}
+:root[data-theme="dark"] .dexcom-compare {
+  background: linear-gradient(145deg, #2a2118, #1d2b27);
+}
+.dexcom-compare-head { align-items: flex-start; }
+.dexcom-compare-close {
+  margin-left: auto; width: 44px; height: 44px; flex: none;
+  border: 1px solid var(--card-warm-border); border-radius: 999px;
+  background: var(--surface-solid); color: var(--text);
+  font: inherit; font-weight: 850; cursor: pointer;
+}
+.dexcom-compare-main { font-size: 1.02rem; font-weight: 850; line-height: 1.4; }
+.dexcom-compare-detail { line-height: 1.5; }
+.dexcom-compare-dismiss { justify-self: center; min-width: 140px; }
+
+/* v4.61.1 compact IOB card (Stephen): top of Calc, small fading-units
+   chart over the action time to the gone time, never sticky. */
+#view-calc .iob-card {
+  position: static; padding: 14px 16px; margin-bottom: 14px;
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.iob-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.iob-label { font-size: 1rem; font-weight: 850; }
+.iob-value { font-family: inherit; font-size: 1.6rem; font-weight: 850; letter-spacing: -0.02em; margin-top: 0; }
+.iob-chart { height: 52px; margin-top: 8px; }
+.iob-chart svg { width: 100%; height: 100%; display: block; }
+.iob-chart-area { fill: color-mix(in srgb, var(--mint) 28%, transparent); }
+.iob-chart-line { fill: none; stroke: var(--mint); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.iob-chart-labels {
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: 0.82rem; font-weight: 750; color: var(--muted); margin-top: 4px;
+}
+.iob-meta { font-size: 0.88rem; margin-top: 6px; }

@@ -800,6 +800,7 @@ let dexcomCompareSeq = 0;
 let dexcomCompareFailedKey = '';
 let dexcomCompareFailedAt = 0;
 let dexcomManualConfirmedKey = '';
+let dexcomCompareDismissedKey = '';
 // Glucose history for the Data tab: readings, SMBG and imported
 // markers on this device only, under their own storage key — never
 // in state, family shares, backups or exports.
@@ -1408,25 +1409,37 @@ function renderSlotOptions() {
  */
 /* ------------------------------------------------------------ Dexcom */
 
-/** Show/hide the Dexcom line under the glucose field. */
+/** Latest Dexcom reading + arrow + age, always under the glucose
+ *  input while Dexcom is connected. */
+function renderDexcomLatest() {
+  const node = $('dexcomLatest');
+  if (!node) return;
+  if (!dexcomLogin) { node.hidden = true; node.textContent = ''; return; }
+  const reading = lastDexcomReading || dexcomReading;
+  node.hidden = false;
+  if (!reading) {
+    node.textContent = 'Dexcom connected — tap Get from Dexcom for the latest reading.';
+    node.classList.remove('dexcom-stale');
+    return;
+  }
+  const withText = reading.mmolText ? reading : { ...reading, mmolText: reading.mmol.toFixed(1) };
+  node.textContent = dexcomStatusText(withText);
+  node.classList.toggle('dexcom-stale', isStaleReading(withText));
+}
+
+/** Transient Dexcom message (errors) under the button. */
 function renderDexcomStatus(message = null) {
   const node = $('dexcomStatus');
   if (!node) return;
+  renderDexcomLatest();
   if (message !== null) {
     node.textContent = message;
     node.classList.remove('dexcom-stale');
     node.hidden = !message;
     return;
   }
-  if (!dexcomReading) {
-    node.textContent = '';
-    node.classList.remove('dexcom-stale');
-    node.hidden = true;
-    return;
-  }
-  node.textContent = dexcomStatusText(dexcomReading);
-  node.classList.toggle('dexcom-stale', isStaleReading(dexcomReading));
-  node.hidden = false;
+  node.textContent = '';
+  node.hidden = true;
 }
 
 /** Manual glucose edits override Dexcom: the badge no longer applies. */
@@ -1435,6 +1448,7 @@ function clearDexcomBadge() {
   // compares the manual finger-prick against that original reading.
   dexcomReading = null;
   renderDexcomStatus();
+  renderDexcomLatest();
 }
 
 function rememberDexcomReading(reading) {
@@ -1443,6 +1457,7 @@ function rememberDexcomReading(reading) {
   if (!lastDexcomReading || reading.timestamp >= lastDexcomReading.timestamp) {
     lastDexcomReading = reading;
   }
+  renderDexcomLatest();
 }
 
 function manualGlucoseValue() {
@@ -1467,7 +1482,7 @@ function dexcomCompareWarningHtml(check) {
     ? 'Tell a grown-up now. '
     : '';
   return `<strong>${lead}Check Dexcom is working properly.</strong> ` +
-    'This difference is bigger than sensor lag roughly explains. ' +
+    'This is outside the Dexcom 20/20 reliable range for this finger-prick. ' +
     'It does not block your dose — your finger-prick is the value being used.' +
     '<ul>' +
     '<li>First check the finger-prick number was typed correctly — no typo or wrong entry.</li>' +
@@ -1483,9 +1498,13 @@ function renderDexcomComparison() {
   const card = $('dexcomCompare');
   if (!card) return;
   const manual = manualGlucoseValue();
+  const dismissKey = dexcomCompareState.comparison
+    ? `${manual}|${dexcomCompareState.comparison.dexcomAt}|${dexcomCompareState.status}`
+    : `${manual}|${dexcomCompareState.status}`;
   const show = glucoseSource === 'manual' && manual !== null && Boolean(dexcomLogin) &&
     dexcomCompareState.status !== 'hidden' &&
-    dexcomCompareState.manualMmol === manual;
+    dexcomCompareState.manualMmol === manual &&
+    dismissKey !== dexcomCompareDismissedKey;
   card.hidden = !show;
   if (!show) return;
   const check = dexcomCompareState.comparison;
@@ -1522,22 +1541,24 @@ function renderDexcomComparison() {
       checkedAt: Date.now()
     }) || check;
     dexcomCompareState.comparison = current;
+    const range = current.reliableRange;
     setText('dexcomCompareMain',
-      `Difference: ${current.differenceMmol > 0 ? '+' : ''}${current.differenceMmol.toFixed(1)} mmol/L ` +
-      `(${current.differencePercent > 0 ? '+' : ''}${Math.round(current.differencePercent)}%) — ` +
-      dexcomComparisonNote(current));
-    const lagText = current.lag
-      ? `Rough lag estimate: Dexcom is ${current.trendLabel}; allowing about ` +
-        `${current.lag.lagMinutes.min}–${current.lag.lagMinutes.max} minutes of sensor lag ` +
-        `plus the reading age, Dexcom might be expected around ` +
-        `${current.lag.expectedDexcomMmol.toFixed(1)} mmol/L ` +
-        `(rough range ${current.lag.expectedRangeMmol[0].toFixed(1)}–${current.lag.expectedRangeMmol[1].toFixed(1)}). ` +
-        'No false precision — the arrow gives a trend, not an exact rate.'
-      : 'No usable trend arrow, so no lag estimate is shown.';
+      `Finger-prick ${current.manualMmol.toFixed(1)} · Dexcom ${current.dexcomMmol.toFixed(1)} mmol/L ` +
+      `(${current.trendLabel}, ${ageMinutesText(current.ageMinutes)}) · ` +
+      `difference ${current.differenceMmol > 0 ? '+' : ''}${current.differenceMmol.toFixed(1)} mmol/L ` +
+      `(${current.differencePercent > 0 ? '+' : ''}${Math.round(current.differencePercent)}%)`);
     setText('dexcomCompareDetail',
       current.stale
-        ? `That Dexcom reading is ${ageMinutesText(current.ageMinutes)} old — over 15 minutes, so it is too old to judge accuracy. Your finger-prick is being used.`
-        : `${comparisonBandText(current)}. ${lagText}`);
+        ? 'That Dexcom reading is over 15 minutes old — too old to judge. Your finger-prick is being used.'
+        : current.withinReliableRange
+          ? `Within the 20/20 reliable range (${range.min.toFixed(1)}–${range.max.toFixed(1)} mmol/L for this finger-prick)` +
+            `${current.steadyArrow ? ' with a steady arrow — a fair comparison.' : '.'} Finger-prick used for the dose.`
+          : current.verdict === 'lag-explains'
+            ? `Outside the 20/20 range (${range.min.toFixed(1)}–${range.max.toFixed(1)} mmol/L), but glucose is ` +
+              `${current.trendLabel} and sensor lag averages about 4 minutes, so lag may explain it. ` +
+              'Compare again when the arrow is steady. Finger-prick used for the dose.'
+            : `Outside the 20/20 reliable range (${range.min.toFixed(1)}–${range.max.toFixed(1)} mmol/L for this finger-prick)` +
+              `${current.steadyArrow ? ' with a steady arrow.' : '.'} Finger-prick used for the dose.`);
     const warning = $('dexcomCompareWarning');
     if (warning) {
       warning.hidden = !current.checkSensor;
@@ -1767,6 +1788,7 @@ function renderDexcomSettings(statusMessage = null) {
   }
   const shareReason = $('dexcomShareReason');
   if (shareReason) shareReason.hidden = Boolean(dexcomLogin) && !dexcomLocked;
+  renderDexcomLatest();
   const fetchBtn = $('dexcomFetchBtn');
   if (fetchBtn && !dexcomBusy) {
     fetchBtn.textContent = dexcomLogin ? 'Get from Dexcom' : 'Connect Dexcom in Settings ›';
@@ -2379,9 +2401,8 @@ function renderAccuracyInto(node, summary, periodLabel) {
       statCard('Average difference', `${summary.meanAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L, size only'),
       statCard('Typical difference', `${summary.medianAbsoluteDifferenceMmol.toFixed(2)}`, 'mmol/L median'),
       statCard('Dexcom bias', `${summary.meanDifferenceMmol > 0 ? '+' : ''}${summary.meanDifferenceMmol.toFixed(2)}`, 'mmol/L vs finger-prick'),
-      statCard('Within 0.8', `${summary.within08Percent}%`, 'of checks'),
-      statCard('Within 15%', `${summary.within15Percent}%`, 'of checks'),
-      statCard('Check sensor', String(summary.largeCount), 'bigger than lag explains')
+      statCard('Within 20/20', `${summary.withinReliablePercent}%`, 'reliable range'),
+      statCard('Check sensor', String(summary.largeCount), 'outside 20/20 range')
     );
     node.append(stats);
     node.append(el('p', {
@@ -3803,6 +3824,37 @@ function updateIOBDisplay() {
       : `Stacking warning level reached (${stacking.thresholdLabel.toLowerCase()}) — ` +
         'you will be asked to confirm before logging another dose.';
   }
+  // Compact fading-units chart: units now dropping to zero at the
+  // gone time, over the insulin action time. Not sticky — it scrolls
+  // away with the rest of Calc.
+  const chart = $('iobChart');
+  if (chart) {
+    const start = now.getTime();
+    const end = breakdown.finishesAt || (start + breakdown.diaHours * 3600 * 1000);
+    const points = [];
+    const steps = 24;
+    let maxUnits = Math.max(breakdown.total, 0.1);
+    for (let i = 0; i <= steps; i += 1) {
+      const at = start + ((end - start) * i) / steps;
+      const units = iobBreakdown(state.history, state.settings, at).total;
+      maxUnits = Math.max(maxUnits, units);
+      points.push({ x: (i / steps) * 100, units });
+    }
+    const coords = points.map((pt) =>
+      `${pt.x.toFixed(1)},${(34 - (pt.units / maxUnits) * 30).toFixed(1)}`).join(' ');
+    chart.innerHTML =
+      '<svg viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">' +
+      `<polygon points="0,36 ${coords} 100,36" class="iob-chart-area"></polygon>` +
+      `<polyline points="${coords}" class="iob-chart-line"></polyline></svg>`;
+    chart.setAttribute('aria-label',
+      breakdown.doses.length
+        ? `Insulin on board ${breakdown.total.toFixed(2)} units fading to zero by ${clock(breakdown.finishesAt)}`
+        : 'No insulin on board');
+    setText('iobChartNow', `Now · ${breakdown.total.toFixed(2)} U`);
+    setText('iobChartGone', breakdown.finishesAt
+      ? `Gone ${clock(breakdown.finishesAt)} · ${breakdown.diaHours.toFixed(1)} h action`
+      : `Nothing fading · ${breakdown.diaHours.toFixed(1)} h action`);
+  }
   setText('liveClock', clock(now.getTime()));
 }
 
@@ -4136,7 +4188,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
           `Dexcom was ${dexcomCheck.dexcomMmol.toFixed(1)} mmol/L at ` +
           `${new Date(dexcomCheck.dexcomAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} ` +
           `(${ageMinutesText(dexcomCheck.ageMinutes)}, ${dexcomCheck.trendLabel}). ` +
-          'That difference is bigger than sensor lag roughly explains. ' +
+          'That is outside the Dexcom 20/20 reliable range. ' +
           'Check it is not an error: is the finger-prick number typed correctly, with no typo or wrong entry? ' +
           'Wash and dry hands and repeat the finger-prick if you can. ' +
           'If the manual reading is correct, tap Manual is correct — your finger-prick stays the value used for the dose and Dexcom does not replace it.',
@@ -7488,6 +7540,15 @@ function bindCalculator() {
   $('adjustDoseStepDown')?.addEventListener('click', () => stepField('actualDoseInput', -1, adjustStep()));
   $('adjustDoseStepUp')?.addEventListener('click', () => stepField('actualDoseInput', 1, adjustStep()));
   $('dexcomFetchBtn').addEventListener('click', fetchDexcomGlucose);
+  const dismissDexcomCompare = () => {
+    const manual = manualGlucoseValue();
+    dexcomCompareDismissedKey = dexcomCompareState.comparison
+      ? `${manual}|${dexcomCompareState.comparison.dexcomAt}|${dexcomCompareState.status}`
+      : `${manual}|${dexcomCompareState.status}`;
+    renderDexcomComparison();
+  };
+  $('dexcomCompareCloseBtn')?.addEventListener('click', dismissDexcomCompare);
+  $('dexcomCompareDismissBtn')?.addEventListener('click', dismissDexcomCompare);
   // Blank glucose steps from target; blank carbs step from 0.
   const bgStep = () => ({
     step: 0.1,
@@ -9053,7 +9114,7 @@ function init() {
   // writes the actual-dose field while it is untouched, so typing is safe.
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
-    if (currentTab === 'calc') recalculate();
+    if (currentTab === 'calc') { recalculate(); renderDexcomLatest(); }
     renderFamilySyncPill();
     // Merged-log active insulin is the calculator's IOB, refreshed
     // above; the log sync reminder and Sync tab status stay

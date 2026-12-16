@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.61.1',
+    summary:
+      'Dose card tidy-up: quick-carb buttons are now an even two-column grid with matching sizes, the big Give dose and breakdown use the normal readable app font instead of spaced mono numbers, and entered glucose/carbs sit as two even boxes. Text reads from the left, buttons and the dose stay centred, matching the warmer cards on the rest of the app. The Dexcom difference check is now a dismissible pop-up with a simple verdict using the Dexcom 20/20 reliable range (within 20% at or above 3.9 mmol/L, within 1.1 mmol/L below), about 4 minutes average sensor lag, and best compared when the arrow is steady; the latest Dexcom reading, arrow and age always show under the glucose box when connected. Insulin on board is a compact card at the top of Calc with a small chart of units fading over the action time to the gone time, and it is not sticky. Dose maths unchanged.'
+  },
+  {
     version: '4.61.0',
     summary:
       'Calc tidy-up: the stray green line at the corner of the Insulin on board box and the green edge over the dose card are gone, Calc cards have proper padding inside their rounded corners again, and Get from Dexcom is bolder and sits directly under the glucose reading box where you need it, and every manual reading now shows the difference from the latest Dexcom reading straight away. Severity is calmer and consistent: in range (3.9–10.0) stays mint with a gentle note even a bit over target, over 10.0 is amber, and serious red is only for hypo and over-14 ketone checks — banner, Pip and balance band always agree. Buttons are centred, text reads from the left, and the dose and Pip sit centred. Dose maths unchanged.'

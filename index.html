@@ -248,8 +248,12 @@
 
       <div class="card iob-card" id="iobCard">
         <div class="iob-main">
-          <div class="iob-label">Insulin on board</div>
-          <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
+          <div class="iob-head">
+            <div class="iob-label">Insulin on board</div>
+            <div class="iob-value"><span id="iobDisplay">0.00</span><small> U</small></div>
+          </div>
+          <div class="iob-chart" id="iobChart" role="img" aria-label="Chart of insulin units fading to zero"></div>
+          <div class="iob-chart-labels"><span id="iobChartNow">Now</span><span id="iobChartGone">Gone —</span></div>
           <div class="iob-meta" id="iobMeta">—</div>
           <p class="iob-stacking-warning" id="iobStackingWarning" role="status" hidden></p>
           <details class="iob-details" id="iobDetails" hidden>
@@ -274,16 +278,26 @@
               <button type="button" class="stepper-btn" id="bgStepUp" aria-label="Increase glucose by 0.1 mmol/L">+</button>
             </div>
         <!-- Optional Dexcom Share pre-fill: online only, one tap, one
-             attempt. Manual entry above always works offline. -->
+             attempt. Manual entry above always works offline. Latest
+             Dexcom reading + arrow + age always show here when
+             connected; the difference check is a dismissible pop-up. -->
         <div class="dexcom-row">
+          <p class="dexcom-latest" id="dexcomLatest" role="status" hidden></p>
           <button type="button" class="btn-secondary dexcom-fetch-btn" id="dexcomFetchBtn">Connect Dexcom in Settings</button>
           <p class="share-note dexcom-status" id="dexcomStatus" role="status" hidden></p>
-          <section class="dexcom-compare" id="dexcomCompare" aria-labelledby="dexcomCompareTitle" hidden>
+          <section class="dexcom-compare" id="dexcomCompare" role="dialog" aria-modal="false" aria-labelledby="dexcomCompareTitle" hidden>
             <div class="dexcom-compare-head">
               <strong id="dexcomCompareTitle">Finger-prick vs Dexcom</strong>
               <span class="dexcom-compare-badge" id="dexcomCompareBadge"></span>
+              <button type="button" class="dexcom-compare-close" id="dexcomCompareCloseBtn" aria-label="Dismiss Dexcom difference">✕</button>
             </div>
-            <span class="field-error" id="bgError" role="alert"></span>
+            <p class="dexcom-compare-main" id="dexcomCompareMain" role="status"></p>
+            <p class="dexcom-compare-detail" id="dexcomCompareDetail"></p>
+            <div class="dexcom-compare-warning" id="dexcomCompareWarning" role="alert" hidden></div>
+            <p class="share-note dexcom-compare-note">Dexcom 20/20 guide: finger-prick at or above 3.9 mmol/L, sensor within 20%; below 3.9, within 1.1 mmol/L. Sensor lag averages about 4 minutes — best compared when the arrow is steady. Your finger-prick always overrides Dexcom for the dose.</p>
+            <button type="button" class="btn-secondary dexcom-compare-dismiss" id="dexcomCompareDismissBtn">Got it</button>
+          </section>
+          <span class="field-error" id="bgError" role="alert"></span>
           </div>
           <div class="field meal-time-field">
             <span class="field-label" id="mealTilesLabel">Meal time</span>
@@ -295,13 +309,6 @@
               <button type="button" class="btn-mini" id="slotFlatSettingsBtn">Settings</button>
             </div>
           </div>
-        </div>
-
-            <p class="dexcom-compare-main" id="dexcomCompareMain" role="status"></p>
-            <p class="dexcom-compare-detail" id="dexcomCompareDetail"></p>
-            <div class="dexcom-compare-warning" id="dexcomCompareWarning" role="alert" hidden></div>
-            <p class="share-note dexcom-compare-note">Your finger-prick always overrides Dexcom for the dose. This check never changes the glucose above or blocks logging. Sensor glucose lags blood glucose by roughly 5–15 minutes, especially when rising or falling, so the lag verdict is only a rough estimate.</p>
-          </section>
         </div>
 
         <div class="field">
@@ -423,7 +430,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.61.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.61.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.61.1. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.61.1</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -516,7 +523,7 @@
 
       <div class="card" id="insightsAccuracyCard">
         <div class="card-title"><span>Finger-prick vs Dexcom accuracy</span></div>
-        <p class="share-note">Logged finger-prick checks compared with Dexcom in the selected period, with a rough 5–15 minute sensor-lag estimate. Observations only — not a medical judgement and never used in dose calculations.</p>
+        <p class="share-note">Logged finger-prick checks compared with Dexcom in the selected period, using the Dexcom 20/20 reliable range (within 20% at or above 3.9 mmol/L, within 1.1 mmol/L below) and about 4 minutes average sensor lag. Observations only — not a medical judgement and never used in dose calculations.</p>
         <div id="insightsAccuracy"></div>
       </div>
 
@@ -1145,7 +1152,7 @@
       <div class="card" id="settings-dexcom">
         <div class="card-title"><span>Dexcom glucose</span></div>
         <p class="dexcom-publisher-warning"><strong>Main Dexcom account warning:</strong> use the Dexcom main Dexcom account (the one the sensor is on). That password gives full control of the Dexcom account, not just glucose viewing — keep it private, and only share it with family you fully trust.</p>
-        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and rough lag verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
+        <p class="muted note-text">Dexcom sign-in is kept separately in Safari and in the Home Screen app; removing/re-adding the app can mean connecting again unless family cloud sync restores the encrypted login. Optional: fill the calculator glucose from Dexcom Share. Use the main Dexcom account (the one the sensor is on), with Share switched on in the Dexcom app and at least one follower added. Backups and exports never include the login. With family cloud sync on, the login is stored encrypted in the sync file so family phones can use it, and only the main account (the Google account that set family sync up) can change or unlink it. Glucose readings for the Data tab are saved on this phone only and kept for 90 days. Manual glucose entry keeps working offline and always overrides Dexcom for the dose; when you log a finger-prick, a comparison note (manual, Dexcom value/time/age, difference and 20/20 verdict) is kept in the log and syncs with it, so accuracy can be seen over time. Dexcom-only readings are taken as they are with no comparison forced.</p>
         <p class="share-note" id="dexcomOwnerNote" hidden></p>
         <div class="dexcom-connected" id="dexcomConnectedPanel" hidden>
           <p class="dexcom-connected-title"><span aria-hidden="true">✓</span> Logged in and syncing</p>
@@ -1216,7 +1223,7 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.61.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.61.1</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
         <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
@@ -1225,7 +1232,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.61.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.61.1</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

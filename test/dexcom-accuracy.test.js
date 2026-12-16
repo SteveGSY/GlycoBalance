@@ -41,9 +41,9 @@ test('accuracy: rough lag estimate explains fast rise/fall, no false precision',
   assert.equal(rising.largeDifference, true);
   assert.equal(rising.verdict, 'lag-explains');
   assert.equal(rising.checkSensor, false);
-  assert.equal(comparisonBandText(rising), 'Difference explained by lag (rough estimate)');
+  assert.equal(comparisonBandText(rising), 'Lag may explain — compare when steady');
   assert.equal(rising.lag.expectedDexcomMmol % 0.5, 0);
-  assert.deepEqual(rising.lag.lagMinutes, { min: 5, typical: 10, max: 15 });
+  assert.deepEqual(rising.lag.lagMinutes, { min: 2, typical: 4, max: 6 });
 
   const falling = check(4.0, 7.0, 'falling ↓');
   assert.equal(falling.verdict, 'lag-explains');
@@ -56,7 +56,7 @@ test('accuracy: bigger than lag explains prompts check sensor; stale is not judg
   const large = check(10.0, 7.0, 'steady →');
   assert.equal(large.verdict, 'bigger-than-lag');
   assert.equal(large.checkSensor, true);
-  assert.equal(comparisonBandText(large), 'Bigger than lag explains — check sensor');
+  assert.equal(comparisonBandText(large), 'Outside 20/20 range — check sensor');
 
   const percentLarge = check(3.5, 5.0, 'steady →');
   assert.ok(percentLarge.absoluteDifferencePercent > 20);
@@ -118,6 +118,7 @@ test('accuracy: summary averages, within bands, weekly trend, stale/deleted excl
   assert.equal(summary.largeCount, 1);
   assert.equal(summary.within08Percent, 67);
   assert.equal(summary.within15Percent, 67);
+  assert.equal(summary.withinReliablePercent, 67);
   assert.ok(summary.weekly.length >= 2);
   assert.equal(summary.latest[0].entry.id, 'a');
 });
@@ -159,7 +160,7 @@ test('accuracy: note survives state, backup, family sync and readable summary', 
   assert.equal(hypo.dexcomCheck.manualMmol, 3.5);
 
   const summary = buildLogSummary(state.history, { now: NOW });
-  assert.match(summary.text, /Bigger than lag explains/);
+  assert.match(summary.text, /Outside 20\/20 range/);
   assert.equal(filterLogEntries(state.history, { query: 'dexcom accuracy' }).length, 2);
 });
 
@@ -198,4 +199,21 @@ test('accuracy UI: source tracking, manual wins, confirm step, history cards', (
   assert.match(ui, /renderInsightsAccuracy\(start, end\)/);
   assert.match(css, /\.dexcom-compare\.is-large/);
   assert.match(css, /\.dexcom-compare\[hidden\]\{display:none!important\}/);
+});
+
+test('accuracy: Dexcom 20/20 reliable range, steady arrow fair comparison', () => {
+  // Screenshot case: 8.7 finger-prick, 7.5 Dexcom steady = within 20%.
+  const shot = check(8.7, 7.5, 'steady →', 4);
+  assert.equal(shot.withinReliableRange, true);
+  assert.equal(shot.steadyArrow, true);
+  assert.equal(shot.verdict, 'close-enough');
+  assert.deepEqual([shot.reliableRange.min, shot.reliableRange.max], [7.0, 10.4]);
+  assert.equal(comparisonBandText(shot), 'Within 20/20 reliable range');
+  // Below 3.9: within 1.1 mmol/L.
+  assert.equal(check(3.5, 4.6, 'steady →').withinReliableRange, true);
+  assert.equal(check(3.5, 4.7, 'steady →').withinReliableRange, false);
+  assert.equal(check(3.5, 4.7, 'steady →').checkSensor, true);
+  // At/above 3.9 boundary uses 20%.
+  assert.equal(check(3.9, 4.6, 'steady →').withinReliableRange, true);
+  assert.equal(check(3.9, 4.8, 'steady →').withinReliableRange, false);
 });

@@ -11,7 +11,21 @@
 export const DEXCOM_CHECK_STALE_MS = 15 * 60 * 1000;
 export const DEXCOM_LARGE_DIFFERENCE_MMOL = 2.2;
 export const DEXCOM_LARGE_DIFFERENCE_PERCENT = 20;
-export const DEXCOM_LAG_MINUTES = Object.freeze({ min: 5, typical: 10, max: 15 });
+export const DEXCOM_LAG_MINUTES = Object.freeze({ min: 2, typical: 4, max: 6 });
+// Dexcom 20/20 reliable range: finger-prick at/above 3.9 mmol/L
+// (70 mg/dL), sensor within 20%; below 3.9, sensor within
+// 1.1 mmol/L (20 mg/dL).
+export function dexcomReliableRange(manualMmol) {
+  const manual = plausibleGlucose(manualMmol);
+  if (manual === null) return null;
+  const allowance = manual >= 3.9 ? round(manual * 0.2, 2) : 1.1;
+  return {
+    min: round(Math.max(0, manual - allowance), 1),
+    max: round(manual + allowance, 1),
+    allowance,
+    basis: manual >= 3.9 ? '20%' : '1.1 mmol/L'
+  };
+}
 
 const finite = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -46,7 +60,7 @@ export function trendRateEstimate(trendLabel) {
 function lagEstimate(manualMmol, dexcomMmol, ageMinutes, trendLabel) {
   const rate = trendRateEstimate(trendLabel);
   if (!rate) return null;
-  // The sensor value is already behind blood by roughly 5–15 min,
+  // The sensor value is already behind blood by about 4 min on average,
   // and it is also ageMinutes old when compared. Moving it forward
   // by trend × (age + lag) gives only a rough "where Dexcom might
   // be expected to sit" range.
@@ -88,15 +102,21 @@ function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabe
   const stale = ageMs > DEXCOM_CHECK_STALE_MS;
   const ageMinutes = round(ageMs / 60000, 1);
   const lag = lagEstimate(manualMmol, dexcomMmol, ageMinutes, trendLabel);
-  const rawClose = absoluteDifferenceMmol <= 0.8 ||
-    absoluteDifferencePercent <= 15;
-  const lagExplains = Boolean(lag) &&
-    Math.abs(lag.residualMmol) <= 1.2 &&
-    lag.residualRangeMmol[0] <= 0.8 &&
-    lag.residualRangeMmol[1] >= -0.8;
+  const reliableRange = dexcomReliableRange(manualMmol);
+  const withinReliableRange = Boolean(reliableRange) &&
+    absoluteDifferenceMmol <= reliableRange.allowance + 0.001;
+  const steadyArrow = Boolean(lag) && lag.trend === 'steady';
+  // Lag can only explain a gap when glucose is moving: rising means
+  // Dexcom trails below blood, falling means it trails above. A
+  // steady arrow is the fair comparison — judge it on 20/20 alone.
+  const lagDirectionMatches = Boolean(lag) && !steadyArrow &&
+    ((lag.trend.includes('rising') && differenceMmol < 0) ||
+     (lag.trend.includes('falling') && differenceMmol > 0));
+  const lagExplains = lagDirectionMatches &&
+    Math.abs(lag.residualMmol) < absoluteDifferenceMmol;
   const verdict = stale
     ? 'too-old'
-    : rawClose
+    : withinReliableRange
       ? 'close-enough'
       : lagExplains
         ? 'lag-explains'
@@ -113,13 +133,11 @@ function comparisonFields(manualMmol, dexcomMmol, dexcomAt, checkedAt, trendLabe
     absoluteDifferencePercent,
     trendLabel: cleanTrend(trendLabel),
     stale,
-    // Raw size is kept for history; the prominent check-sensor
-    // prompt uses the lag-aware verdict below, so a fast rise/fall
-    // explained by sensor lag does not alarm unnecessarily.
-    largeDifference: !stale && (
-      absoluteDifferenceMmol > DEXCOM_LARGE_DIFFERENCE_MMOL ||
-      absoluteDifferencePercent > DEXCOM_LARGE_DIFFERENCE_PERCENT
-    ),
+    reliableRange,
+    withinReliableRange,
+    steadyArrow,
+    // Outside the 20/20 reliable range (before any lag allowance).
+    largeDifference: !stale && !withinReliableRange,
     lag,
     verdict,
     checkSensor: verdict === 'bigger-than-lag'
@@ -192,20 +210,16 @@ export function comparisonBand(comparison) {
   if (check.stale) return 'stale';
   if (check.verdict === 'bigger-than-lag') return 'large';
   if (check.verdict === 'lag-explains') return 'lag-explains';
-  if (check.absoluteDifferenceMmol <= 0.3 &&
-      check.absoluteDifferencePercent <= 10) return 'very-close';
-  if (check.absoluteDifferenceMmol <= 0.8 ||
-      check.absoluteDifferencePercent <= 15) return 'close';
+  if (check.withinReliableRange) return 'close';
   return 'different';
 }
 
 export function comparisonBandText(comparison) {
   switch (comparisonBand(comparison)) {
-    case 'very-close': return 'Close enough';
-    case 'close': return 'Close enough';
-    case 'different': return 'Noticeably different';
-    case 'lag-explains': return 'Difference explained by lag (rough estimate)';
-    case 'large': return 'Bigger than lag explains — check sensor';
+    case 'close': return 'Within 20/20 reliable range';
+    case 'different': return 'Outside 20/20 reliable range';
+    case 'lag-explains': return 'Lag may explain — compare when steady';
+    case 'large': return 'Outside 20/20 range — check sensor';
     case 'stale': return 'Dexcom reading too old to judge accuracy';
     default: return 'Dexcom check unavailable';
   }
@@ -241,8 +255,8 @@ export function dexcomComparisonNote(comparison, { includeDate = false } = {}) {
     (check.stale
       ? ' · too old to judge accuracy'
       : ` · ${comparisonBandText(check)}`) +
-    (!check.stale && check.lag
-      ? ` · rough lag-adjusted Dexcom about ${check.lag.expectedDexcomMmol.toFixed(1)} mmol/L`
+    (!check.stale && check.reliableRange
+      ? ` · reliable range ${check.reliableRange.min.toFixed(1)}–${check.reliableRange.max.toFixed(1)} mmol/L`
       : '');
 }
 
@@ -294,6 +308,7 @@ export function dexcomAccuracySummary(history, {
       meanAbsoluteDifferencePercent: null,
       within08Percent: null,
       within15Percent: null,
+      withinReliablePercent: null,
       largeCount: 0,
       latest: rows.slice(0, 8),
       weekly: []
@@ -336,6 +351,8 @@ export function dexcomAccuracySummary(history, {
       (check) => check.absoluteDifferenceMmol <= 0.8).length),
     within15Percent: percent(checks.filter(
       (check) => check.absoluteDifferencePercent <= 15).length),
+    withinReliablePercent: percent(checks.filter(
+      (check) => check.withinReliableRange).length),
     largeCount: checks.filter((check) => check.checkSensor).length,
     latest: rows.slice(0, 8),
     weekly

@@ -215,5 +215,18 @@ test('severity colours + Dexcom difference headline (v4.61.0)', () => {
   assert.match(css, /\.alert-banner\.high \{[^}]*--banner-bg: #f5b544;/s);
   assert.match(css, /balance-band\.high \.dot-body[^}]*fill: #ffb35c;/s);
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /Difference: \$\{current\.differenceMmol/);
+  assert.match(ui, /Within the 20\/20 reliable range/);
+  assert.match(html, /id="dexcomLatest"/);
+  assert.match(html, /id="dexcomCompareDismissBtn"/);
+});
+
+test('dose card tidy: even quick carbs, normal font, even entered boxes (v4.61.1)', () => {
+  const v = css.slice(css.indexOf('v4.61.1 dose-card tidy'));
+  assert.match(v, /\.quick-carbs \{[^}]*display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(v, /\.quick-carbs \.chip \{[^}]*width: 100%;[^}]*min-height: 52px;[^}]*justify-content: center;/s);
+  assert.match(v, /\.dose-hero-value \{[^}]*font-family: inherit;[^}]*text-align: center;/s);
+  assert.match(v, /\.dose-breakdown dd \{[^}]*font-family: inherit;/s);
+  assert.match(v, /\.dose-entered \{[^}]*display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(v, /\.dose-entered-title \{[^}]*text-align: left;/s);
+  assert.doesNotMatch(v, /font-family: var\(--mono\)/);
 });

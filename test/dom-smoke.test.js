@@ -80,8 +80,8 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.match(result.dexcomFilled.status, /Dexcom 7\.0 mmol\/L/);
   assert.equal(result.dexcomManualEdit.glucose, '10');
   assert.equal(result.dexcomManualEdit.compareHidden, false);
-  assert.equal(result.dexcomManualEdit.badge, 'Bigger than lag explains — check sensor');
-  assert.match(result.dexcomManualEdit.main, /Finger-prick 10\.0 mmol\/L used for dose/);
+  assert.equal(result.dexcomManualEdit.badge, 'Outside 20/20 range — check sensor');
+  assert.match(result.dexcomManualEdit.main, /Finger-prick 10\.0 · Dexcom 7\.0 mmol\/L/);
   assert.match(result.dexcomManualEdit.main, /Dexcom 7\.0 mmol\/L/);
   assert.equal(result.dexcomManualEdit.warningHidden, false);
 });

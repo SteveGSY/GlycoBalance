@@ -307,7 +307,7 @@ if (scenario === 'existing') {
   result.dexcomFilled = {
     glucose: bgInput.value,
     compareHidden: doc.getElementById('dexcomCompare').hidden,
-    status: doc.getElementById('dexcomStatus').textContent
+    status: doc.getElementById('dexcomLatest').textContent
   };
   bgInput.value = '10';
   bgInput.dispatchEvent(new window.Event('input', { bubbles: true }));
