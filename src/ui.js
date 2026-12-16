@@ -3330,30 +3330,41 @@ function renderInsightsTab() {
     if (!icNotes.length) {
       icNotes.push('No insulin or carb entries in this period yet. Log doses in the Calculator, or import a Glooko export on the Data tab.');
     }
-    const ratioGuide = mealRatioGuidance(rows, logCarbs);
-    if (ratioGuide.length) {
-      icNotes.push('Meal ratio check — observations, not advice. Pipsteady never changes ratios by itself.');
-      for (const g of ratioGuide) {
-        const slot = (state.settings.slots || []).find((s) => s.name === g.label);
-        const current = slot ? ` Current ratio 1 U per ${slot.icr} g.` : '';
-        const verdict = g.flag === 'often-high-at-two-hours'
-          ? 'Often still high at 2 hours, so it may be worth discussing with your diabetes team whether this meal ratio, dose timing or carb counting needs review.'
-          : g.flag === 'often-low-after'
-            ? 'Often low within 4 hours after eating, so it may be worth discussing with your diabetes team whether this meal ratio or dose timing needs review.'
-            : g.flag === 'mixed'
-              ? 'Both highs at 2 hours and later lows happen often. That mixed pattern is worth discussing with your diabetes team before changing any ratio.'
-              : 'No clear pattern here that points to a ratio change.';
-        icNotes.push(`${g.label}: ${g.meals} meals, average ${Math.round(g.meanCarbs)} g carbs, ` +
-          `${g.meanBaselineMmol.toFixed(1)} before, peak ${g.meanPeakMmol.toFixed(1)}, ` +
-          `${g.meanTwoHourMmol.toFixed(1)} mmol/L at 2 hours. ` +
-          `High at 2 hours ${g.highAtTwoHoursPercent}% of meals; low within 4 hours ${g.lowAfterPercent}%.${current} ${verdict}`);
-      }
-    } else {
-      icNotes.push('Meal ratio check needs at least 5 logged meals in the same meal time, each with sensor readings before and about 2 hours after, before it can spot a pattern.');
-    }
+    renderRatioGuide(rows, logCarbs);
     icNotes.push('Pipsteady stores one combined units figure per dose, so no meal-versus-correction split is shown rather than guessing.');
     icNode.replaceChildren(insightsNoteList(icNotes));
   }
+}
+
+function renderRatioGuide(rows, logCarbs) {
+  const node = $('insightsRatioGuide');
+  if (!node) return;
+  const guide = mealRatioGuidance(rows, logCarbs);
+  if (!guide.length) {
+    node.replaceChildren(el('p', { className: 'share-note',
+      textContent: 'Not enough comparable meals yet. Log at least 5 meals in the same meal time, each with sensor readings before eating and about 2 hours after, and Pipsteady will show how that ratio is working. Always check with your diabetes team before changing any ratio.' }));
+    return;
+  }
+  const wrap = el('div', { className: 'ratio-guide' });
+  for (const g of guide) {
+    const slot = (state.settings.slots || []).find((x) => x.name === g.label);
+    const item = el('div', { className: `ratio-guide-item ratio-guide-item--${g.flag}` });
+    item.append(
+      el('p', { className: 'ratio-guide-head',
+        textContent: `${g.label}${slot ? ` · 1 U per ${slot.icr} g` : ''} — ${g.verdict}` }),
+      el('p', { className: 'share-note',
+        textContent: `${g.meals} meals (${g.confidence}), average ${Math.round(g.meanCarbs)} g carbs. ` +
+          `${g.meanBaselineMmol.toFixed(1)} before eating, peak ${g.meanPeakMmol.toFixed(1)} ` +
+          `(rise of about ${g.meanRiseMmol.toFixed(1)}), ${g.meanTwoHourMmol.toFixed(1)} mmol/L at 2 hours. ` +
+          `In range at 2 hours ${g.inRangeAtTwoHoursPercent}% of meals; high ${g.highAtTwoHoursPercent}%; ` +
+          `low within 4 hours ${g.lowAfterPercent}%.` }),
+      el('p', { className: 'ratio-guide-suggestion', textContent: g.suggestion })
+    );
+    wrap.append(item);
+  }
+  wrap.append(el('p', { className: 'share-note',
+    textContent: 'These are observations from your own logs, not medical advice. Meal timing, carb counting, activity, illness and sensor lag can all look like a ratio problem. Always check with your diabetes team before changing any ratio.' }));
+  node.replaceChildren(wrap);
 }
 
 function bindInsightsTab() {
@@ -5856,12 +5867,16 @@ function renderCloudSync() {
   }
   const mainLink = $('cloudShareMainLink');
   if (mainLink) mainLink.href = driveFileLink(cloudState.mainFileId);
+  const credHint = $('cloudCredentialHint');
+  if (credHint) credHint.hidden = cloudState.enabled;
+  const ctxNote = $('syncContextNote');
+  if (ctxNote && cloudState.enabled) ctxNote.hidden = true;
   const credState = $('cloudCredentialState');
   if (credState) {
     credState.textContent = pendingInvite || cloudJoinPreview
       ? 'Not joined yet. An invite link does not log you in: sign in with Google, pick the one family file, type the family passphrase, then check the preview and tap Merge.'
       : cloudState.enabled
-        ? 'Already joined on this device, so no credentials are asked each time: the family passphrase key is remembered here (Disconnect wipes it), and Google only asks you to sign in again when its sign-in expires. On a desktop browser that is already signed in to Google, that sign-in may finish without a password prompt.'
+        ? '✓ Already set up on this device. No passphrase needed each time. Google may ask you to sign in again now and then.'
         : 'Not joined on this device yet. Joining asks for Google sign-in first, then the family passphrase in the box Pipsteady shows. Nothing merges until you check the preview.';
   }
   renderInviteBanner();

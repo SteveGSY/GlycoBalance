@@ -5422,3 +5422,13 @@ html[data-age-mode="child"] .big-log-btn{min-height:60px}
 .balance-card .dose-hero{margin-top:6px;padding:8px 12px 10px}
 .today-card{padding:10px 12px;margin-bottom:10px}
 .today-tile{padding:8px 6px}
+
+/* Meal-ratio guidance: compact, readable light and dark. */
+.ratio-guide{display:grid;gap:10px}
+.ratio-guide-item{border:1px solid var(--border);border-left:4px solid var(--muted);border-radius:14px;padding:10px 12px}
+.ratio-guide-item--working-well{border-left-color:#1e9e6a}
+.ratio-guide-item--often-high-at-two-hours{border-left-color:#d97706}
+.ratio-guide-item--often-low-after,.ratio-guide-item--mixed{border-left-color:#c2410c}
+.ratio-guide-head{margin:0 0 4px;font-weight:700}
+.ratio-guide-item .share-note{margin:0 0 6px}
+.ratio-guide-suggestion{margin:0}

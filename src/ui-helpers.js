@@ -585,7 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
-    version: '4.84.0',
+    version: '4.85.0',
+    summary: 'Insights now has its own “How are your meal ratios working?” card. Each meal ratio gets a plain verdict (working well, often still high, often low after, mixed, or no clear pattern), the numbers behind it, and a cautious suggestion to discuss. It always says to check with your diabetes team before changing any ratio, and Pipsteady never changes ratios by itself. Sync, once already set up, is now simple points instead of long text. Dose maths unchanged.'
+  },
+  {
+    version: '4.85.0',
     summary: 'Calc is tidier with less scrolling: the meal buttons are now your Favourite meals (rename them in Settings), the separate favourites section is gone, Repeat last meal sits in the same row, and the + Log button is smaller and hides on Calc where it is not needed. Dose maths unchanged.'
   },
   {

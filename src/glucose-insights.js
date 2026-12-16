@@ -373,11 +373,12 @@ export function weekdayHourHeatmap(readings, { minCount = 6 } = {}) {
 }
 
 /**
- * Meal-ratio pattern guidance, by logged meal window. Observations
- * only: it never suggests a new ratio and never changes settings.
- * A flag means the repeated pattern is worth discussing with the
- * diabetes team (ratio, timing, carb counting and activity can all
- * look alike). Needs at least five comparable meals in a window.
+ * Meal-ratio pattern guidance, by logged meal window. It explains
+ * how each ratio looks to be working and gives a cautious suggestion
+ * to discuss (never a new ratio number, never a settings change).
+ * Every suggestion must be checked with the diabetes team first:
+ * ratio, timing, carb counting and activity can all look alike.
+ * Needs at least five comparable meals in a window.
  */
 export function mealRatioGuidance(readings, carbEvents, { minMeals = 5 } = {}) {
   const rows = normalizeReadings(readings);
@@ -413,17 +414,37 @@ export function mealRatioGuidance(readings, carbEvents, { minMeals = 5 } = {}) {
     if (meals.length < minMeals) continue;
     const highTwo = meals.filter((m) => m.twoHour > TARGET_HIGH_MMOL).length;
     const lowAfter = meals.filter((m) => m.lowAfter !== null && m.lowAfter < TARGET_LOW_MMOL).length;
+    const inRangeTwo = meals.filter((m) => m.twoHour >= TARGET_LOW_MMOL && m.twoHour <= TARGET_HIGH_MMOL).length;
     const highPct = Math.round((highTwo / meals.length) * 100);
     const lowPct = Math.round((lowAfter / meals.length) * 100);
+    const inRangePct = Math.round((inRangeTwo / meals.length) * 100);
     let flag = 'no-clear-pattern';
     if (lowPct >= 30 && highPct >= 40) flag = 'mixed';
     else if (lowPct >= 30) flag = 'often-low-after';
     else if (highPct >= 50) flag = 'often-high-at-two-hours';
+    else if (inRangePct >= 60 && lowPct < 20) flag = 'working-well';
+    const verdict = {
+      'working-well': 'Looks to be working well',
+      'often-high-at-two-hours': 'Often still high 2 hours after eating',
+      'often-low-after': 'Often low within 4 hours after eating',
+      mixed: 'Mixed: highs at 2 hours and later lows',
+      'no-clear-pattern': 'No clear pattern yet'
+    }[flag];
+    const suggestion = {
+      'working-well': 'Suggestion: no change looks needed from this pattern. Keep logging and check with your diabetes team at your usual review.',
+      'often-high-at-two-hours': 'Suggestion to discuss: this ratio may be giving too little insulin for these meals, or the dose may need to go in earlier, or carbs may be underestimated. Ask your diabetes team whether a small ratio or timing change is right. Do not change it on this alone.',
+      'often-low-after': 'Suggestion to discuss: this ratio may be giving too much insulin for these meals, or activity after eating may be pulling glucose down. Ask your diabetes team whether a small ratio or timing change is right. Do not change it on this alone.',
+      mixed: 'Suggestion to discuss: highs then lows can mean timing, carb counting, activity or the ratio itself. Show this pattern to your diabetes team before changing anything.',
+      'no-clear-pattern': 'Suggestion: keep logging similar meals. There is not a repeated pattern here that points one way. Check with your diabetes team if you are worried.'
+    }[flag];
     out.push({ label, meals: meals.length, meanCarbs: mean(meals.map((m) => m.carbs)),
       meanBaselineMmol: mean(meals.map((m) => m.baseline)),
       meanPeakMmol: mean(meals.map((m) => m.peak)),
+      meanRiseMmol: mean(meals.map((m) => m.peak - m.baseline)),
       meanTwoHourMmol: mean(meals.map((m) => m.twoHour)),
-      highAtTwoHoursPercent: highPct, lowAfterPercent: lowPct, flag });
+      highAtTwoHoursPercent: highPct, lowAfterPercent: lowPct,
+      inRangeAtTwoHoursPercent: inRangePct, flag, verdict, suggestion,
+      confidence: meals.length >= 10 ? 'stronger pattern' : 'early pattern' });
   }
   return out.sort((a, b) => b.meals - a.meals);
 }

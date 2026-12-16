@@ -227,9 +227,10 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.84.0');
-  assert.match(CHANGELOG[0].summary, /Calc is tidier/);
-  assert.match(CHANGELOG[1].summary, /Latest glucose and Last dose/);
+  assert.equal(CHANGELOG[0].version, '4.85.0');
+  assert.match(CHANGELOG[0].summary, /meal ratios working/);
+  assert.match(CHANGELOG[1].summary, /Calc is tidier/);
+  assert.match(CHANGELOG[2].summary, /Latest glucose and Last dose/);
   const byVersion = Object.fromEntries(CHANGELOG.map((e) => [e.version, e.summary]));
   assert.match(byVersion['4.82.0'], /no longer takes over Sync/);
   assert.match(byVersion['4.81.1'], /New Dexcom sensor fitted\./);

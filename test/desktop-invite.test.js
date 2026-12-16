@@ -22,7 +22,7 @@ test('invite panel only for joined owner with nothing pending', () => {
 test('credential flow is explained for joined, pending and fresh states', () => {
   assert.match(html, /id="cloudCredentialState"/);
   assert.match(ui, /Not joined yet\. An invite link does not log you in/);
-  assert.match(ui, /Already joined on this device, so no credentials are asked/);
+  assert.match(ui, /Already set up on this device/);
   assert.match(ui, /already signed in to Google/);
   assert.match(ui, /family passphrase is still needed in step 2/);
 });

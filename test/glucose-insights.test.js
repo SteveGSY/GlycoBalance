@@ -226,6 +226,10 @@ test('meal ratio guidance flags repeated patterns, needs five meals', () => {
   const guide=mealRatioGuidance(rows,events);
   assert.equal(guide.length,1);assert.equal(guide[0].flag,'often-high-at-two-hours');
   assert.equal(guide[0].highAtTwoHoursPercent,100);
+  assert.equal(guide[0].inRangeAtTwoHoursPercent,0);
+  assert.match(guide[0].verdict,/still high/);
+  assert.match(guide[0].suggestion,/diabetes team/);
+  assert.match(guide[0].suggestion,/Do not change it on this alone/);
   assert.equal(mealRatioGuidance(rows,events.slice(0,4)).length,0);
 });
 
@@ -243,4 +247,13 @@ test('self-level check explains trend plus recent logs, stale gives none', () =>
   // Slow fall with little insulin on board does not flag; ketone range never flags.
   assert.equal(selfLevelCheck({bg:12,dexcom:{timestamp:now,trendLabel:'falling slowly ↘'},iobUnits:0.6,now}),null);
   assert.equal(selfLevelCheck({bg:15,dexcom:{timestamp:now,trendLabel:'falling fast ↓↓'},iobUnits:2,now}),null);
+});
+
+test('meal ratio guidance says working well when meals settle in range', () => {
+  const rows=[];const events=[];
+  for(let d=1;d<=6;d++){const base=at(2026,1,d,12);events.push({timestamp:base.getTime(),carbs:45,window:'Lunch'});
+    rows.push(reading(base,6),reading(at(2026,1,d,13),9),reading(at(2026,1,d,14),7),reading(at(2026,1,d,15),6.5));}
+  const guide=mealRatioGuidance(rows,events);
+  assert.equal(guide[0].flag,'working-well');
+  assert.match(guide[0].suggestion,/check with your diabetes team/i);
 });

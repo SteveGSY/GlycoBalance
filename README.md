@@ -567,8 +567,13 @@ hours, early-morning rise, weekday/weekend, observed post-meal
 rise), day-by-day stacked bars, a daily overlay chart, a
 weekday-by-hour heatmap, hypo episode list, weekly trend, and
 insulin/carbs summaries with logbook and imported sources kept
-separate. Insights describe observed patterns only — not medical
-advice, and never used in dose calculations.
+separate. A “How are your meal ratios working?” card gives each
+meal ratio a plain verdict from logged meals (working well, often
+still high at 2 hours, often low afterwards, mixed, or no clear
+pattern), the numbers behind it, and a cautious suggestion to
+discuss. It never gives a new ratio number, always says to check
+with the diabetes team before changing any ratio, and never
+changes settings or dose calculations.
 
 ## First-use setup
 The first time the app is ever used on a device — nothing stored at
