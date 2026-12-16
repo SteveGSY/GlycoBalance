@@ -7729,11 +7729,15 @@ function bindCalculator() {
     blankStart: state.settings.targetBg,
     decimals: 1
   });
-  const carbsStep = { step: 5, min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 };
+  const carbsStep = (amount) => ({ step: Math.abs(amount), min: LIMITS.carbs.min, max: LIMITS.carbs.max, blankStart: 0, decimals: 0 });
   $('bgStepDown').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', -1, bgStep()); markManualGlucose(); });
   $('bgStepUp').addEventListener('click', () => { clearDexcomBadge(); stepField('bgInput', 1, bgStep()); markManualGlucose(); });
-  $('carbsStepDown').addEventListener('click', () => stepField('carbsInput', -1, carbsStep));
-  $('carbsStepUp').addEventListener('click', () => stepField('carbsInput', 1, carbsStep));
+  document.querySelectorAll('[data-carb-step]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const amount = Number(button.dataset.carbStep);
+      if (Number.isFinite(amount) && amount !== 0) stepField('carbsInput', Math.sign(amount), carbsStep(amount));
+    });
+  });
   $('slotSelect').addEventListener('change', () => { resetDoseAdjustment(); recalculate(); });
   const ketoneStep = { step: 0.1, min: 0, max: KETONE_MAX, blankStart: 0, decimals: 1 };
   $('ketoneStepDown').addEventListener('click', () => {

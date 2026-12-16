@@ -583,6 +583,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.64.0',
+    summary:
+      'Carbs are quicker to adjust on Calc. Under the typed carbohydrates box there is now one tidy row of minus and plus buttons for 1g, 5g and 10g. Typing still works, quick carbs stay underneath, and the amount never goes below zero. Dose maths unchanged.'
+  },
+  {
     version: '4.63.1',
     summary:
       'Calc contrast and alignment tidy-up from a phone screenshot. Child checking steps are now a tidy grid with readable text in light and dark, never white on cream. The status banner lines its icon and text up properly, with short sentences instead of dashes landing at the start of a line. After 11pm and before 5am Pip says Still up instead of Morning, and the duplicate clock has gone from the header because the phone already shows the time. Checked every tab in light and dark at phone width. Dose maths unchanged.'

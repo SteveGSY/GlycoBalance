@@ -4822,3 +4822,15 @@ html[data-age-mode="child"] .meal-tile.is-selected{background:var(--ink);color:#
 }
 .example-label,.example-sub,.example-axis{fill:var(--text-secondary)}
 @media(max-width:360px){.alert-banner{grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px}.alert-icon{width:40px;height:40px}}
+
+/* v4.64.0 carb steppers (Stephen): typed amount stays prominent,
+   with one tidy row of -10 -5 -1 +1 +5 +10 adjustments. */
+.carbs-input{width:100%;text-align:center}
+.carbs-steppers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}
+.carbs-step-btn{appearance:none;min-width:0;min-height:44px;padding:8px 2px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:.95rem;font-weight:750;line-height:1;cursor:pointer;touch-action:manipulation}
+.carbs-step-btn.is-plus{background:color-mix(in srgb,var(--mint) 22%,var(--surface-2));border-color:color-mix(in srgb,var(--mint) 45%,var(--border))}
+.carbs-step-btn:hover{border-color:var(--border-strong);color:var(--accent)}
+.carbs-step-btn:active{transform:scale(.97)}
+.carbs-step-btn:focus-visible{outline:none;box-shadow:var(--focus)}
+.carbs-step-help{margin:8px 0 0;color:var(--text-secondary);font-size:.88rem;line-height:1.4;text-align:center}
+@media(max-width:360px){.carbs-steppers{gap:4px}.carbs-step-btn{font-size:.88rem;border-radius:12px}}
