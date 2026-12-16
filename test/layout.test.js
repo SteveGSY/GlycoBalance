@@ -74,7 +74,8 @@ test('settings home menu rows, search, no sideways scroll (v4.57.0)', () => {
   assert.match(css, /\.settings-menu-row \{/);
   assert.doesNotMatch(html, /data-settings-jump/);
   const order = [...html.matchAll(/data-settings-open="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(order[0], 'settings-ratios'); // Frequent first
+  assert.equal(order[0], 'settings-ratios');
+  assert.equal(new Set(order).size, order.length); // no duplicated rows
   assert.equal(order.at(-1), 'settings-danger'); // danger bottom
   assert.ok(order.length >= 10);
 });

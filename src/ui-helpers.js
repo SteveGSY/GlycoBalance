@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.73.0',
+    summary:
+      'Settings is simpler and less cluttered. The duplicated Frequent list and the emoji icons are gone. Settings are now in plain groups, Insulin and meals, Glucose sensor, Look, child mode and safety, Sharing and backup, and About Pipsteady, with each row saying in plain words what it changes. Only the main family owner sees or can use passphrase change, passphrase reset and sharing controls; other family accounts do not. The Data glucose chart is interactive: drag a finger or mouse across it to see time, glucose, trend, nearby insulin or carbs, and no-data gaps. Desktop cards now sit on one centred grid with aligned edges on every tab. Dose maths unchanged.'
+  },
+  {
     version: '4.72.0',
     summary:
       'Desktop Balance your meal is tidier and shorter: glucose and carbs sit in two even bordered halves, inputs are capped instead of stretched, quick carbs fill their row with no empty cell, Clear is a quiet button, and Data, Insights, Sync and Settings use the desktop width two cards across. On phones the Auto meal line is shorter so it wraps to two lines at most. Dose maths unchanged.'

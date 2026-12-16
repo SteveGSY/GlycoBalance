@@ -242,3 +242,8 @@ export function inviteQrSvg(text) {
     return null;
   }
 }
+
+/** Main family owner only: change/reset passphrase and sharing controls. */
+export function canManageFamilySync(cloudState) {
+  return Boolean(cloudState && cloudState.enabled && cloudState.role === 'owner' && cloudState.mainFileId);
+}

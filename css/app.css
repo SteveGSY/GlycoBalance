@@ -5217,3 +5217,55 @@ html[data-age-mode="child"]{--warm-tile:#d6bd90;--warm-tile-ink:#2a2015}
 }
 .chart-gap{fill:color-mix(in srgb,var(--muted) 22%,transparent)}
 .chart-gap-label{fill:var(--muted);font-size:11px;font-weight:700}
+
+/* v4.73.0 Settings simplified (Stephen): no duplicated Frequent
+   group, no emoji icons that do not explain the row. Plain grouped
+   labels with a one-line purpose summary. */
+.settings-menu{gap:14px;max-width:760px;margin:0 auto}
+.settings-menu-head{padding:0 2px}
+.settings-menu-heading{font-size:1.35rem}
+.settings-menu-head .share-note{margin:2px 0 10px}
+.settings-search-label{font-size:.9rem;margin-bottom:4px}
+#settingsSearch{min-height:46px;border-radius:14px}
+.settings-menu-group{gap:0;background:var(--warm-card);border:1px solid var(--border);border-radius:18px;padding:6px 14px 8px;box-shadow:none}
+.settings-menu-group h3{margin:8px 0 4px;font-size:.78rem;letter-spacing:.06em}
+.settings-menu-row{min-height:54px;padding:10px 2px;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent!important;box-shadow:none;gap:10px}
+.settings-menu-group .settings-menu-row:first-of-type{border-top:0}
+.settings-menu-title{font-size:1rem;font-weight:750}
+.settings-menu-summary{font-size:.88rem}
+.settings-menu-chevron{font-size:1.35rem}
+.settings-menu-danger .settings-menu-title{color:#b42318}
+html[data-theme="dark"] .settings-menu-danger .settings-menu-title{color:#ff9a8a}
+html[data-age-mode="child"] .settings-menu-row{min-height:62px;border-radius:0}
+@media (min-width:900px){
+ .settings-menu{max-width:980px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+ .settings-menu-head{grid-column:1/-1}
+ .settings-menu-group{grid-template-columns:minmax(0,1fr)}
+ .settings-menu-group h3{grid-column:auto}
+}
+@media (max-width:380px){
+ .settings-menu-group{padding:4px 12px 6px}
+ .settings-menu-row{min-height:52px;padding:9px 0}
+ .settings-menu-summary{font-size:.85rem}
+}
+
+/* Desktop alignment: one centred column, every card on same grid edges. */
+@media (min-width:900px){
+ .container,.nav-inner{width:min(1120px,100%);max-width:1120px;margin-inline:auto;box-sizing:border-box}
+ .container{padding:24px 24px 56px}
+ .app-header,.view{width:100%;max-width:none;margin-inline:auto;box-sizing:border-box}
+ .view:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+ .view>.card{width:100%;height:100%;margin:0;box-sizing:border-box}
+ #view-calc>*{grid-column:1/-1}
+ #view-data>.card:first-child,#view-insights>.card:first-child,#view-insights>#insightsAgpCard,
+ #view-sync>#syncDataSafetyCard,#view-sync>#syncChooserCard,#view-sync>#cloudSyncCard,#view-sync>#messageSyncCard,
+ #view-log>*,#view-settings>*{grid-column:1/-1}
+ #view-log .log-search,#view-log .grid-2{max-width:none}
+ #view-settings .card{max-width:980px;width:100%;margin-inline:auto}
+ .settings-menu{width:100%}
+ .card{border:1px solid var(--border);border-radius:20px;box-shadow:0 8px 24px rgba(36,26,16,.10)}
+}
+.data-chart svg{touch-action:pan-y;cursor:crosshair}
+.chart-scrub-line{stroke:var(--text);stroke-width:2;stroke-dasharray:5 4}
+.chart-scrub-dot{fill:var(--surface-solid);stroke:var(--text);stroke-width:3}
+.chart-scrub-readout{margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-weight:700;line-height:1.4}

@@ -156,6 +156,7 @@ import {
   inviteJoinDecision,
   invitePickerFileIds,
   canShowInvitePanel,
+  canManageFamilySync,
   inviteQrSvg,
   makeInvite,
   parseInviteInput,
@@ -2395,6 +2396,46 @@ function chartWindow() {
   return { start: end - dataChartHours * 3600000, end };
 }
 
+
+function attachChartScrub(container, { rows, gaps, markers, geo, start, end }) {
+  const readout = $('dataChartReadout');
+  const svg = container.querySelector('svg');
+  const group = container.querySelector('.chart-scrub');
+  if (!svg || !group || !readout) return;
+  const line = group.querySelector('line');
+  const dot = group.querySelector('circle');
+  const show = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const x = Math.min(geo.width - geo.pad.right, Math.max(geo.pad.left,
+      ((clientX - rect.left) / rect.width) * geo.width));
+    const time = start + ((x - geo.pad.left) / (geo.width - geo.pad.left - geo.pad.right)) * (end - start);
+    const gap = gaps.find((g) => time >= g.from && time <= g.to);
+    let nearest = rows[0];
+    for (const row of rows) if (Math.abs(row.timestamp - time) < Math.abs(nearest.timestamp - time)) nearest = row;
+    const idx = rows.indexOf(nearest);
+    const before = rows[Math.max(0, idx - 1)];
+    const after = rows[Math.min(rows.length - 1, idx + 1)];
+    const mins = Math.max(1, (after.timestamp - before.timestamp) / 60000);
+    const rate = (after.mmol - before.mmol) / mins;
+    const trend = rate > 0.08 ? 'rising fast ↑↑' : rate > 0.03 ? 'rising ↑' :
+      rate < -0.08 ? 'falling fast ↓↓' : rate < -0.03 ? 'falling ↓' : 'steady →';
+    const nearby = markers.filter((m) => Math.abs(m.timestamp - nearest.timestamp) <= 30 * 60000)
+      .map((m) => `${fmtTime(m.timestamp)}${m.units ? ` ${m.units} U insulin` : ''}${m.carbs ? ` ${m.carbs} g carbs` : ''}`);
+    group.hidden = false;
+    line.setAttribute('x1', geo.xForTime(nearest.timestamp));
+    line.setAttribute('x2', geo.xForTime(nearest.timestamp));
+    dot.setAttribute('cx', geo.xForTime(nearest.timestamp));
+    dot.setAttribute('cy', geo.yForMmol(nearest.mmol));
+    readout.textContent = gap
+      ? `${fmtTime(time)} · No Dexcom data (${fmtTime(gap.from)}–${fmtTime(gap.to)}, ${gap.minutes} min). Nearest reading ${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}.`
+      : `${fmtTime(nearest.timestamp)} · ${nearest.mmol.toFixed(1)} mmol/L · ${trend}` +
+        (nearby.length ? ` · Nearby: ${nearby.join('; ')}` : ' · No insulin or carbs within 30 min.');
+  };
+  svg.addEventListener('pointerdown', (e) => { svg.setPointerCapture?.(e.pointerId); show(e.clientX); });
+  svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) show(e.clientX); });
+}
+
 function renderDataChart() {
   const container = $('dataChart');
   if (!container) return;
@@ -2467,8 +2508,10 @@ function renderDataChart() {
       parts.push(`<circle class="chart-marker-carbs${cls}" cx="${x}" cy="${y}" r="5"><title>${label}</title></circle>`);
     }
   }
+  parts.push('<g class="chart-scrub" hidden><line class="chart-scrub-line" y1="' + geo.pad.top + '" y2="' + (geo.height - geo.pad.bottom) + '"></line><circle class="chart-scrub-dot" r="6"></circle></g>');
   parts.push('</svg>');
   container.innerHTML = parts.join('');
+  attachChartScrub(container, { rows, gaps, markers, geo, start, end });
   container.setAttribute(
     'aria-label',
     `Glucose chart, last ${dataChartHours} hours, ${rows.length} readings, ` +
@@ -5810,6 +5853,11 @@ function renderInvitePanel() {
   const invite = canShowInvitePanel({ cloudState, pendingInvite, joinPreview: cloudJoinPreview })
     ? makeInvite(cloudState) : null;
   panel.hidden = !invite;
+  const ownerOnly = canManageFamilySync(cloudState);
+  for (const id of ['cloudChangePassBtn','cloudResetPassBtn','recoveryCodeDetails']) {
+    const el = $(id); if (el) el.hidden = cloudState.enabled && !ownerOnly;
+  }
+  const resetNote = $('cloudResetPassNote'); if (resetNote) resetNote.hidden = cloudState.enabled && !ownerOnly;
   const memberNote = $('cloudInviteMemberNote');
   if (memberNote) memberNote.hidden = !(cloudState.enabled && !invite && !pendingInvite && !cloudJoinPreview);
   if (!invite) return;
@@ -6993,7 +7041,8 @@ async function applyCloudSettingsReview() {
 }
 
 async function changeCloudPassphrase() {
-  if (!cloudState.enabled || cloudBusy) return;
+  if (!canManageFamilySync(cloudState)) { toast('Only the main family owner can change the passphrase or sharing. Ask the owner.', 'error'); return; }
+  if (cloudBusy) return;
   if (!(await requireDestructivePin('Changing the family passphrase'))) return;
   if (!cloudState.canEdit) {
     toast('This phone has view-only access. The file owner must change the passphrase.', 'error');
@@ -7089,6 +7138,7 @@ async function changeCloudPassphrase() {
  * join again with the new passphrase.
  */
 async function resetFamilySync({ override = false } = {}) {
+  if (cloudState.enabled && !canManageFamilySync(cloudState)) { toast('Only the main family owner can reset the passphrase or sharing. Ask the owner.', 'error'); return; }
   if (cloudBusy) return;
   if (!override && !(await requireDestructivePin('Resetting family sync with a new passphrase'))) return;
   const joined = cloudState.enabled;

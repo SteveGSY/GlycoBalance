@@ -481,7 +481,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.72.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.72.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.73.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.73.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -503,7 +503,8 @@
             <button type="button" class="seg-btn" data-data-hours="12" aria-pressed="false">12h</button>
             <button type="button" class="seg-btn" data-data-hours="24" aria-pressed="true">24h</button>
           </div>
-          <div class="data-chart" id="dataChart" role="img" aria-label="Glucose chart"></div>
+          <div class="data-chart" id="dataChart" role="img" aria-label="Glucose chart. Drag across it to inspect readings."></div>
+          <p class="chart-scrub-readout" id="dataChartReadout" role="status">Drag a finger or mouse across the chart to see time, glucose, trend and nearby insulin or carbs.</p>
           <p class="data-legend"><span class="legend-swatch legend-in"></span> In range 3.9–10.0
             <span class="legend-swatch legend-low"></span> Below
             <span class="legend-swatch legend-high"></span> Above
@@ -878,14 +879,14 @@
               </li>
             </ol>
           </div>
-          <p class="share-note" id="cloudInviteMemberNote" hidden>Invite a family member only shows for the owner of the family sync file, once this device has joined. If you are the owner on a new device, tap Sync now once so Pipsteady can verify ownership. Otherwise ask the owner to share the file and send the invite.</p>
+          <p class="share-note" id="cloudInviteMemberNote" hidden>Passphrase and sharing controls only show for the main family owner. Invite a family member only shows for the owner of the family sync file, once this device has joined. If you are the owner on a new device, tap Sync now once so Pipsteady can verify ownership. Otherwise ask the owner to share the file and send the invite.</p>
           <div class="grid-2">
             <button type="button" class="btn-secondary" id="cloudChangePassBtn">Change family passphrase</button>
             <button type="button" class="btn-danger-outline" id="cloudDisconnectBtn">Disconnect cloud sync</button>
           </div>
           <p class="share-note">Disconnecting forgets the passphrase key and file links on this phone only. Your log, settings and glucose history stay here.</p>
           <button type="button" class="btn-secondary" id="cloudResetPassBtn">Forgot passphrase? Reset family sync</button>
-          <p class="share-note">No back door exists, so a forgotten passphrase cannot unlock the old cloud copy. Reset starts the cloud copy again from this phone's log and settings with a new passphrase. Nothing on this phone is deleted, and family phones join again with the new passphrase.</p>
+          <p class="share-note" id="cloudResetPassNote">No back door exists, so a forgotten passphrase cannot unlock the old cloud copy. Reset starts the cloud copy again from this phone's log and settings with a new passphrase. Nothing on this phone is deleted, and family phones join again with the new passphrase.</p>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
         </div>
         <details class="sync-explainer" id="recoveryCodeDetails">
@@ -989,106 +990,74 @@
       <div class="settings-menu" id="settingsMenu">
         <div class="settings-menu-head">
           <h2 class="settings-menu-heading">Settings</h2>
-          <p class="share-note">Tap a row to open it. Changes save when you go back or leave Settings.</p>
+          <p class="share-note">Choose what you want to change.</p>
           <label class="settings-search-label" for="settingsSearch">Search settings</label>
-          <input type="search" id="settingsSearch" placeholder="Search, e.g. ratios, Dexcom, PIN, Pip" autocomplete="off" />
+          <input type="search" id="settingsSearch" placeholder="Search, e.g. ratios, Dexcom, PIN" autocomplete="off" />
           <p class="share-note" id="settingsSearchEmpty" role="status" hidden>No settings match that search.</p>
         </div>
         <div class="settings-menu-group" data-settings-group>
-          <h3>Frequent</h3>
+          <h3>Insulin and meals</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-ratios" data-search="ratios meal icons icr isf breakfast lunch evening supper custom">
-            <span class="settings-menu-icon" aria-hidden="true">🍽️</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Meal ratios & icons</span><span class="settings-menu-summary" data-summary-for="settings-ratios">Meal times, carb/correction ratios, meal icons</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Meal times and ratios</span><span class="settings-menu-summary" data-summary-for="settings-ratios">When each meal starts, and how much insulin for carbs and corrections</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-clinical" data-search="target dia insulin action pen pump rounding stacking">
-            <span class="settings-menu-icon" aria-hidden="true">🎯</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Dose settings</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target, insulin action, device step, stacking warning</span></span>
-            <span class="settings-menu-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-dexcom" data-search="dexcom sensor glucose login connect">
-            <span class="settings-menu-icon" aria-hidden="true">📈</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Dexcom</span><span class="settings-menu-summary" data-summary-for="settings-dexcom">Glucose sensor login and syncing</span></span>
-            <span class="settings-menu-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice">
-            <span class="settings-menu-icon" aria-hidden="true">🎨</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Pip & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Pip, PIN, call contact</span></span>
-            <span class="settings-menu-chevron" aria-hidden="true">›</span>
-          </button>
-        </div>
-        <div class="settings-menu-group" data-settings-group>
-          <h3>Doses</h3>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-clinical" data-search="target dia insulin action pen pump rounding stacking">
-            <span class="settings-menu-icon" aria-hidden="true">🎯</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Dose settings</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target, insulin action, device step, stacking warning</span></span>
-            <span class="settings-menu-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-ratios" data-search="ratios meal icons icr isf breakfast lunch evening supper custom">
-            <span class="settings-menu-icon" aria-hidden="true">🍽️</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Meal ratios & icons</span><span class="settings-menu-summary" data-summary-for="settings-ratios">Meal times, carb/correction ratios, meal icons</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dose target and insulin timing</span><span class="settings-menu-summary" data-summary-for="settings-clinical">Target range, insulin action time, pen or pump step, stacking warning</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-presets" data-search="quick carbs presets buttons grams">
-            <span class="settings-menu-icon" aria-hidden="true">🍎</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Quick carb buttons</span><span class="settings-menu-summary" data-summary-for="settings-presets">One-tap carb amounts on Calc</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Quick carb buttons</span><span class="settings-menu-summary" data-summary-for="settings-presets">The one-tap carb amounts on the Calc screen</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-modes" data-search="period exercise sport activity sick day illness ketones hypo profile private">
-            <span class="settings-menu-icon" aria-hidden="true">🌿</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Period, exercise &amp; sick days</span><span class="settings-menu-summary" data-summary-for="settings-modes">Optional private profiles, this phone only</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Period, exercise and sick days</span><span class="settings-menu-summary" data-summary-for="settings-modes">Optional private profiles for days when needs change</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
         <div class="settings-menu-group" data-settings-group>
-          <h3>Display &amp; family</h3>
-          <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult dot pin grown-up contact phone voice notifications">
-            <span class="settings-menu-icon" aria-hidden="true">🎨</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, Pip & grown-up contact</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Child/adult wording, theme, text size, Pip, PIN, call contact</span></span>
-            <span class="settings-menu-chevron" aria-hidden="true">›</span>
-          </button>
+          <h3>Glucose sensor</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-dexcom" data-search="dexcom sensor glucose login connect">
-            <span class="settings-menu-icon" aria-hidden="true">📈</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Dexcom</span><span class="settings-menu-summary" data-summary-for="settings-dexcom">Glucose sensor login and syncing</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Dexcom sensor</span><span class="settings-menu-summary" data-summary-for="settings-dexcom">Connect Dexcom and check the latest reading</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
         <div class="settings-menu-group" data-settings-group>
-          <h3>Sharing &amp; data</h3>
+          <h3>Look, child mode and safety</h3>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-appearance" data-search="appearance theme text size child adult pip pin grown-up contact phone voice notifications">
+            <span class="settings-menu-text"><span class="settings-menu-title">Appearance, child mode and PIN</span><span class="settings-menu-summary" data-summary-for="settings-appearance">Light or dark, text size, Pip, parent PIN and grown-up contact</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <div class="settings-menu-group" data-settings-group>
+          <h3>Sharing and backup</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-sharing" data-search="sharing backup google whatsapp sync family">
-            <span class="settings-menu-icon" aria-hidden="true">👨‍👩‍👧</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Backup sharing</span><span class="settings-menu-summary" data-summary-for="settings-sharing">Google, WhatsApp or this phone only</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Family sharing choice</span><span class="settings-menu-summary" data-summary-for="settings-sharing">Choose Google, WhatsApp or this phone only</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-data" data-search="backup export import data file">
-            <span class="settings-menu-icon" aria-hidden="true">💾</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Backup &amp; data</span><span class="settings-menu-summary" data-summary-for="settings-data">Export or import a backup file</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Backup file</span><span class="settings-menu-summary" data-summary-for="settings-data">Save a backup, or restore from one</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-install" data-search="install home screen app android iphone">
-            <span class="settings-menu-icon" aria-hidden="true">📱</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Install app</span><span class="settings-menu-summary" data-summary-for="settings-install">Add Pipsteady to the Home Screen</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Install on this phone</span><span class="settings-menu-summary" data-summary-for="settings-install">Add Pipsteady to the Home Screen</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
         <div class="settings-menu-group" data-settings-group>
-          <h3>About</h3>
+          <h3>About Pipsteady</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-about" data-search="about disclaimer privacy version credit">
-            <span class="settings-menu-icon" aria-hidden="true">ℹ️</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">About &amp; disclaimer</span><span class="settings-menu-summary" data-summary-for="settings-about">Version, credit, privacy and safety wording</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Privacy, safety and about</span><span class="settings-menu-summary" data-summary-for="settings-about">How data is kept safe, disclaimer and version</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="settings-menu-row" data-settings-open="settings-updates" data-search="updates version check new">
-            <span class="settings-menu-icon" aria-hidden="true">⬆️</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Updates</span><span class="settings-menu-summary" data-summary-for="settings-updates">Check for a newer version</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">App updates</span><span class="settings-menu-summary" data-summary-for="settings-updates">Check for a newer version</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
         <div class="settings-menu-group settings-menu-danger" data-settings-group>
-          <h3>Danger zone</h3>
+          <h3>Delete</h3>
           <button type="button" class="settings-menu-row" data-settings-open="settings-danger" data-search="delete clear erase danger remove data">
-            <span class="settings-menu-icon" aria-hidden="true">🗑️</span>
-            <span class="settings-menu-text"><span class="settings-menu-title">Delete data</span><span class="settings-menu-summary" data-summary-for="settings-danger">Clear everything on this phone</span></span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Delete data on this phone</span><span class="settings-menu-summary" data-summary-for="settings-danger">Clear settings, log and connections from this phone</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
         </div>
@@ -1423,7 +1392,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.72.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.73.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1431,7 +1400,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.72.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.73.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

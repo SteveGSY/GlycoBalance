@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canShowInvitePanel } from '../src/invite.js';
+import { canShowInvitePanel, canManageFamilySync } from '../src/invite.js';
 
 const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -34,4 +34,13 @@ test('desktop is a centred webpage, phone keeps bottom menu', () => {
   assert.match(desktop, /\.nav-inner \{\s+max-width: 960px; margin-left: auto; margin-right: auto;/);
   assert.match(desktop, /\.nav-btn \{ flex-direction: row;/);
   assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*?\.top-nav \{\s+position: fixed; left: 0; right: 0; bottom: 0;/);
+});
+
+test('passphrase and sharing controls main owner only',()=>{
+ assert.equal(canManageFamilySync(owner),true);
+ assert.equal(canManageFamilySync({...owner,role:'member'}),false);
+ assert.equal(canManageFamilySync({...owner,role:null}),false);
+ assert.match(ui,/cloudChangePassBtn.*cloudResetPassBtn.*recoveryCodeDetails/s);
+ assert.match(ui,/Only the main family owner can change the passphrase/);
+ assert.match(ui,/Only the main family owner can reset the passphrase/);
 });
