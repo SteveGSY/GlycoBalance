@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.70.0',
+    summary:
+      'Desktop now looks like a proper centred webpage, with its own wider layout and top menu, while phones keep the compact bottom-menu layout. Invite a family member only shows once this device has joined as the file owner, never before an invite is accepted. Sync now explains clearly when no credentials are asked because this device already joined and remembers the passphrase key, or the browser was already signed in to Google, and that a fresh join still needs Google sign-in, the family passphrase and a preview check. Dose maths unchanged.'
+  },
+  {
     version: '4.69.0',
     summary:
       'Setup is now four short steps: sharing, who it is for, insulin numbers, then check and finish. Pick Google, WhatsApp or this phone only and only that way is shown; the other way stays as a backup in Settings. Google and passphrase boxes are clearly labelled, with one clear next tap and no dead ends. Dose maths unchanged.'

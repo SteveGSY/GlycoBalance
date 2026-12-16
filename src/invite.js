@@ -158,6 +158,18 @@ export function inviteJoinDecision({ invite, cloudState } = {}) {
 }
 
 /**
+ * Who may see/use Invite a family member: only a device already
+ * joined as the file owner, with no incoming invite or join preview
+ * still waiting to be accepted. Members, unknown roles and devices
+ * that have not joined yet never see sharing controls (Stephen,
+ * desktop, 16 Dec 2026: invite option appeared before accepting).
+ */
+export function canShowInvitePanel({ cloudState, pendingInvite = null, joinPreview = null } = {}) {
+  return Boolean(cloudState && cloudState.enabled && cloudState.role === 'owner' &&
+    cloudState.mainFileId && !pendingInvite && !joinPreview);
+}
+
+/**
  * Comma-separated file IDs for Google Picker DocsView.setFileIds,
  * which pre-navigates the picker to exactly this file. Files the
  * signed-in account cannot access are excluded by Google, which is

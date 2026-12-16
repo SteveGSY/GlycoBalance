@@ -5069,3 +5069,29 @@ html[data-age-mode="child"]{--warm-tile:#d6bd90;--warm-tile-ink:#2a2015}
 .sync-choice{min-height:64px;text-align:left}
 #settings-sharing button{width:100%;min-height:50px;margin:6px 0}
 @media(max-width:360px){.setup-nav{grid-template-columns:1fr 1.6fr}.credential-hint{padding:10px 12px}}
+
+/* v4.70.0 desktop webpage layout (Stephen): centred like a
+   traditional webpage, distinct from the compact phone layout.
+   Removes the old left brand rail that pushed content off-centre. */
+@media (min-width: 900px) {
+  body::before, body::after { content: none !important; display: none !important; }
+  .container {
+    max-width: 960px; margin-left: auto; margin-right: auto;
+    padding: 32px 40px 64px;
+  }
+  .top-nav { position: sticky; top: 0; bottom: auto; }
+  .nav-inner {
+    max-width: 960px; margin-left: auto; margin-right: auto;
+    padding: 10px 40px; gap: 8px;
+  }
+  .nav-btn { flex-direction: row; min-height: 48px; font-size: .92rem; padding: 10px 12px; }
+  .app-header { margin-bottom: 22px; }
+  .brand h1 { font-size: 1.7rem; }
+  .card { padding: 24px; margin-bottom: 20px; }
+  .sync-chooser { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #view-calc .card, #view-sync .card { max-width: 820px; margin-left: auto; margin-right: auto; }
+  .setup-card { max-width: 720px; margin-left: auto; margin-right: auto; }
+}
+@media (min-width: 701px) and (max-width: 899px) {
+  .container, .nav-inner { margin-left: auto; margin-right: auto; }
+}

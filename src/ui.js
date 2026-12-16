@@ -154,6 +154,7 @@ import {
   inviteFromHash,
   inviteJoinDecision,
   invitePickerFileIds,
+  canShowInvitePanel,
   inviteQrSvg,
   makeInvite,
   parseInviteInput,
@@ -5800,6 +5801,14 @@ function renderCloudSync() {
   }
   const mainLink = $('cloudShareMainLink');
   if (mainLink) mainLink.href = driveFileLink(cloudState.mainFileId);
+  const credState = $('cloudCredentialState');
+  if (credState) {
+    credState.textContent = pendingInvite || cloudJoinPreview
+      ? 'Not joined yet. An invite link does not log you in: sign in with Google, pick the one family file, type the family passphrase, then check the preview and tap Merge.'
+      : cloudState.enabled
+        ? 'Already joined on this device, so no credentials are asked each time: the family passphrase key is remembered here (Disconnect wipes it), and Google only asks you to sign in again when its sign-in expires. On a desktop browser that is already signed in to Google, that sign-in may finish without a password prompt.'
+        : 'Not joined on this device yet. Joining asks for Google sign-in first, then the family passphrase in the box Pipsteady shows. Nothing merges until you check the preview.';
+  }
   renderInviteBanner();
   renderInvitePanel();
   applyBrowserSyncGate();
@@ -5822,8 +5831,11 @@ let inviteStep1Done = false;
 function renderInvitePanel() {
   const panel = $('cloudInvitePanel');
   if (!panel) return;
-  const invite = cloudState.enabled ? makeInvite(cloudState) : null;
+  const invite = canShowInvitePanel({ cloudState, pendingInvite, joinPreview: cloudJoinPreview })
+    ? makeInvite(cloudState) : null;
   panel.hidden = !invite;
+  const memberNote = $('cloudInviteMemberNote');
+  if (memberNote) memberNote.hidden = !(cloudState.enabled && !invite && !pendingInvite && !cloudJoinPreview);
   if (!invite) return;
   const base = `${window.location.origin}${window.location.pathname}`;
   const link = buildInviteLink(base, invite);
@@ -6676,7 +6688,7 @@ async function joinCloudSync(invite = null, { selectAccount = false } = {}) {
       if (cloudJoinAccountEmail) captureAccountHint();
     } catch { cloudJoinAccountEmail = cloudState.accountHint || null; }
     const accountLine = cloudJoinAccountEmail
-      ? `Signed in as ${cloudJoinAccountEmail}. ` : '';
+      ? `Signed in as ${cloudJoinAccountEmail} (if no password was asked, this browser was already signed in to Google). The family passphrase is still needed in step 2. ` : '';
     if (cleanInvite) {
       // Same account as the first phone, or files already granted:
       // join directly and never open the Picker at all. An invite
@@ -7305,8 +7317,9 @@ function acceptInvite(parsed) {
   if (decision === 'already-joined') {
     pendingInvite = null;
     inviteBannerMessage =
-      'This phone is already joined to that family sync, so there is ' +
-      'nothing to do. Your log keeps syncing as normal.';
+      'This device is already joined to that family sync, so there is ' +
+      'nothing to accept and no credentials are needed: the passphrase ' +
+      'key is remembered on this device. Your log keeps syncing as normal.';
   } else if (decision === 'different-family') {
     pendingInvite = null;
     inviteBannerMessage =
@@ -7345,7 +7358,10 @@ async function copyInviteText(text, inputId, doneMessage) {
  * are confirmed first; failure is reported plainly.
  */
 async function shareInviteFiles() {
-  if (!cloudState.enabled || cloudBusy) return;
+  if (!canShowInvitePanel({ cloudState, pendingInvite, joinPreview: cloudJoinPreview }) || cloudBusy) {
+    toast('Only the family sync file owner, already joined on this device, can invite family. Join first, or ask the owner to share.', 'error');
+    return;
+  }
   const checked = validateInviteEmail($('cloudInviteEmail')?.value);
   const status = $('cloudInviteShareStatus');
   if (!checked.ok) {
