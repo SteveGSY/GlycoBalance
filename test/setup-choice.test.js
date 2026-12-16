@@ -8,7 +8,7 @@ test('setup is four short steps with one sharing choice',()=>{
   for(const n of [1,2,3,4]) assert.match(html,new RegExp(`data-setup-step="${n}"`));
   for(const id of ['setupShareGoogle','setupShareWhatsApp','setupSharePhone','setupGooglePanel','setupWhatsAppPanel','setupContinueBtn','setupBackBtn']) assert.ok(html.includes(`id="${id}"`),id);
   assert.match(html,/your Google account/);assert.match(html,/family passphrase/);assert.match(html,/No password is needed/);
-  assert.match(ui,/Step \$\{setupStep\} of 4/);assert.match(ui,/Next tap: Joining phone/);assert.match(ui,/Next tap: Paste from clipboard/);
+  assert.match(ui,/Step \$\{setupStep\} of 4/);assert.match(ui,/Next tap: Yes — sign in and restore/);assert.match(ui,/Next tap: Paste from clipboard/);
 });
 test('sync shows only chosen way, backup in deeper Settings',()=>{
   for(const id of ['syncChoiceCloud','syncChoiceMessage','syncChoicePhone','phoneOnlyCard','settings-sharing','settingsShareGoogleBtn','settingsShareWhatsAppBtn']) assert.ok(html.includes(`id="${id}"`),id);
@@ -23,4 +23,14 @@ test('setup step 3 cannot dead-end: defaults filled, errors on step, Continue pi
   assert.match(ui,/setText\('setupStep3Error', errors\.join/);
   assert.match(ui,/setupMealNextBtn'\)\?\.click\(\)/);
   assert.match(css,/\.setup-nav\{position:sticky;bottom:0/);
+});
+
+test('google setup asks existing account vs new family, only chosen route shows',()=>{
+  for(const id of ['cloudAccountQuestion','cloudExistingChoiceBtn','cloudNewChoiceBtn','cloudExistingPanel','cloudNewPanel']) assert.ok(html.includes(`id="${id}"`),id);
+  assert.match(html,/Do you already have a Pipsteady Google sync account\?/);
+  assert.match(html,/new phone, or after deleting/);
+  assert.match(html,/Yes — restore my existing account/);
+  assert.match(ui,/cloudAccountChoice !== 'existing'/);
+  assert.match(ui,/cloudAccountChoice !== 'new'/);
+  assert.match(ui,/cloudAccountChoice = 'existing'/);
 });

@@ -42,8 +42,8 @@ test('25 review edits present', () => {
   assert.match(html, /safety-compact/);
   assert.doesNotMatch(html, /dataEmptyImportBtn/);
   assert.match(html, /Recommended/);
-  assert.match(html, /Nobody has set this up yet/);
-  assert.match(html, /Family already uses Google sync/);
+  assert.match(html, /nobody in the family has set this up yet/);
+  assert.match(html, /already have a Pipsteady Google sync account/);
   assert.match(html, /cloudTestWrap" hidden/);
   assert.match(html, /btn-danger-outline" id="clearBtn"/);
   assert.ok(html.indexOf('resetCarbsBtn') > html.indexOf('addCarbsBtn'));

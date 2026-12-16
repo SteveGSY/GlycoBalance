@@ -909,6 +909,7 @@ let cloudDiag = loadCloudDiag();
 let cloudGestureRenewalAt = 0;
 let cloudJoinPreview = null;
 let cloudFoundFiles = null; // existing files visible to signed-in account
+let cloudAccountChoice = null; // 'existing' (restore) | 'new' (first family setup)
 let pendingInvite = null; // family invite from link/code, awaiting Join tap
 let inviteBannerMessage = null; // plain no-op explanation (already joined etc.)
 let cloudJoinRecovery = null; // { invite, email } after an empty/cancelled Picker
@@ -5706,10 +5707,18 @@ function renderCloudSync() {
   const foundPanel = $('cloudFoundPanel');
   const showFound = Boolean(!cloudState.enabled && cloudFoundFiles && cloudFoundFiles.found);
   if (foundPanel) foundPanel.hidden = !showFound;
-  for (const id of ['cloudSetupLabel', 'cloudSetupBtn', 'cloudJoinLabel', 'cloudJoinBtn']) {
-    const node = $(id);
-    if (node) node.hidden = showFound;
-  }
+  // Ask first: existing account (restore on a new phone / after
+  // deleting the app) or brand-new family. Only the chosen route
+  // shows, so nobody starts a second family by mistake. A found
+  // file answers the question by itself and hides both routes.
+  const question = $('cloudAccountQuestion');
+  if (question) question.hidden = showFound || Boolean(pendingInvite);
+  const existingPanel = $('cloudExistingPanel');
+  if (existingPanel) existingPanel.hidden = showFound || cloudAccountChoice !== 'existing';
+  const newPanel = $('cloudNewPanel');
+  if (newPanel) newPanel.hidden = showFound || cloudAccountChoice !== 'new';
+  $('cloudExistingChoiceBtn')?.setAttribute('aria-pressed', String(cloudAccountChoice === 'existing'));
+  $('cloudNewChoiceBtn')?.setAttribute('aria-pressed', String(cloudAccountChoice === 'new'));
   const testBtn = $('cloudTestBtn');
   if (testBtn) {
     // Demoted until an account/sync exists or an error needs diagnosing.
@@ -7401,6 +7410,15 @@ function bindCloudSync() {
     if (clear) clear.hidden = true;
     renderCloudTestResults();
   });
+  const chooseCloudAccount = (choice) => {
+    cloudAccountChoice = choice;
+    renderCloudSync();
+    const btn = choice === 'existing' ? $('cloudJoinBtn') : $('cloudSetupBtn');
+    btn?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    btn?.focus({ preventScroll: true });
+  };
+  $('cloudExistingChoiceBtn')?.addEventListener('click', () => chooseCloudAccount('existing'));
+  $('cloudNewChoiceBtn')?.addEventListener('click', () => chooseCloudAccount('new'));
   $('cloudSetupBtn')?.addEventListener('click', () => setupCloudSync());
   $('cloudFoundJoinBtn')?.addEventListener('click', () => joinCloudSync());
   $('cloudStartNewBtn')?.addEventListener('click', () => {
@@ -8767,6 +8785,7 @@ function bindSetup() {
     setupDeferredForImport = true;
     setShareChoice(choice);
     hideSetupOverlay();
+    if (choice === 'google') cloudAccountChoice = 'existing';
     await switchTab('sync');
     applyShareChoice(choice);
     const next = choice === 'google'
@@ -8775,7 +8794,7 @@ function bindSetup() {
     next?.scrollIntoView({ block: 'center' });
     next?.focus({ preventScroll: true });
     toast(choice === 'google'
-      ? 'Next tap: Joining phone. Sign in with Google, then type the family passphrase.'
+      ? 'Next tap: Yes — sign in and restore my Pipsteady. Sign in with Google, then type the family passphrase.'
       : 'Next tap: Paste from clipboard, then check the preview.');
   };
   $('setupImportBtn')?.addEventListener('click', () => restoreVia('google'));

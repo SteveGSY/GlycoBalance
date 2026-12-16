@@ -481,7 +481,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.80.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.80.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.81.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.81.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -751,6 +751,20 @@
             <summary>How automatic sync works</summary>
             <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through one encrypted file in Google Drive — Google cannot read it, and each person signs in with their own Google account. The calculator and log keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
           </details>
+          <div id="cloudAccountQuestion">
+            <p class="sync-phone-label">Do you already have a Pipsteady Google sync account?</p>
+            <p class="share-note">Say yes if you or your family already set up Google sync — for example on a new phone, or after deleting and re-adding the app. Pipsteady will sign you in and bring back your settings, log and Dexcom login from your existing account. Say no only if nobody in the family has set this up yet.</p>
+            <div class="sync-chooser">
+              <button type="button" class="sync-choice" id="cloudExistingChoiceBtn" aria-pressed="false">
+                <span class="sync-choice-title">Yes — I already have an account</span>
+                <span class="sync-choice-sub">Restore my settings and log on this phone.</span>
+              </button>
+              <button type="button" class="sync-choice" id="cloudNewChoiceBtn" aria-pressed="false">
+                <span class="sync-choice-title">No — this is new</span>
+                <span class="sync-choice-sub">Set up Google sync for the family for the first time.</span>
+              </button>
+            </div>
+          </div>
           <div class="sync-preview" id="cloudFoundPanel" hidden>
           <div class="card-title card-title--spaced"><span>Family sync file found</span></div>
           <p class="share-note" id="cloudFoundBody">This Google account already has a Pipsteady family sync file, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
@@ -758,17 +772,20 @@
           <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
           <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
         </div>
-        <p class="sync-phone-label" id="cloudSetupLabel">Nobody has set this up yet? Start here.</p>
-          <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up Google sync</button>
+        <div id="cloudNewPanel" hidden>
+          <p class="sync-phone-label" id="cloudSetupLabel">New family — nobody has set this up yet</p>
+          <button type="button" class="btn-primary" id="cloudSetupBtn">No — set up a new family sync</button>
           <details class="sync-explainer">
-            <summary>First phone details</summary>
+            <summary>New family details</summary>
             <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). Pipsteady creates one encrypted file, “Pipsteady family sync”, in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
           </details>
-          <p class="sync-phone-label" id="cloudJoinLabel">Family already uses Google sync? Join here.</p>
-          <button type="button" class="btn-primary" id="cloudJoinBtn">Joining phone — join Google sync</button>
+          </div>
+          <div id="cloudExistingPanel" hidden>
+          <p class="sync-phone-label" id="cloudJoinLabel">Yes — restore from your existing account</p>
+          <button type="button" class="btn-primary" id="cloudJoinBtn">Yes — sign in and restore my Pipsteady</button>
           <details class="sync-explainer">
-            <summary>Another phone details</summary>
-            <p class="share-note">Sign in with your own Google account. Pipsteady first checks whether the sync file is already visible to that account and joins those; if not, you pick the one shared Pipsteady file, then enter the family passphrase. You will see a preview before anything merges.</p>
+            <summary>Restore details — new phone or deleted app</summary>
+            <p class="share-note">Use the same Google account you used before (or the account the family file was shared with). Pipsteady first checks whether your existing sync file is already visible to that account; if not, you pick the one shared Pipsteady file, then enter the family passphrase. You will see a preview of your settings and log before anything merges, so a new phone or a deleted app does not lose your information.</p>
           </details>
           <details class="sync-explainer" id="cloudInviteCodeDetails">
             <summary>Have an invite code?</summary>
@@ -782,6 +799,7 @@
           <button type="button" class="btn-secondary" id="cloudForgotPassBtn">Forgot the family passphrase?</button>
           <p class="share-note">There is no back door and nobody can unlock the cloud copy without the passphrase. Resetting starts family sync again from a phone that has the log and settings, with a new passphrase. Family phones then join again. Nothing on any phone is deleted.</p>
           <a class="privacy-row" href="privacy.html"><span>Privacy</span><span aria-hidden="true">›</span></a>
+          </div>
         </div>
         <div id="cloudOnPanel" hidden>
           <div class="sync-preview" id="cloudSettingsReview" hidden>
@@ -1385,7 +1403,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for a PIN in Child mode, or on an adult phone only if that option is switched on.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.80.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.81.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1393,7 +1411,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.80.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.81.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1600,14 +1618,15 @@
         <p class="setup-help">Already using Pipsteady? Restore your settings. New here? Pick “This phone only”.</p>
         <fieldset class="setup-choice">
           <legend>How will this phone share?</legend>
-          <label class="setup-choice-option"><input type="radio" name="setupShareMode" id="setupShareGoogle" value="google" /><span><strong>Google — automatic</strong><br /><span class="muted">Restore or join family sync.</span></span></label>
+          <label class="setup-choice-option"><input type="radio" name="setupShareMode" id="setupShareGoogle" value="google" /><span><strong>Google — automatic</strong><br /><span class="muted">Already have an account? Restore it here.</span></span></label>
           <label class="setup-choice-option"><input type="radio" name="setupShareMode" id="setupShareWhatsApp" value="whatsapp" /><span><strong>WhatsApp — message</strong><br /><span class="muted">Restore from a family message.</span></span></label>
           <label class="setup-choice-option"><input type="radio" name="setupShareMode" id="setupSharePhone" value="phone" checked /><span><strong>This phone only</strong><br /><span class="muted">New setup. No sharing yet.</span></span></label>
         </fieldset>
         <div class="setup-restore-card" id="setupGooglePanel" hidden>
-          <h3>Restore with Google</h3>
+          <h3>Do you already have a Pipsteady Google sync account?</h3>
+          <p class="setup-help">Yes, if you or your family already set up Google sync — on a new phone, or after deleting the app, this brings back your settings, log and Dexcom login. No account yet? Carry on with this setup, then set up a new family sync in the Sync tab.</p>
           <ol class="setup-credential-steps"><li>Tap the button below.</li><li>Sign in with <strong>your Google account</strong> in Google's window.</li><li>Type your <strong>family passphrase</strong> in the box Pipsteady shows next.</li></ol>
-          <button type="button" class="btn-primary setup-restore-btn" id="setupImportBtn">Restore from family sync / share</button>
+          <button type="button" class="btn-primary setup-restore-btn" id="setupImportBtn">Yes — restore my existing account</button>
         </div>
         <div class="setup-restore-card" id="setupWhatsAppPanel" hidden>
           <h3>Restore from WhatsApp</h3>

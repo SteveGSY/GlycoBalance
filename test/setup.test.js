@@ -187,7 +187,7 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   assert.match(html, /Example numbers are filled in/);
   assert.match(html, /Set each meal/);
   assert.match(html, /Already using Pipsteady\? Restore/);
-  assert.match(html, /Restore from family sync \/ share/);
+  assert.match(html, /Yes — restore my existing account/);
   assert.ok(html.indexOf('id="setupImportBtn"') < html.indexOf('id="setupAgeAdult"'), 'restore/sync must be at top of setup, before setup questions');
   assert.ok(html.indexOf('setup-restore-card') < html.indexOf('setupContextTitle'), 'restore card must precede context/setup form');
 });

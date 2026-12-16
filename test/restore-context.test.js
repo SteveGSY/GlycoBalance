@@ -177,7 +177,7 @@ test('setup/Sync/Settings markup explains browser vs app and restore', () => {
   ]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
-  assert.match(html, /Restore from family sync \/ share/);
+  assert.match(html, /Yes — restore my existing account/);
   assert.match(html, /Accepting the restored clinical settings skips this ratio setup/);
   assert.match(html, /still be asked to acknowledge the disclaimer on this copy/i);
   assert.match(html, /signing in again in this copy is normal/);
