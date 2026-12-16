@@ -100,3 +100,16 @@ test('professional principles: spacing, padding, hierarchy, touch', () => {
   assert.match(css, /\.btn-primary,\.btn-secondary\{min-height:48px;font-weight:650\}/);
   assert.match(css, /\.btn-mini,\.chip,\.seg-btn\{min-height:44px\}/);
 });
+test('compact readable: Dexcom popup carries AA ink in system dark too', () => {
+  assert.match(css, /\.dexcom-compare\{[^}]*background:#fff6e8;color:#332211/);
+  assert.match(css, /@media\(prefers-color-scheme:dark\)\{\s*:root:not\(\[data-theme="light"\]\) \.dexcom-compare\{background:#2b2723;color:#fff3e2/);
+  assert.match(css, /\.card\{padding:16px;margin-bottom:12px;border-radius:22px\}/);
+  assert.match(css, /\.btn-primary,\.btn-secondary\{min-height:46px/);
+});
+
+test('small phones 320/360 have no-overflow compact safeguards', () => {
+  assert.match(css, /html,body\{overflow-x:clip;max-width:100%\}/);
+  assert.match(css, /@media\(max-width:380px\)\{[\s\S]*\.container\{padding-inline:12px\}/);
+  assert.match(css, /@media\(max-width:340px\)\{[\s\S]*\.container\{padding-inline:10px\}/);
+  assert.match(css, /input,select,textarea\{max-width:100%;font-size:16px\}/);
+});

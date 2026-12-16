@@ -4834,3 +4834,86 @@ html[data-age-mode="child"] .meal-tile.is-selected{background:var(--ink);color:#
 .carbs-step-btn:focus-visible{outline:none;box-shadow:var(--focus)}
 .carbs-step-help{margin:8px 0 0;color:var(--text-secondary);font-size:.88rem;line-height:1.4;text-align:center}
 @media(max-width:360px){.carbs-steppers{gap:4px}.carbs-step-btn{font-size:.88rem;border-radius:12px}}
+
+/* Compact readable phone pass (Stephen): Dexcom popup was pale yellow
+   with inherited pale dark-theme text when theme followed the phone.
+   Every coloured surface now carries its own AA ink; type/spacing slim. */
+body{font-size:16px;line-height:1.45}
+.container{padding:14px 16px 32px}
+.card{padding:16px;margin-bottom:12px;border-radius:22px}
+.card .card{padding:12px 14px;margin-bottom:10px}
+.card-title{font-size:1.02rem;font-weight:700;line-height:1.25;margin-bottom:6px}
+.card h3{font-size:.98rem;font-weight:700;margin:12px 0 4px}
+.card p{line-height:1.45}
+h2{font-size:1.2rem} h3{font-size:1rem}
+strong,b{font-weight:650}
+.btn-primary,.btn-secondary{min-height:46px;padding:10px 16px;font-weight:650}
+.btn-mini,.chip,.seg-btn{min-height:44px;padding:8px 12px;font-weight:600}
+input,select,textarea{font-weight:500}
+.field-label{font-weight:600;margin-bottom:4px}
+.warm-greeting-title{font-size:1.45rem;font-weight:750}
+.warm-greeting-sub{font-size:.94rem;line-height:1.4}
+.brand h1{font-size:1.35rem}
+.alert-banner{padding:14px;gap:12px;border-radius:20px}
+.alert-title{font-size:1.05rem;font-weight:750}
+.alert-sub{font-size:.95rem;line-height:1.4}
+.dose-hero{padding:16px;border-radius:24px}
+.dose-hero-value{font-weight:800}
+.settings-menu-row{min-height:52px;padding:10px 12px}
+.settings-menu-title{font-size:.98rem;font-weight:700}
+.settings-menu-heading{font-size:1.35rem}
+.sync-choice{min-height:72px}
+.stat,.data-stat,.slot-box{padding:10px 12px;border-radius:18px}
+#view-log .log-item{padding:11px 10px}
+.dexcom-compare{padding:14px;gap:8px;border-radius:20px;background:#fff6e8;color:#332211;border-color:#b97a35;box-shadow:0 10px 28px rgba(11,46,42,.18)}
+.dexcom-compare.is-large{background:#fff0d6;color:#332211;border-color:#9a5a12;box-shadow:none}
+.dexcom-compare-main{font-size:1rem;font-weight:750;color:inherit}
+.dexcom-compare-detail,.dexcom-compare-note{color:inherit;line-height:1.45}
+.dexcom-compare-badge{background:#f3d9ae;color:#4a2b08;font-weight:700}
+.dexcom-compare.is-large .dexcom-compare-badge{background:#eec27f;color:#3d2203}
+.dexcom-compare-warning{background:#ffedcb;color:#3d2a10;padding:10px 12px}
+.dexcom-compare-close{background:#fffdf8;color:#332211;border-color:#b97a35;font-weight:700}
+.dexcom-latest{padding:8px 12px;font-size:.94rem;font-weight:700}
+:root[data-theme="dark"] .dexcom-compare{background:#2b2723;color:#fff3e2;border-color:#c98a4b}
+:root[data-theme="dark"] .dexcom-compare.is-large{background:#33291d;color:#fff3e2}
+:root[data-theme="dark"] .dexcom-compare-badge{background:#4a3820;color:#ffe2b0}
+:root[data-theme="dark"] .dexcom-compare-warning{background:#3a2d1c;color:#ffe9c4}
+:root[data-theme="dark"] .dexcom-compare-close{background:#24282d;color:#fff3e2;border-color:#c98a4b}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) .dexcom-compare{background:#2b2723;color:#fff3e2;border-color:#c98a4b}
+ :root:not([data-theme="light"]) .dexcom-compare.is-large{background:#33291d;color:#fff3e2}
+ :root:not([data-theme="light"]) .dexcom-compare-badge{background:#4a3820;color:#ffe2b0}
+ :root:not([data-theme="light"]) .dexcom-compare-warning{background:#3a2d1c;color:#ffe9c4}
+ :root:not([data-theme="light"]) .dexcom-compare-close{background:#24282d;color:#fff3e2;border-color:#c98a4b}
+}
+/* White text only on deep red/purple/ink safety surfaces. */
+.invite-step-num{background:#046c4e;color:#fff}
+.invite-step.is-done .invite-step-num{background:#046c4e;color:#fff}
+@media(max-width:430px){.container{padding-inline:14px}.card{padding:15px}}
+html[data-age-mode="child"] .card{padding:18px}
+html[data-text-size="extra-large"] .card{padding:16px}
+/* Small phones 320/360: simple, informative, no sideways overflow. */
+html,body{overflow-x:clip;max-width:100%}
+img,svg,canvas,table{max-width:100%}
+input,select,textarea{max-width:100%;font-size:16px}
+.grid-2,.grid-calc-inputs,.stat-row,.targets-grid{min-width:0}
+.card,.btn-primary,.btn-secondary,.chip,.seg-btn{overflow-wrap:break-word}
+.insights-table,.accuracy-weekly{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:380px){
+ .container{padding-inline:12px}.card{padding:14px;border-radius:20px}
+ .nav-btn{font-size:.64rem;padding-inline:1px}.nav-btn svg{width:19px;height:19px}
+ .warm-greeting-title{font-size:1.3rem}.brand h1{font-size:1.22rem}
+ .alert-banner{grid-template-columns:38px minmax(0,1fr);padding:12px;gap:10px}
+ .alert-icon{width:38px;height:38px}
+ .dexcom-compare{padding:12px}.dexcom-compare-close{width:44px;height:44px}
+ .carbs-steppers{gap:4px}.carbs-step-btn{font-size:.86rem;padding-inline:1px}
+ .quick-carbs{gap:5px}.meal-tiles{gap:5px}
+ .settings-menu-row{padding:9px 10px}.settings-menu-icon{flex:none}
+ .status-line .local-pill{white-space:normal;text-align:left}
+}
+@media(max-width:340px){
+ .container{padding-inline:10px}.card{padding:13px}
+ .nav-btn{font-size:.58rem}.stat-row{gap:6px}
+ .btn-primary,.btn-secondary{padding-inline:10px}
+ .dexcom-compare-head{gap:6px}.dexcom-compare-dismiss{min-width:0;width:100%}
+}
