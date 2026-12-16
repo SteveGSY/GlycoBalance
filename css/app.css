@@ -4785,3 +4785,40 @@ strong,b{font-weight:650}
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
+
+/* v4.63.1 screenshot contrast/alignment (Stephen): child cream pills
+   carried white dark-theme text, steps wrapped raggedly, banner icon
+   and text were misaligned, and the header clock duplicated the
+   phone status bar. Warm tiles now carry their own readable ink in
+   both themes; steps form an even grid; banner text starts level. */
+html[data-age-mode="child"]{--warm-tile:#3b3126;--warm-tile-ink:#fff7e8}
+:root[data-theme="light"] html[data-age-mode="child"],
+html[data-age-mode="child"]:root[data-theme="light"]{--warm-tile:#ffe3ae;--warm-tile-ink:#3d2c1a}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]) html[data-age-mode="child"],
+  html[data-age-mode="child"]:not([data-theme="dark"]){--warm-tile:#ffe3ae;--warm-tile-ink:#3d2c1a}
+}
+.child-progress{padding:16px}
+.child-progress-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.child-progress-steps li{min-height:44px;justify-content:center;text-align:center;padding:8px 10px;background:var(--warm-tile);color:var(--warm-tile-ink,var(--text));border:1px solid var(--card-warm-border);line-height:1.25}
+.child-progress-steps li:last-child{grid-column:1/-1}
+.child-progress-steps li.is-done{background:var(--mint);color:var(--ink);border-color:transparent}
+.child-progress-message{margin-top:12px}
+html[data-age-mode="child"] .meal-tile{background:var(--warm-tile);color:var(--warm-tile-ink)}
+html[data-age-mode="child"] .meal-tile.is-selected{background:var(--ink);color:#eafff8}
+.alert-banner{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:14px;padding:18px;text-align:left}
+.alert-icon{width:44px;height:44px;margin-top:2px}
+.alert-title{line-height:1.25;text-wrap:balance}
+.alert-sub{margin-top:6px;line-height:1.5;text-wrap:pretty}
+.brand-tagline-row{display:block;margin-top:2px}
+.example-settings-banner .lead-heading{color:inherit}
+.sync-browser-warning{text-align:left}
+.sync-browser-warning-title,.sync-browser-warning-note,.sync-browser-gate-note{text-align:left}
+.sync-browser-warning-steps{padding-left:24px;text-align:left}
+.sync-browser-warning-steps li{text-align:left}
+:root[data-theme="dark"] .sync-browser-warning{background:linear-gradient(145deg,#2b2723,#24282d);color:#fff3e2;border-color:#c98a4b}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .sync-browser-warning{background:linear-gradient(145deg,#2b2723,#24282d);color:#fff3e2;border-color:#c98a4b}
+}
+.example-label,.example-sub,.example-axis{fill:var(--text-secondary)}
+@media(max-width:360px){.alert-banner{grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px}.alert-icon{width:40px;height:40px}}

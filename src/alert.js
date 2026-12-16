@@ -24,7 +24,7 @@ export function alertForResult(result, bg, dia) {
     case 'hypo':
       return {
         cls: 'hypo',
-        title: `Low glucose — ${reading}`,
+        title: `Low glucose: ${reading}`,
         sub: 'Use the 15g hypo treatment box below, then check glucose again in 15 minutes. No bolus is calculated while you are low.'
       };
     case 'high': {
@@ -34,7 +34,7 @@ export function alertForResult(result, bg, dia) {
       if (bg > KETONE_THRESHOLD) {
         return {
           cls: 'ketone',
-          title: `Over target — ${reading} · Check ketones`,
+          title: `Over target: ${reading}. Check ketones`,
           sub:
             `+${over} mmol/L over your ${target} target. Check ketones now and follow ` +
             'your diabetes team / sick-day plan. Correction included below, minus insulin ' +
@@ -50,42 +50,42 @@ export function alertForResult(result, bg, dia) {
       if (bg <= 10.0) {
         return {
           cls: 'in-range',
-          title: `Steady — in range — ${reading}`,
-          sub: `A bit over your ${target} target (+${over} mmol/L) · correction included, minus insulin on board.`
+          title: `Steady, in range: ${reading}`,
+          sub: `A bit over your ${target} target (+${over} mmol/L). Correction included, minus insulin on board.`
         };
       }
       return {
         cls: 'high',
-        title: `High — over range — ${reading}`,
-        sub: `+${over} mmol/L over your ${target} target · correction included, minus insulin on board.`
+        title: `High, over range: ${reading}`,
+        sub: `+${over} mmol/L over your ${target} target. Correction included, minus insulin on board.`
       };
     }
     case 'below-target':
       return {
         cls: 'in-range', // 3.9+ is in range: calm mint, gentle wording
-        title: `Below target — ${reading}`,
+        title: `Below target: ${reading}`,
         sub:
           bg <= 4.4
-            ? `Close to hypo range. Meal bolus only, no negative correction applied — target ${target} mmol/L. Check this dose against your own plan.`
-            : `Meal bolus only, no negative correction applied — target ${target} mmol/L.`
+            ? `Close to hypo range. Meal bolus only. No insulin has been taken off for low glucose. Target ${target} mmol/L. Check this dose against your own plan.`
+            : `Meal bolus only. No insulin has been taken off for low glucose. Target ${target} mmol/L.`
       };
     case 'meal-only':
       return {
         cls: '',
-        title: 'Meal bolus only — no glucose entered',
+        title: 'Meal bolus only: no glucose entered',
         sub: `Add a glucose reading to include a correction toward ${target} mmol/L.`
       };
     case 'in-range':
       return {
         cls: 'in-range',
-        title: `Steady — in target — ${reading}`,
-        sub: `Meal bolus only · target ${target} mmol/L`
+        title: `Steady, in target: ${reading}`,
+        sub: `Meal bolus only. Target ${target} mmol/L.`
       };
     default:
       return {
         cls: '',
         title: 'Enter glucose and carbs',
-        sub: `Target ${target} mmol/L · ${Number(dia).toFixed(1)} h insulin action`
+        sub: `Target ${target} mmol/L. Insulin action ${Number(dia).toFixed(1)} hours.`
       };
   }
 }

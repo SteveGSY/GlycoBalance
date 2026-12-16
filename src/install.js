@@ -111,7 +111,7 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
               'Sign in and set up sync there — not here in the browser.'
             ],
       note:
-        `This ${browserName} copy keeps separate settings, log and sign-ins ` +
+        'This browser copy keeps separate settings, log and sign-ins ' +
         `from the ${appName}. Signing in here will not sign in the app, and ` +
         'you would have to do it all again there.'
     },

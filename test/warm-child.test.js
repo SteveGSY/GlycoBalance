@@ -14,6 +14,11 @@ test('warm greeting uses time and meal, invents no name', () => {
   assert.equal(warmGreeting({ date: new Date(2026, 11, 15, 13), mealName: 'Lunch' }).title, 'Afternoon');
   assert.equal(warmGreeting({ date: new Date(2026, 11, 15, 19), mealName: 'Evening meal', ageMode: 'child' }).sub,
     "Let's balance evening meal. Pip is with you, one step at a time.");
+  assert.deepEqual(
+    warmGreeting({ date: new Date(2026, 11, 16, 1, 46), mealName: 'Breakfast', ageMode: 'child' }),
+    { title: 'Still up!', sub: "Let's find your balance. Pip is with you, one step at a time." }
+  );
+  assert.equal(warmGreeting({ date: new Date(2026, 11, 16, 23, 30), mealName: 'Supper / night' }).title, 'Night');
 });
 
 test('child progress celebrates steady checking only, never hypo/high/ketone', () => {

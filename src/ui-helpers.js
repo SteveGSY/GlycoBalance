@@ -28,13 +28,16 @@ const finite = (value) => {
  */
 export function warmGreeting({ date = new Date(), mealName = '', ageMode = 'adult' } = {}) {
   const hour = date instanceof Date && Number.isFinite(date.getHours()) ? date.getHours() : 12;
-  const part = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+  const night = hour < 5 || hour >= 23;
+  const part = night ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
   const meal = String(mealName || '').trim();
-  const balance = meal && !/same ratios all day/i.test(meal)
+  // At night, do not greet a manually chosen breakfast as though it
+  // were morning. The dose window itself is still named on its card.
+  const balance = meal && !night && !/same ratios all day/i.test(meal)
     ? `Let's balance ${meal.toLowerCase()}.`
     : "Let's find your balance.";
   return ageMode === 'child'
-    ? { title: `${part}!`, sub: `${balance} Pip is with you, one step at a time.` }
+    ? { title: night ? 'Still up!' : `${part}!`, sub: `${balance} Pip is with you, one step at a time.` }
     : { title: part, sub: balance };
 }
 
@@ -53,11 +56,11 @@ export function childProgress({ hasGlucose = false, hasCarbs = false, status = '
   const message = serious
     ? 'Pip needs a grown-up.'
     : status === 'in-range' && hasGlucose
-    ? 'Pip is steady and smiling — in target. Great checking!'
+    ? 'Pip is steady and smiling. In target. Great checking!'
     : hasGlucose && hasCarbs
-      ? 'Nearly there — Pip says check the dose with a grown-up.'
+      ? 'Nearly there. Pip says check the dose with a grown-up.'
       : hasGlucose || hasCarbs
-        ? 'Good start — one more box to fill.'
+        ? 'Good start. One more box to fill.'
         : 'Start with glucose or food carbs.';
   return { steps, message, celebrate: status === 'in-range' && Boolean(hasGlucose) };
 }
@@ -579,6 +582,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
 /** What's-new entries, newest first. The update banner shows the
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
+  {
+    version: '4.63.1',
+    summary:
+      'Calc contrast and alignment tidy-up from a phone screenshot. Child checking steps are now a tidy grid with readable text in light and dark, never white on cream. The status banner lines its icon and text up properly, with short sentences instead of dashes landing at the start of a line. After 11pm and before 5am Pip says Still up instead of Morning, and the duplicate clock has gone from the header because the phone already shows the time. Checked every tab in light and dark at phone width. Dose maths unchanged.'
+  },
   {
     version: '4.63.0',
     summary:

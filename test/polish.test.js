@@ -77,11 +77,19 @@ test('polish: no inline styles left in the markup', () => {
   assert.match(css, /\.grid-2 > \.btn-secondary, \.grid-2 > \.btn-primary \{ margin-top: 0;/);
 });
 
-test('header clock beside tagline and status bubbles aligned rows', () => {
-  assert.match(html, /brand-tagline-row[\s\S]*?Steady days together[\s\S]*?id="liveClock"[\s\S]*?class="status-line"/);
-  assert.doesNotMatch(html, /class="status-line">\s*<span id="liveClock"/);
-  assert.match(css, /#liveClock\{font-size:1\.05rem;font-weight:800/);
+test('header has no duplicate clock and status bubbles aligned rows', () => {
+  assert.match(html, /brand-tagline-row[\s\S]*?Steady days together[\s\S]*?class="status-line"/);
+  assert.doesNotMatch(html, /id="liveClock"/);
   assert.match(css, /\.status-line\{display:grid;justify-items:start/);
+});
+
+test('child steps readable grid and banner alignment in both themes', () => {
+  assert.match(css, /html\[data-age-mode="child"\]\{--warm-tile:#3b3126;--warm-tile-ink:#fff7e8\}/);
+  assert.match(css, /--warm-tile:#ffe3ae;--warm-tile-ink:#3d2c1a/);
+  assert.match(css, /\.child-progress-steps\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.child-progress-steps li:last-child\{grid-column:1\/-1\}/);
+  assert.match(css, /\.alert-banner\{display:grid;grid-template-columns:44px minmax\(0,1fr\);align-items:start/);
+  assert.match(css, /\.example-settings-banner \.lead-heading\{color:inherit\}/);
 });
 
 test('professional principles: spacing, padding, hierarchy, touch', () => {
