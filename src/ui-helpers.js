@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.62.0',
+    summary:
+      'Polish pass on every page: text no longer sits right against the left edge of cards on Sync, Insights, Log, Data and Settings. Every card, nested panel, stat tile, table, chart and log row now has the same comfortable padding inside its rounded corners, headings and buttons line up consistently, and link rows use the warm app colour instead of stray blue. Checked in light and dark, narrow phones, child mode and extra-large text. Dose maths unchanged.'
+  },
+  {
     version: '4.61.3',
     summary:
       'Quick carbs are smaller and tighter on Calc — three compact boxes across instead of big two-column buttons, so they take much less room. They stay fully customisable in Settings, tap targets stay at least 44px, and child mode and extra-large text keep bigger two-across boxes. Dose maths unchanged.'

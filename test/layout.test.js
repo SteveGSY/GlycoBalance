@@ -261,3 +261,12 @@ test('compact quick carbs, customisable kept (v4.61.3)', () => {
   assert.match(ui, /state\.quickCarbs\.filter/);
   assert.match(html, /id="quickCarbsEditor"/);
 });
+
+test('polish pass: consistent card padding every page (v4.62.0)', () => {
+  const v = css.slice(css.indexOf('v4.62.0 polish pass'));
+  assert.match(v, /\.card \{ padding: 18px; margin-bottom: 14px; \}/);
+  assert.match(v, /#view-log \.card \{ padding: 18px; \}/);
+  assert.match(v, /\.stat, \.slot-box, \.sync-setting-change \{ padding: 12px 14px; \}/);
+  assert.match(v, /#view-log \.log-item \{ padding: 14px 12px; \}/);
+  assert.match(v, /html\[data-age-mode="child"\] \.card \{ padding: 20px; \}/);
+});

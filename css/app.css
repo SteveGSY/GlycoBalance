@@ -4607,3 +4607,107 @@ html[data-text-size="extra-large"] .quick-carbs .chip { min-height: 52px; font-s
 @media (max-width: 380px) {
   .quick-carbs .chip { font-size: 0.78rem; padding-inline: 3px; }
 }
+
+/* v4.62.0 polish pass (Stephen): text was right against the left edge
+   on Sync/Insights/Log dark. Root cause: the v4.53 editorial layer set
+   .card padding 18px 0 and warmer cards restored padding on Calc only.
+   One consistent inset everywhere: every card, nested panel, stat,
+   slot, table, chart and log row breathes inside its rounded corners. */
+.card { padding: 18px; margin-bottom: 14px; }
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+.card .card { padding: 14px 16px; margin-bottom: 12px; }
+#view-log .card { padding: 18px; }
+.empty-card { padding: 10px 6px 6px; }
+.stat, .slot-box, .sync-setting-change { padding: 12px 14px; }
+.data-stat { padding: 12px 14px; }
+.accuracy-list li { padding: 12px 14px; }
+#view-log .log-item { padding: 14px 12px; }
+.insights-table th:first-child, .insights-table td:first-child { padding-left: 6px; }
+.insights-table th:last-child, .insights-table td:last-child { padding-right: 6px; }
+.card-title { margin-bottom: 10px; line-height: 1.25; }
+.card h3 { margin: 16px 0 6px; }
+.card p { line-height: 1.55; }
+/* Charts/examples sit inset, never flush to card edges. */
+.data-chart, .insights-chart, .example-chart { margin-inline: 2px; }
+.card svg { max-width: 100%; }
+/* Full-width buttons inside cards keep clear of the edges and centre. */
+.card .btn-primary, .card .btn-secondary, .card .btn-danger {
+  display: block; width: 100%; margin-inline: auto; text-align: center;
+}
+.card .btn-mini { text-align: center; }
+/* Privacy/link rows: warm, not stray blue. */
+.card a { color: var(--accent); text-underline-offset: 3px; }
+@media (max-width: 380px) {
+  .card { padding: 16px 14px; }
+  .card .card { padding: 12px; }
+}
+html[data-age-mode="child"] .card { padding: 20px; }
+html[data-text-size="extra-large"] .card { padding: 18px 16px; }
+/* v4.62.0 colour tone-down (Stephen): yellow/brown was horrible.
+   Dark = warm charcoal with only a whisper of peach/mint/lavender,
+   never mustard/brown. Light = soft cream, barely-there peach. */
+:root {
+  --card-peach: linear-gradient(145deg, #262a2e, #22262b);
+  --card-mint: linear-gradient(145deg, #202b28, #1f2725);
+  --card-lavender: linear-gradient(145deg, #262631, #22222c);
+  --card-warm: linear-gradient(145deg, #24282d, #212529);
+  --card-warm-border: rgba(255, 255, 255, 0.10);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --card-peach: linear-gradient(145deg, #fff3e8, #fffaf3);
+    --card-mint: linear-gradient(145deg, #e9f7ef, #f7fdf9);
+    --card-lavender: linear-gradient(145deg, #f1eefb, #fbf9ff);
+    --card-warm: linear-gradient(145deg, #fffdf9, #fdf6ec);
+    --card-warm-border: rgba(120, 100, 80, 0.16);
+  }
+}
+:root[data-theme="light"] {
+  --card-peach: linear-gradient(145deg, #fff3e8, #fffaf3);
+  --card-mint: linear-gradient(145deg, #e9f7ef, #f7fdf9);
+  --card-lavender: linear-gradient(145deg, #f1eefb, #fbf9ff);
+  --card-warm: linear-gradient(145deg, #fffdf9, #fdf6ec);
+  --card-warm-border: rgba(120, 100, 80, 0.16);
+}
+.card { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08); }
+/* v4.62.0 no bright yellow (Stephen): soft amber/peach surfaces only,
+   safety contrast kept (dark ink on pale peach, pale ink on deep amber). */
+:root { --amber: #e0a458; --warn: #e0a458; }
+:root[data-theme="light"] { --amber: #9a5a12; --warn: #9a5a12; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --amber: #9a5a12; --warn: #9a5a12; }
+}
+.example-settings-banner { background: #fdeedd; color: #3d2410; border-color: #c98a4b; }
+.example-settings-actions .btn-mini { background: #fffaf2; color: #3d2410; border-color: #c98a4b; }
+.example-tag { color: #7a4510; background: #fdeedd; border-color: #d9a05f; }
+.safety-note { background: #fdf0e2; border-color: #d9a05f; color: #3d2c1a; }
+:root[data-theme="dark"] .safety-note,
+:root:not([data-theme="light"]) .safety-note {
+  background: #2e2418; border-color: #a97c46; color: #f3e3cb;
+}
+.dot-serious-panel.is-amber { background: #fdeedd; border-color: #c98a4b; color: #3d2410; }
+:root[data-theme="dark"] .dot-serious-panel.is-amber { background: #2e2418; color: #f3e3cb; }
+.pip-antenna-bobble { fill: #e8b06a; }
+/* Contrast audit: body/muted text AA on cream and charcoal;
+   disabled clearly inactive but still readable, reason text nearby. */
+button:disabled, .btn-primary:disabled, .btn-secondary:disabled,
+.btn-mini:disabled, input:disabled, select:disabled, textarea:disabled {
+  opacity: 0.62; cursor: not-allowed;
+}
+/* v4.62.0 visual-check fixes: opaque nav (no translucent bleed),
+   selected pill contained, tidy header, Settings rows left-aligned. */
+.bottom-nav, .nav-wrap, nav { background: var(--surface-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.nav-inner { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 4px; }
+.nav-btn { border-radius: 16px; overflow: hidden; }
+.nav-btn[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--card-warm-border); }
+.app-header { border-bottom: none; }
+.balance-line { opacity: 0.85; }
+.settings-menu-row { justify-content: flex-start; text-align: left; }
+.settings-menu-row .settings-menu-title,
+.settings-menu-row .settings-menu-summary { text-align: left; justify-content: flex-start; }
+.settings-menu-group .settings-menu-row:nth-child(n) { background: var(--card-warm); }
+.log-dose-btn.is-disabled, .log-dose-btn[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--mint) 28%, var(--surface-solid));
+  color: var(--text-secondary); border: 1px dashed var(--border-strong);
+}
