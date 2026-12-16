@@ -63,9 +63,7 @@ test('DOM smoke: existing cloud/settings/log state survives init', () => {
   assert.equal(result.dexcomPanel.passwordValue, '');
   assert.match(result.dexcomPanel.status, /Logged in and syncing as smoke@example\.com/);
   assert.match(result.dexcomPanel.connectedStatus, /Connected as smoke@example\.com/);
-  assert.equal(result.dexcomPinGate.open, true);
-  assert.match(result.dexcomPinGate.title, /Set a PIN first/);
-  assert.match(result.dexcomPinGate.confirmTitle, /Confirm with PIN/);
+  assert.equal(result.dexcomPinGate.open, false); // adult phone: no PIN unless opted in
   assert.equal(result.dexcomChange.connectedHidden, true);
   assert.equal(result.dexcomChange.loginFormHidden, false);
   assert.equal(result.dexcomChange.accountValue, 'smoke@example.com');
@@ -157,14 +155,16 @@ test('DOM smoke: Settings home menu, search, section back, adult Pip, PIN before
   assert.match(child.settingsMenu.pinBody, /Clearing all Pipsteady data/);
 });
 
-test('DOM smoke: PIN delete works for hypo, dose, ketone entries (adult + child)', () => {
+test('DOM smoke: delete works adult no PIN, child with keypad PIN', () => {
   for (const scenario of ['logdelete', 'logdelete-child']) {
     const r = runSmoke(scenario).logDelete;
     assert.equal(r.ageMode, scenario.endsWith('child') ? 'child' : 'adult');
-    assert.equal(r.setPinTitle, 'Set a PIN first');
-    assert.equal(r.biometricHiddenWhileSetting, true);
-    assert.equal(r.confirmPinTitle, 'Confirm with PIN');
-    assert.equal(r.biometricHiddenWithoutEnrolment, true);
+    if (scenario.endsWith('child')) {
+      assert.equal(r.setPinTitle, 'Set a PIN first');
+      assert.equal(r.biometricHiddenWhileSetting, true);
+      assert.equal(r.confirmPinTitle, 'Confirm with PIN');
+      assert.equal(r.biometricHiddenWithoutEnrolment, true);
+    }
     assert.equal(r.hypoConfirmTitle, 'Delete this hypo treatment?');
     assert.match(r.hypoConfirmBody, /15g fast carbs/);
     assert.equal(r.hypoDeleted, true);
@@ -172,8 +172,10 @@ test('DOM smoke: PIN delete works for hypo, dose, ketone entries (adult + child)
     assert.equal(r.permanentConfirmTitle, 'Delete this entry permanently?');
     assert.match(r.permanentConfirmBody, /Hypo treatment 15g fast carbs/);
     assert.equal(r.hypoGone, true);
-    assert.match(r.wrongPinError, /Wrong PIN/);
-    assert.equal(r.wrongPinStillOpen, true);
+    if (scenario.endsWith('child')) {
+      assert.match(r.wrongPinError, /Wrong PIN/);
+      assert.equal(r.wrongPinStillOpen, true);
+    }
     assert.equal(r.doseConfirmTitle, 'Delete this dose?');
     assert.equal(r.doseKeptAfterCancel, true);
     assert.equal(r.doseDeleted, true);

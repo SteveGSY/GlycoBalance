@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.79.0',
+    summary:
+      'PINs are now for Child mode only. Parent and adult phones no longer need a PIN for Settings, Sync or deleting, unless adult PIN protection is switched on in Settings. When a PIN is needed, a tidy in-app number keypad replaces the text box, so iPhone password fill should not appear. Dose maths unchanged.'
+  },
+  {
     version: '4.78.0',
     summary:
       'Ketone prompt is calmer over 14 mmol/L: a falling or just-after-eating reading now gets a gentle optional check and does not block logging, with advice to recheck and check ketones if not dropping or still over 14 after about 2 hours. The full check stays when glucose is not dropping, has stayed high, or sick-day mode is on, and feeling unwell always means check now. Dose maths unchanged.'

@@ -209,8 +209,7 @@ test('Dexcom connected UI: persistent checkmark, no credential fields left behin
 
 test('passphrase and PIN fields avoid iOS save-password semantics', () => {
   for (const id of [
-    'passphraseInput', 'passphraseConfirmInput',
-    'pinInput', 'parentPinInput', 'setupPin'
+    'passphraseInput', 'passphraseConfirmInput'
   ]) {
     const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] || '';
     assert.match(tag, /type="text"/, id);

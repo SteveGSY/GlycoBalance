@@ -5371,3 +5371,15 @@ html[data-age-mode="child"] .balance-card #carbsInput,
 html[data-age-mode="child"] .balance-card input[type="number"]{min-height:56px}
 html[data-age-mode="child"] .balance-card .quick-carbs .chip{min-height:52px}
 html[data-age-mode="child"] .balance-card .log-dose-btn{min-height:56px}
+
+/* PIN keypad: no text/password field, so iOS has nothing to autofill. */
+.pin-dialog{width:min(92vw,360px);max-height:92dvh;overflow:auto;padding:20px;border-radius:24px}
+.pin-dialog h2,.pin-dialog p{text-align:center}
+.pin-stage{margin:4px 0 2px!important;font-weight:750;color:var(--text)!important}
+.pin-dots{min-height:34px;display:grid;place-items:center;font-size:1.35rem;letter-spacing:.35em;color:var(--text)}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
+.pin-keypad button{min-height:52px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);font:inherit;font-size:1.15rem;font-weight:750;touch-action:manipulation}
+.pin-keypad button:active{transform:scale(.98)}
+.pin-actions button{min-height:48px}
+.pin-dialog #pinForgotBtn{display:block;margin:10px auto 0}
+.pin-dialog #pinBiometricBtn{width:100%;margin-top:8px}

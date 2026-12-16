@@ -285,7 +285,7 @@ import {
   loadAdultDotEnabled,
   saveAdultDotEnabled
 } from './dot-preference.js';
-import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
+import { FORGOT_PIN_TEXT, adultPinOptedIn, hasPin, pinRequired, setAdultPinOptIn, setPin, validPin, verifyPin } from './parentlock.js';
 import { installId, verifyRecoveryCode } from './recovery.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 import { activeModeIds, clearModeProfiles, effectiveSettings, loadModeLog, loadModeProfiles, modeLogLabel, modeProfileSummary, normalizeModeProfiles, recordModeLog, saveModeLog, saveModeProfiles } from './modes.js';
@@ -325,178 +325,117 @@ function askPinDialog({ title, body, okLabel, mode = 'verify', extendUnlock = tr
     if (!d || typeof d.showModal !== 'function') { resolve(false); return; }
     let currentMode = mode;
     let recoveryKind = null;
-    const showSetMode = (heading, text) => {
-      currentMode = 'set';
-      setText('pinTitle', heading);
-      setText('pinBody', text);
-      setText('pinOk', 'Set PIN');
-      $('pinInput').value = '';
-      $('pinConfirmInput').value = '';
-      $('pinConfirmWrap').hidden = false;
-      $('pinRecovery').hidden = true;
-      $('pinForgotBtn').hidden = true;
-      $('pinBiometricBtn').hidden = true;
+    let entered = '';
+    let firstPin = '';
+    const renderDots = () => {
+      const dots = $('pinDots');
+      dots.textContent = entered ? '●'.repeat(entered.length) : '○ ○ ○ ○';
+      dots.setAttribute('aria-label', entered ? `${entered.length} digits entered` : 'No digits entered');
+      $('pinOk').disabled = entered.length < 4;
+    };
+    const resetEntry = (stage) => {
+      entered = '';
+      setText('pinStage', stage);
       setText('pinError', '');
-      $('pinInput')?.focus();
+      renderDots();
+    };
+    const showSetMode = (heading, text) => {
+      currentMode = 'set'; firstPin = '';
+      setText('pinTitle', heading); setText('pinBody', text); setText('pinOk', 'Continue');
+      $('pinRecovery').hidden = true; $('pinForgotBtn').hidden = true; $('pinBiometricBtn').hidden = true;
+      resetEntry('Choose a PIN (4–8 digits)');
     };
     setText('pinTitle', title || 'Parent PIN');
     setText('pinBody', body || 'Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.');
-    setText('pinOk', okLabel || 'Unlock');
-    $('pinInput').value = '';
-    $('pinConfirmInput').value = '';
-    $('pinConfirmWrap').hidden = mode !== 'set';
-    $('pinRecovery').hidden = true;
-    $('pinRecoverySecretWrap').hidden = true;
-    $('pinRecoveryVerifyBtn').hidden = true;
-    $('pinRecoveryCode').value = '';
-    setText('pinInstallId', installId());
-    setText('pinError', '');
-    setText('pinForgot', '');
-    const bioBtn = $('pinBiometricBtn');
-    if (bioBtn) bioBtn.hidden = mode !== 'verify' || !hasBiometric();
-    const forgotBtn = $('pinForgotBtn');
-    if (forgotBtn) forgotBtn.hidden = mode !== 'verify';
+    setText('pinOk', mode === 'set' ? 'Continue' : (okLabel || 'Unlock'));
+    $('pinRecovery').hidden = true; $('pinRecoverySecretWrap').hidden = true;
+    $('pinRecoveryVerifyBtn').hidden = true; $('pinRecoveryCode').value = '';
+    setText('pinInstallId', installId()); setText('pinForgot', '');
+    const bioBtn = $('pinBiometricBtn'); if (bioBtn) bioBtn.hidden = mode !== 'verify' || !hasBiometric();
+    const forgotBtn = $('pinForgotBtn'); if (forgotBtn) forgotBtn.hidden = mode !== 'verify';
+    resetEntry(mode === 'set' ? 'Choose a PIN (4–8 digits)' : 'Enter PIN');
     const done = (v) => {
-      d.close();
-      for (const id of ['pinOk','pinCancel','pinBiometricBtn','pinForgotBtn','pinVisibilityBtn',
+      entered = ''; firstPin = ''; d.close();
+      for (const id of ['pinOk','pinCancel','pinBiometricBtn','pinForgotBtn',
         'pinRecoverGoogleBtn','pinRecoverPassphraseBtn','pinRecoverDexcomBtn',
-        'pinRecoveryVerifyBtn','pinRecoverCodeBtn']) {
-        const b = $(id); if (b) b.onclick = null;
-      }
+        'pinRecoveryVerifyBtn','pinRecoverCodeBtn']) { const b=$(id); if(b)b.onclick=null; }
+      document.querySelectorAll('[data-pin-key]').forEach((b)=>{b.onclick=null;});
       resolve(v);
     };
+    document.querySelectorAll('[data-pin-key]').forEach((b)=>{ b.onclick=()=>{
+      const key=b.dataset.pinKey;
+      if(key==='clear') entered='';
+      else if(key==='back') entered=entered.slice(0,-1);
+      else if(entered.length<8) entered+=key;
+      setText('pinError',''); renderDots();
+    };});
     if (bioBtn) bioBtn.onclick = async () => {
-      if (await unlockWithBiometric()) {
-        if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
-        done(true);
-      } else setText('pinError', 'Biometric unlock did not work — enter the PIN.');
+      if (await unlockWithBiometric()) { if(extendUnlock)parentUnlockedUntil=Date.now()+5*60*1000; done(true); }
+      else setText('pinError', 'Biometric unlock did not work — enter the PIN.');
     };
     $('pinCancel').onclick = () => done(false);
-    const visBtn = $('pinVisibilityBtn');
-    if (visBtn) {
-      visBtn.setAttribute('aria-pressed', 'false');
-      visBtn.textContent = 'Show PIN';
-      visBtn.onclick = () => {
-        const show = visBtn.getAttribute('aria-pressed') !== 'true';
-        visBtn.setAttribute('aria-pressed', String(show));
-        visBtn.textContent = show ? 'Hide PIN' : 'Show PIN';
-        for (const id of ['pinInput', 'pinConfirmInput']) {
-          const input = $(id);
-          input.classList.toggle('is-visible', show);
-          input.type = show ? 'text'
-            : (globalThis.CSS && CSS.supports('-webkit-text-security: disc') ? 'text' : 'password');
-        }
-      };
-    }
     if (forgotBtn) forgotBtn.onclick = () => {
-      setText('pinForgot', FORGOT_PIN_TEXT);
-      $('pinRecovery').hidden = false;
-      $('pinRecovery')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      setText('pinForgot', FORGOT_PIN_TEXT); $('pinRecovery').hidden=false;
+      $('pinRecovery')?.scrollIntoView({behavior:'smooth',block:'nearest'});
     };
-    const recovered = () => showSetMode(
-      'Set a new PIN',
-      'Grown-up check passed. Choose a new 4–8 digit PIN and type it twice. ' +
-      'Your log and settings are untouched — only the PIN changes.');
-    $('pinRecoverGoogleBtn').onclick = async () => {
-      setText('pinError', 'Opening Google sign-in…');
-      try {
-        cloudToken.clear();
-        await requestGoogleToken({ interactive: true, selectAccount: true });
-        const about = await cloudDrive().getAbout();
-        const email = about && about.emailAddress;
-        if (cloudState.accountHint && email &&
-            email.toLowerCase() !== cloudState.accountHint.toLowerCase()) {
-          setText('pinError', `That Google account (${email}) is not the family sync account (${cloudState.accountHint}). Sign in with the family account, or use another check below.`);
-          return;
-        }
-        if (email) captureAccountHint();
+    const recovered=()=>showSetMode('Set a new PIN','Grown-up check passed. Choose a new PIN, then enter it again. Your log and settings are untouched.');
+    $('pinRecoverGoogleBtn').onclick=async()=>{
+      setText('pinError','Opening Google sign-in…');
+      try{ cloudToken.clear(); await requestGoogleToken({interactive:true,selectAccount:true});
+        const about=await cloudDrive().getAbout(); const email=about&&about.emailAddress;
+        if(cloudState.accountHint&&email&&email.toLowerCase()!==cloudState.accountHint.toLowerCase()){
+          setText('pinError',`That Google account (${email}) is not the family sync account (${cloudState.accountHint}). Sign in with the family account, or use another check below.`);return;}
+        if(email)captureAccountHint(); recovered();
+      }catch{setText('pinError','Google sign-in did not finish, so the PIN was not reset. Try again, or use another check below.');}
+    };
+    const askSecret=(kind,label)=>{recoveryKind=kind;setText('pinRecoverySecretLabel',label);$('pinRecoverySecret').value='';$('pinRecoverySecretWrap').hidden=false;$('pinRecoveryVerifyBtn').hidden=false;$('pinRecoverySecret')?.focus();};
+    $('pinRecoverPassphraseBtn').onclick=()=>{
+      if(!cloudState.enabled||!cloudState.familySalt||!cloudState.masterKey){setText('pinError','Family cloud sync is not set up on this phone, so there is no family passphrase to check. Use Google sign-in or a recovery code.');return;}
+      askSecret('passphrase','Family passphrase');};
+    $('pinRecoverDexcomBtn').onclick=()=>{
+      if(!dexcomLogin){setText('pinError','Dexcom is not connected on this phone, so there is no Dexcom password to check. Use Google sign-in or a recovery code.');return;}
+      askSecret('dexcom','Dexcom password');};
+    $('pinRecoveryVerifyBtn').onclick=async()=>{
+      const secret=$('pinRecoverySecret').value;
+      if(!secret){setText('pinError','Type it first, then tap Check.');return;}
+      setText('pinError','Checking…');
+      try{
+        if(recoveryKind==='passphrase'){
+          const master=await deriveMasterSecret(secret,cloudState.familySalt);
+          if(b64urlEncode(master)!==cloudState.masterKey){setText('pinError','That family passphrase did not match. Check it and try again, or use Google sign-in.');return;}
+        }else await fetchLatestGlucose({...dexcomLogin,password:secret});
         recovered();
-      } catch {
-        setText('pinError', 'Google sign-in did not finish, so the PIN was not reset. Try again, or use another check below.');
-      }
+      }catch{setText('pinError',recoveryKind==='dexcom'?'Dexcom did not accept that password (or there is no connection). Check it and try again, or use Google sign-in.':'That check did not work. Try again, or use Google sign-in.');}
     };
-    const askSecret = (kind, label) => {
-      recoveryKind = kind;
-      setText('pinRecoverySecretLabel', label);
-      $('pinRecoverySecret').value = '';
-      $('pinRecoverySecretWrap').hidden = false;
-      $('pinRecoveryVerifyBtn').hidden = false;
-      $('pinRecoverySecret')?.focus();
+    $('pinRecoverCodeBtn').onclick=async()=>{
+      const result=await verifyRecoveryCode($('pinRecoveryCode').value,{purpose:'pin-reset'});
+      if(result.ok)recovered();else setText('pinError',result.error);
     };
-    $('pinRecoverPassphraseBtn').onclick = () => {
-      if (!cloudState.enabled || !cloudState.familySalt || !cloudState.masterKey) {
-        setText('pinError', 'Family cloud sync is not set up on this phone, so there is no family passphrase to check. Use Google sign-in or a recovery code.');
+    $('pinOk').onclick=async()=>{
+      const pin=entered;
+      if(currentMode==='set'){
+        if(!validPin(pin)){setText('pinError','PIN must be 4–8 digits.');return;}
+        if(!firstPin){firstPin=pin;setText('pinOk','Set PIN');resetEntry('Enter the same PIN again');return;}
+        if(pin!==firstPin){firstPin='';setText('pinOk','Continue');resetEntry('Choose a PIN (4–8 digits)');setText('pinError','The two PINs did not match. Nothing was saved — start again.');return;}
+        if(await setPin(pin))done(true);else setText('pinError','This phone could not save the PIN — try again.');
         return;
       }
-      askSecret('passphrase', 'Family passphrase');
-    };
-    $('pinRecoverDexcomBtn').onclick = () => {
-      if (!dexcomLogin) {
-        setText('pinError', 'Dexcom is not connected on this phone, so there is no Dexcom password to check. Use Google sign-in or a recovery code.');
-        return;
-      }
-      askSecret('dexcom', 'Dexcom password');
-    };
-    $('pinRecoveryVerifyBtn').onclick = async () => {
-      const secret = $('pinRecoverySecret').value;
-      if (!secret) { setText('pinError', 'Type it first, then tap Check.'); return; }
-      setText('pinError', 'Checking…');
-      try {
-        if (recoveryKind === 'passphrase') {
-          const master = await deriveMasterSecret(secret, cloudState.familySalt);
-          if (b64urlEncode(master) !== cloudState.masterKey) {
-            setText('pinError', 'That family passphrase did not match. Check it and try again, or use Google sign-in.');
-            return;
-          }
-        } else {
-          await fetchLatestGlucose({ ...dexcomLogin, password: secret });
-        }
-        recovered();
-      } catch {
-        setText('pinError', recoveryKind === 'dexcom'
-          ? 'Dexcom did not accept that password (or there is no connection). Check it and try again, or use Google sign-in.'
-          : 'That check did not work. Try again, or use Google sign-in.');
-      }
-    };
-    $('pinRecoverCodeBtn').onclick = async () => {
-      const result = await verifyRecoveryCode($('pinRecoveryCode').value, { purpose: 'pin-reset' });
-      if (result.ok) recovered();
-      else setText('pinError', result.error);
-    };
-    $('pinOk').onclick = async () => {
-      const pin = $('pinInput').value;
-      if (currentMode === 'set') {
-        if (!validPin(pin)) { setText('pinError', 'PIN must be 4–8 digits.'); return; }
-        if (pin !== $('pinConfirmInput').value) {
-          setText('pinError', 'The two PINs do not match — type the same PIN twice. Nothing was saved.');
-          return;
-        }
-        if (await setPin(pin)) done(true);
-        else setText('pinError', 'This phone could not save the PIN — try again.');
-        return;
-      }
-      if (await verifyPin(pin)) {
-        if (extendUnlock) parentUnlockedUntil = Date.now() + 5 * 60 * 1000;
-        done(true);
-      } else {
-        setText('pinError', 'Wrong PIN — try again, or tap Forgot PIN? below. Nothing is lost.');
-      }
+      if(await verifyPin(pin)){if(extendUnlock)parentUnlockedUntil=Date.now()+5*60*1000;done(true);}
+      else{entered='';renderDots();setText('pinError','Wrong PIN — try again, or tap Forgot PIN? below. Nothing is lost.');}
     };
     d.showModal();
-    $('pinInput')?.focus();
   });
 }
-function askParentPin() {
-  return askPinDialog({});
-}
+function askParentPin() { return askPinDialog({}); }
 /**
- * Fresh PIN/biometric before EVERY destructive action, adult and
- * child. The 5-minute Settings unlock never counts here. If no PIN
+ * Fresh PIN/biometric before destructive actions in Child mode, and
+ * on adult phones only when opted in. The 5-minute unlock never counts. If no PIN
  * exists yet, one must be set first (then re-entered to prove it is
  * remembered) before anything can be deleted, cleared, reset,
  * disconnected, forgotten or overwritten by a backup import.
  */
 async function requireDestructivePin(actionLabel) {
+  if (!pinRequired(ageMode)) return true;
   const action = actionLabel || 'This destructive action';
   if (!hasPin()) {
     const set = await askPinDialog({
@@ -873,7 +812,7 @@ function renderAgeSettings(){ renderGrownupContactSettings();
   const voiceToggle=$('dotVoiceToggle'); if(voiceToggle) voiceToggle.checked=dotVoiceEnabled;
   renderNotificationSettings(); const d=$('ageDob'); if(d) d.value=agePrefs.dob||''; const k=$('keepSimpleToggle'); if(k) k.checked=agePrefs.keepSimple;
   const age=ageYears(agePrefs.dob); setText('ageDobNote', age===null?'':`Age ${age}.`);
-  setText('parentPinStatus', hasPin()?'Parent PIN is set. Settings and Sync ask for it in Child mode.':'No parent PIN set yet.');
+  const adultOpt=$('adultPinOptInToggle'); if(adultOpt) adultOpt.checked=adultPinOptedIn(); setText('parentPinStatus', hasPin()?(ageMode==='child'?'Parent PIN is set for Child mode.':adultPinOptedIn()?'PIN is set and adult delete protection is on.':'PIN is saved for Child mode. This adult phone will not ask for it.'):'No PIN set. Parent and adult phones do not need one.');
   biometricAvailable().then((available)=>{ const b=$('parentBiometricBtn'); const n=$('parentBiometricNote');
     if(b){ b.hidden=!available; b.textContent=hasBiometric()?'Biometric unlock is on — tap to set up again':'Use Face ID / fingerprint to unlock'; }
     if(n) n.hidden=!available; }).catch(()=>{}); }
@@ -8015,7 +7954,7 @@ async function clearAll() {
     localStorage.removeItem('glycobalance_settings_confirmed');
     localStorage.removeItem('glycobalance_text_size');
     localStorage.removeItem('glycobalance_age_mode');
-    localStorage.removeItem('glycobalance_parent_pin_v1');
+    localStorage.removeItem('glycobalance_parent_pin_v1'); localStorage.removeItem('glycobalance_adult_pin_opt_in_v1');
     localStorage.removeItem('glycobalance_theme');
     clearGrownupContact();
     grownupContact = null;
@@ -8290,7 +8229,7 @@ function bindSettings() {
   $('keepSimpleToggle')?.addEventListener('change',(e)=>{agePrefs.keepSimple=e.target.checked;agePrefs=saveAgePrefs(agePrefs);toast(e.target.checked?'Simple wording will stay at any age':'Age offers turned back on');});
   $('parentBiometricBtn')?.addEventListener('click', async ()=>{
     if(!hasPin()){toast('Set a parent PIN first — biometric is an extra, PIN is the fallback','error');return;}
-    if(Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
+    if(pinRequired(ageMode) && Date.now()>parentUnlockedUntil && !(await askParentPin())) return;
     if(await enrolBiometric()){parentUnlockedUntil=Date.now()+5*60*1000;renderAgeSettings();toast('Biometric unlock is on');}
     else toast('Biometric setup did not finish — parent PIN still works','error');
   });
@@ -8338,12 +8277,22 @@ function bindSettings() {
     recalculate();
     toast('Grown-up contact removed');
   });
+  $('adultPinOptInToggle')?.addEventListener('change', async (e)=>{
+    if(e.target.checked && !hasPin()){
+      const set=await askPinDialog({title:'Set a PIN',body:'This PIN will be asked before deleting or clearing on this adult phone.',mode:'set',extendUnlock:false});
+      if(!set){e.target.checked=false;return;}
+    }
+    setAdultPinOptIn(e.target.checked); renderAgeSettings();
+    toast(e.target.checked?'Adult PIN protection on':'Adult PIN protection off — no PIN needed on this phone');
+  });
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
-    const pin=$('parentPinInput').value;
-    if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
-    if(pin!==($('parentPinConfirmInput')?.value||'')){toast('The two PINs do not match — type the same PIN twice. Nothing was saved.','error');return;}
-    if(hasPin() && !(await requireDestructivePin('Changing the PIN'))) return;
-    if(await setPin(pin)){parentUnlockedUntil=Date.now()+5*60*1000;$('parentPinInput').value='';if($('parentPinConfirmInput'))$('parentPinConfirmInput').value='';renderAgeSettings();toast('Parent PIN set');}
+    if(hasPin() && pinRequired(ageMode) && !(await requireDestructivePin('Changing the PIN'))) return;
+    const set=await askPinDialog({title:hasPin()?'Change PIN':'Set PIN',body:ageMode==='child'?'This locks Settings and Sync in Child mode.':'Only needed for Child mode, or adult delete protection if switched on.',mode:'set',extendUnlock:false});
+    if(set){parentUnlockedUntil=Date.now()+5*60*1000;renderAgeSettings();toast('PIN set');}
+  });
+  $('setupPinBtn')?.addEventListener('click', async ()=>{
+    const set=await askPinDialog({title:'Set parent PIN',body:'This locks Settings and Sync in Child mode. Parent and adult phones do not need a PIN.',mode:'set',extendUnlock:false});
+    if(set) setText('setupPinStatus','Parent PIN set for Child mode.');
   });
   document.querySelectorAll('[data-theme-pref]').forEach((btn) => {
     btn.addEventListener('click', () => setThemePref(btn.dataset.themePref));
@@ -8696,8 +8645,6 @@ function finishSetup() {
   agePrefs.dob=$('setupDob')?.value||null; agePrefs=saveAgePrefs(agePrefs);
   settings.roundStep=num($('setupDevice')?.value) ?? settings.roundStep;
   settings.roundingRule=setupAge==='child'?'down':'nearest';
-  const setupPin=$('setupPin')?.value||'';
-  if(setupPin && validPin(setupPin)) setPin(setupPin);
   setShareChoice(setupShareMode() === 'phone' ? 'phone' : setupShareMode());
   markDisclaimerAcknowledged();
   saveSettingsConfirmed();

@@ -96,9 +96,10 @@ test('PIN unlock asks once, setting asks twice, hidden means hidden', () => {
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.match(css, /\[hidden\] \{ display: none !important; \}/);
-  assert.match(html, /id="pinConfirmWrap" hidden/);
-  assert.match(ui, /\$\('pinConfirmWrap'\)\.hidden = mode !== 'set'/);
-  assert.match(html, /id="parentPinConfirmInput"/);
+  assert.match(html, /id="pinKeypad"/);
+  assert.doesNotMatch(html, /id="pinInput"|id="parentPinInput"|id="setupPin"/);
+  assert.match(ui, /Enter the same PIN again/);
+  assert.match(html, /id="adultPinOptInToggle"/);
   assert.match(html, /id="setTargetLow"/);
   assert.match(html, /id="setTargetHigh"/);
 });

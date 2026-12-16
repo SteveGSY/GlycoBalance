@@ -61,20 +61,20 @@ test('recovery code: works once, bound to install, purpose and expiry', async ()
   assert.equal(r5.ok, false);
 });
 
-test('PIN setup confirms twice, Show PIN, recovery preserves data', () => {
+test('PIN keypad confirms twice, no password field, recovery preserves data', () => {
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /id="pinConfirmInput"/);
-  assert.match(html, /Type the PIN again to confirm/);
-  assert.match(html, /id="pinVisibilityBtn"[^>]*>Show PIN</);
+  assert.match(html, /id="pinKeypad"/);
+  assert.doesNotMatch(html, /id="pinInput"|id="pinConfirmInput"/);
+  assert.match(ui, /Enter the same PIN again/);
   assert.match(html, /Reset with Google sign-in/);
   assert.match(html, /Reset with family passphrase/);
   assert.match(html, /Reset with Dexcom password/);
   assert.match(html, /id="pinInstallId"/);
   assert.match(html, /id="syncInstallId"/);
-  assert.match(ui, /The two PINs do not match/);
-  assert.match(ui, /Your log and settings are untouched — only the PIN changes/);
-  assert.match(ui, /verifyRecoveryCode\(\$\('pinRecoveryCode'\)\.value, \{ purpose: 'pin-reset' \}\)/);
+  assert.match(ui, /The two PINs did not match/);
+  assert.match(ui, /Your log and settings are untouched/);
+  assert.match(ui, /verifyRecoveryCode\(\$\('pinRecoveryCode'\)\.value,\{purpose:'pin-reset'\}\)/);
   assert.match(ui, /purpose: 'passphrase-reset'/);
   assert.match(ui, /resetFamilySync\(\{ override: true \}\)/);
   // Private key must never ship in the app.
@@ -82,4 +82,16 @@ test('PIN setup confirms twice, Show PIN, recovery preserves data', () => {
   const recovery = readFileSync(new URL('../src/recovery.js', import.meta.url), 'utf8');
   assert.match(recovery, /RECOVERY_PUBLIC_KEY_JWK/);
   assert.doesNotMatch(recovery, /"d":/);
+});
+
+test('PIN required only child or adult opt-in', async () => {
+  const { pinRequired, setAdultPinOptIn } = await import('../src/parentlock.js');
+  const store = new Map();
+  const storage = { getItem:(k)=>store.get(k)??null, setItem:(k,v)=>store.set(k,v), removeItem:(k)=>store.delete(k) };
+  assert.equal(pinRequired('adult', storage), false);
+  assert.equal(pinRequired('child', storage), true);
+  setAdultPinOptIn(true, storage);
+  assert.equal(pinRequired('adult', storage), true);
+  setAdultPinOptIn(false, storage);
+  assert.equal(pinRequired('adult', storage), false);
 });

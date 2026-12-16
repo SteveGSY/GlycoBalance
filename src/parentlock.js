@@ -6,6 +6,7 @@
  * the PIN record is replaced — log and settings are preserved.
  */
 export const PIN_KEY = 'glycobalance_parent_pin_v1';
+export const ADULT_PIN_OPT_IN_KEY = 'glycobalance_adult_pin_opt_in_v1';
 
 export function validPin(pin) {
   return typeof pin === 'string' && /^\d{4,8}$/.test(pin);
@@ -60,3 +61,14 @@ export const FORGOT_PIN_TEXT =
   'Dexcom password, then set a new PIN. Your log and settings stay ' +
   'exactly as they are — only the PIN changes. There is no secret ' +
   'back door: each route checks a grown-up account or secret.';
+
+export function adultPinOptedIn(storage = globalThis.localStorage) {
+  try { return storage?.getItem(ADULT_PIN_OPT_IN_KEY) === '1'; } catch { return false; }
+}
+export function setAdultPinOptIn(on, storage = globalThis.localStorage) {
+  try { on ? storage.setItem(ADULT_PIN_OPT_IN_KEY, '1') : storage.removeItem(ADULT_PIN_OPT_IN_KEY); return true; }
+  catch { return false; }
+}
+export function pinRequired(ageMode, storage = globalThis.localStorage) {
+  return ageMode === 'child' || adultPinOptedIn(storage);
+}

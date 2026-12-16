@@ -153,10 +153,12 @@ if (scenario === 'logdelete' || scenario === 'logdelete-child') {
   const button = (label) => [...doc.querySelectorAll('#historyList button')]
     .find((b) => (b.getAttribute('aria-label') || '').includes(label));
   const enterPin = async (pin) => {
-    doc.getElementById('pinInput').value = pin;
-    doc.getElementById('pinConfirmInput').value = pin;
-    doc.getElementById('pinOk').click();
-    await wait(120);
+    if (!doc.getElementById('pinDialog').open) return;
+    const tapPin = () => { for (const digit of pin) doc.querySelector(`[data-pin-key="${digit}"]`).click(); };
+    tapPin(); doc.getElementById('pinOk').click(); await wait(60);
+    if (doc.getElementById('pinDialog').open && /same PIN again/.test(doc.getElementById('pinStage').textContent)) {
+      tapPin(); doc.getElementById('pinOk').click(); await wait(60);
+    }
   };
   doc.getElementById('tab-log').click(); await wait();
   result.logDelete = { ageMode: doc.documentElement.dataset.ageMode, initial: doc.getElementById('historyList').textContent };
@@ -252,13 +254,7 @@ if (scenario === 'existing') {
     open: doc.getElementById('pinDialog')?.open,
     title: doc.getElementById('pinTitle')?.textContent
   };
-  doc.getElementById('pinInput').value = '1234';
-  doc.getElementById('pinConfirmInput').value = '1234';
-  doc.getElementById('pinOk').click();
-  await new Promise((resolve) => setTimeout(resolve, 30));
   result.dexcomPinGate.confirmTitle = doc.getElementById('pinTitle')?.textContent;
-  doc.getElementById('pinInput').value = '1234';
-  doc.getElementById('pinOk').click();
   await new Promise((resolve) => setTimeout(resolve, 30));
   result.dexcomChange = {
     connectedHidden: doc.getElementById('dexcomConnectedPanel')?.hidden,

@@ -37,7 +37,7 @@ Plain and simple: your family's health data belongs to your family.
 - **No tracking, no adverts, no selling.** Nothing about users is
   collected, profiled or sold.
 - **You can delete it.** Disconnect sync, unshare or delete the
-  Drive files, or clear all data in Settings (adult PIN first).
+  Drive files, or clear all data in Settings (PIN in Child mode; adult phones only if opted in).
 
 UK GDPR in plain English (not legal advice): with no server or
 account, Stephen does not receive or see user health data; families
@@ -104,9 +104,10 @@ to be excluded.
   home menu with grouped rows, current-value summaries, search and
   section screens (Frequent top, Delete data bottom); Pip can be
   switched on in Adult mode (default off, child always on, per phone);
-  every delete/clear/reset/disconnect/forget/backup-import needs a
-  fresh PIN or biometric check first (set a PIN first if none), then a
-  plain consequence confirm.
+  delete/clear/reset/disconnect/forget/backup-import needs a fresh
+  PIN or biometric check in Child mode; parent/adult phones need no
+  PIN unless adult PIN protection is switched on. A plain consequence
+  confirm still follows.
 - Warmer, less-medical look (v4.56.0): sunrise paper / warm dark,
   time-of-day greeting with the meal being balanced, rounder cards,
   pill Log dose and Calc meal tiles. Meal icons are chosen in

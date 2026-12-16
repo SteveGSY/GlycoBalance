@@ -274,7 +274,7 @@ test('polish pass: consistent card padding every page (v4.62.0)', () => {
 test('PIN fields are masked non-credentials; pages clear bottom menu', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
-  for (const id of ['pinInput','pinConfirmInput','parentPinInput','parentPinConfirmInput','setupPin','passphraseInput','passphraseConfirmInput']) {
+  for (const id of ['passphraseInput','passphraseConfirmInput']) {
     const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] || '';
     assert.match(tag, /type="text"/, id);
     assert.match(tag, /masked-secret/, id);
