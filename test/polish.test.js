@@ -76,3 +76,19 @@ test('polish: no inline styles left in the markup', () => {
   assert.match(css, /\.note-text \{/);
   assert.match(css, /\.grid-2 > \.btn-secondary, \.grid-2 > \.btn-primary \{ margin-top: 0;/);
 });
+
+test('header clock beside tagline and status bubbles aligned rows', () => {
+  assert.match(html, /brand-tagline-row[\s\S]*?Steady days together[\s\S]*?id="liveClock"[\s\S]*?class="status-line"/);
+  assert.doesNotMatch(html, /class="status-line">\s*<span id="liveClock"/);
+  assert.match(css, /#liveClock\{font-size:1\.05rem;font-weight:800/);
+  assert.match(css, /\.status-line\{display:grid;justify-items:start/);
+});
+
+test('professional principles: spacing, padding, hierarchy, touch', () => {
+  assert.match(css, /\.container\{padding-left:20px;padding-right:20px\}/);
+  assert.match(css, /@media\(max-width:430px\)\{\.container\{padding-left:16px/);
+  assert.match(css, /\.card\{padding:20px;margin-bottom:16px;box-shadow:0 1px 2px/);
+  assert.match(css, /\.card-title\{font-weight:700/);
+  assert.match(css, /\.btn-primary,\.btn-secondary\{min-height:48px;font-weight:650\}/);
+  assert.match(css, /\.btn-mini,\.chip,\.seg-btn\{min-height:44px\}/);
+});

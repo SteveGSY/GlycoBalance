@@ -66,9 +66,11 @@
           <span class="badge-uk">mmol/L</span>
         </h1>
         <div class="balance-line" aria-hidden="true"><span class="balance-line-dot"></span></div>
-        <p class="brand-tagline">Steady days together</p>
+        <div class="brand-tagline-row">
+          <p class="brand-tagline">Steady days together</p>
+          <span id="liveClock" aria-label="Current time">--:--</span>
+        </div>
         <div class="status-line">
-          <span id="liveClock">--:--</span>
           <button type="button" class="local-pill family-sync-pill" id="familySyncPill" aria-label="Family sync status. Open the Sync tab.">
             <span class="local-dot" id="familySyncDot"></span>
             <span id="familySyncText">This phone only · family sync off</span>
@@ -430,7 +432,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.62.2. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.62.2</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.62.3. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.62.3</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -1223,7 +1225,7 @@
         <div class="disclaimer-text js-disclaimer-text"></div>
         <p class="share-note" id="disclaimerAckStatus" role="status"></p>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.62.2</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.62.3</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Dexcom, Google, WhatsApp and Glooko are trademarks of their respective owners. Not an NHS app.</p>
         <p class="share-note">© 2026 Stephen Vaudin. All rights reserved.</p>
@@ -1232,7 +1234,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.62.2</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.62.3</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>

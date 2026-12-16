@@ -580,6 +580,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.62.3',
+    summary:
+      'Header tidy-up: the clock now sits bigger beside Steady days together instead of squeezing in before the sync bubble, and the family sync and update bubbles stack in tidy left-aligned rows. Dose maths unchanged.'
+  },
+  {
     version: '4.62.2',
     summary:
       'First setup and reinstall setup now put Restore from family sync / share in a prominent card at the very top, before the setup questions, so it cannot be missed by scrolling. Restoring saved settings still skips ratio setup. Dose maths unchanged.'
