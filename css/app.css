@@ -5311,3 +5311,63 @@ html[data-age-mode="child"] .settings-menu-row{min-height:62px;border-radius:0}
 .insights-heatmap .heat-high,.pattern-key .heat-high{background:#f79009}
 .insights-heatmap .heat-very-high,.pattern-key .heat-very-high{background:#7a5af8}
 .insights-heatmap .heat-none,.pattern-key .heat-none{background:repeating-linear-gradient(45deg,#98a2b3 0 4px,#d0d5dd 4px 8px)}
+
+
+/* v4.77.0 Balance your meal compact (Stephen: card with meal time
+   way too big, desktop and mobile). Same controls, same 44px+
+   touch targets, far less height: tighter padding/gaps, help lines
+   that repeated the buttons removed, slim Auto meal line, compact
+   dose hero. Child mode keeps bigger targets. */
+.balance-card{padding:12px 14px 12px;margin-bottom:12px}
+.balance-card .card-title{font-size:1rem;margin:0 0 8px}
+.balance-card .grid-calc-inputs{gap:10px}
+.balance-card .field{margin:0}
+.balance-card .field label{font-size:.9rem;margin-bottom:4px;min-height:0}
+.balance-card .stepper,.balance-card #carbsInput{min-height:48px}
+.balance-card .stepper-btn{min-height:48px;min-width:48px}
+.balance-card input[type="number"]{min-height:48px;padding:8px 10px;font-size:1.15rem}
+.balance-card .dexcom-row{margin-top:6px;gap:6px}
+.balance-card .dexcom-fetch-btn{min-height:44px;padding:8px 14px;margin:0}
+.balance-card .dexcom-latest{margin:0;font-size:.88rem;line-height:1.3}
+.balance-card .carbs-steppers{gap:5px;margin-top:6px}
+.balance-card .carbs-step-btn{min-height:44px;padding:6px 2px}
+.balance-card .carbs-step-help{display:none}
+.balance-card .quick-carbs-help{margin:8px 0 4px;font-size:.78rem;line-height:1.3}
+.balance-card .quick-carbs{gap:6px}
+.balance-card .quick-carbs .chip{min-height:44px;padding:6px 6px;font-size:.86rem;line-height:1.25}
+.balance-card .auto-meal-line{margin:8px 0 0;padding:5px 8px 5px 12px;gap:8px;font-size:.9rem;line-height:1.3;border-radius:12px}
+.balance-card .auto-meal-line .btn-mini{min-height:44px;padding:6px 12px}
+.balance-card .dose-hero{margin-top:8px;padding:10px 14px 12px}
+.balance-card .dose-hero-head{font-size:.9rem;line-height:1.3}
+.balance-card .dose-hero-centre{padding:4px 0 0;gap:2px}
+.balance-card .dose-hero-label{font-size:.85rem;line-height:1.3}
+.balance-card .dose-hero-value{font-size:clamp(2rem,7vw,2.6rem);line-height:1.1}
+.balance-card .dose-hero-value.is-empty{font-size:clamp(1.5rem,6vw,2rem)}
+.balance-card .dose-entered-title{margin:4px 0 0;font-size:.85rem}
+.balance-card .dose-entered{gap:6px;margin-top:4px}
+.balance-card .dose-entered-chip{min-height:34px;padding:6px 10px;font-size:.88rem;line-height:1.3}
+.balance-card .dose-breakdown{margin-top:6px}
+.balance-card .dose-breakdown-row{padding:4px 0}
+.balance-card .log-dose-btn{min-height:50px;margin-top:8px}
+.balance-card .log-dose-reason{margin:6px 0 0;font-size:.88rem;line-height:1.35}
+@media(min-width:900px){
+ .balance-card{padding:14px 18px 14px}
+ .balance-card .grid-calc-inputs{gap:12px}
+ .balance-card .grid-calc-inputs>.field{padding:10px 14px;border-radius:16px}
+ .balance-card .field label{min-height:0}
+ .balance-card .quick-carbs-help{margin-top:8px}
+ .balance-card .quick-carbs .chip,.balance-card .quick-carbs .chip-clear{min-height:44px;padding:6px 8px}
+ .balance-card .auto-meal-line{margin-top:10px}
+ .balance-card .dose-hero{margin-top:10px;padding:12px 18px}
+ .balance-card .log-dose-btn{min-height:50px;margin-top:10px}
+}
+@media(max-width:380px){
+ .balance-card{padding:10px 12px}
+ .balance-card .auto-meal-line{font-size:.86rem}
+}
+/* Child mode stays big and easy to tap. */
+html[data-age-mode="child"] .balance-card .stepper,
+html[data-age-mode="child"] .balance-card #carbsInput,
+html[data-age-mode="child"] .balance-card input[type="number"]{min-height:56px}
+html[data-age-mode="child"] .balance-card .quick-carbs .chip{min-height:52px}
+html[data-age-mode="child"] .balance-card .log-dose-btn{min-height:56px}

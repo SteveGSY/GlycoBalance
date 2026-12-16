@@ -239,4 +239,8 @@ test('self-level check explains trend plus recent logs, stale gives none', () =>
     history:[{type:'hypo-treatment',timestamp:now-15*60000,carbs:15}],now});
   assert.equal(rising.kind,'rising-after-carbs');
   assert.equal(selfLevelCheck({bg:12,dexcom:{timestamp:now-30*60000,trendLabel:'falling ↓'},iobUnits:2,now}),null);
+  assert.match(falling.text,/not a prediction/);assert.match(falling.text,/diabetes team/);
+  // Slow fall with little insulin on board does not flag; ketone range never flags.
+  assert.equal(selfLevelCheck({bg:12,dexcom:{timestamp:now,trendLabel:'falling slowly ↘'},iobUnits:0.6,now}),null);
+  assert.equal(selfLevelCheck({bg:15,dexcom:{timestamp:now,trendLabel:'falling fast ↓↓'},iobUnits:2,now}),null);
 });

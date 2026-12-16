@@ -435,10 +435,13 @@ export function mealRatioGuidance(readings, carbEvents, { minMeals = 5 } = {}) {
  * carbs are required; stale/unknown trend returns null.
  */
 export function selfLevelCheck({ bg, dexcom, history = [], iobUnits = 0, now = Date.now() } = {}) {
-  if (!Number.isFinite(bg) || !dexcom || !Number.isFinite(dexcom.timestamp)) return null;
-  if (now - dexcom.timestamp > 15 * MINUTE || dexcom.timestamp > now + 5 * MINUTE) return null;
+  if (!Number.isFinite(bg) || bg > 14 || !dexcom || !Number.isFinite(dexcom.timestamp)) return null;
+  // Dexcom readings arrive about every 5 minutes and sensor lag
+  // averages about 4 minutes, so only a fresh trend is used.
+  if (now - dexcom.timestamp > 10 * MINUTE || dexcom.timestamp > now + 5 * MINUTE) return null;
   const trend = String(dexcom.trendLabel || '');
   const falling = /falling/.test(trend), rising = /rising/.test(trend);
+  const slow = /slowly/.test(trend);
   if (!falling && !rising) return null;
   const recent = (Array.isArray(history) ? history : []).filter((h) =>
     h && h.deleted !== true && Number.isFinite(h.timestamp) && h.timestamp <= now);
@@ -447,24 +450,30 @@ export function selfLevelCheck({ bg, dexcom, history = [], iobUnits = 0, now = D
   const recentCarbs = recent.filter((h) => (h.type === 'dose' || h.type === 'hypo-treatment') &&
     Number(h.carbs) >= 10 && now - h.timestamp <= 60 * MINUTE).sort((a,b)=>b.timestamp-a.timestamp)[0];
   const mins = (ts) => Math.max(1, Math.round((now - ts) / MINUTE));
-  if (bg > TARGET_HIGH_MMOL && falling && (iobUnits >= 0.5 || recentDose)) {
+  const caution = ' Trend arrows can change and sensor readings lag behind blood glucose, so this is not a prediction. ' +
+    'Follow your own plan from your diabetes team, recheck in about 15 minutes, and finger-prick if how you feel does not match. ' +
+    'This does not change the calculated dose.';
+  // NHS trend-arrow guidance: rapid falls may keep dropping, so a
+  // correction can stack on insulin still active. A slow fall needs
+  // more insulin on board (or a dose in the last 2 hours) to flag.
+  const doseWithin2h = recentDose && now - recentDose.timestamp <= 2 * 60 * MINUTE;
+  if (bg > TARGET_HIGH_MMOL && falling &&
+      (slow ? (iobUnits >= 1 || doseWithin2h) : (iobUnits >= 0.5 || recentDose))) {
     return { kind: 'falling-with-insulin-active',
       text: `Dexcom is ${trend} and insulin is still active` +
         (iobUnits >= 0.5 ? ` (${iobUnits.toFixed(2)} U on board)` : '') +
         (recentDose ? `; last dose ${Number(recentDose.units).toFixed(2)} U was ${mins(recentDose.timestamp)} minutes ago` : '') +
-        '. Glucose may keep coming down and level out from that insulin. ' +
-        'Check this is not doubling up before giving more. This does not change the calculated dose.' };
+        '. Glucose may keep coming down as that insulin works, so check this is not doubling up (insulin stacking) before giving more.' + caution };
   }
   if (bg < 5.5 && rising && recentCarbs) {
     return { kind: 'rising-after-carbs',
       text: `Dexcom is ${trend} after ${Number(recentCarbs.carbs)} g carbs logged ${mins(recentCarbs.timestamp)} minutes ago. ` +
-        'Glucose may keep rising and level out from those carbs. Check the trend again before dosing. ' +
-        'This does not change the calculated dose.' };
+        'Glucose may keep rising as those carbs are absorbed. Recheck before dosing for it.' + caution };
   }
-  if (bg >= TARGET_LOW_MMOL && bg <= TARGET_HIGH_MMOL && falling && iobUnits >= 1) {
+  if (bg >= TARGET_LOW_MMOL && bg <= TARGET_HIGH_MMOL && falling && !slow && iobUnits >= 1) {
     return { kind: 'in-range-falling-insulin-active',
       text: `Dexcom is ${trend}, glucose is in range, and ${iobUnits.toFixed(2)} U insulin is still active. ` +
-        'It may keep falling from insulin already given. Check before adding more. This does not change the calculated dose.' };
+        'It may keep falling from insulin already given, so check before adding more.' + caution };
   }
   return null;
 }
