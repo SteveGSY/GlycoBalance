@@ -181,12 +181,12 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   ]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
-  assert.match(html, /All day — same ratios all day/);
-  assert.match(html, /Meal times — different ratios through the day/);
+  assert.match(html, /Same all day/);
+  assert.match(html, /Different by meal/);
   assert.match(html, /agreed with your diabetes team/);
-  assert.match(html, /Grey values are examples only/);
-  assert.match(html, /go through each meal one at a time/);
-  assert.match(html, /Already using Pipsteady\?/);
+  assert.match(html, /Grey “example” numbers/);
+  assert.match(html, /Set each meal/);
+  assert.match(html, /Already using Pipsteady\? Restore/);
   assert.match(html, /Restore from family sync \/ share/);
   assert.ok(html.indexOf('id="setupImportBtn"') < html.indexOf('id="setupAgeAdult"'), 'restore/sync must be at top of setup, before setup questions');
   assert.ok(html.indexOf('setup-restore-card') < html.indexOf('setupContextTitle'), 'restore card must precede context/setup form');

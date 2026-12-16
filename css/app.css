@@ -5059,3 +5059,13 @@ html[data-age-mode="child"]{--warm-tile:#d6bd90;--warm-tile-ink:#2a2015}
 .iob-card.is-empty .iob-chart,.iob-card.is-empty .iob-chart-labels{display:none}
 .iob-card.is-empty .iob-value{font-size:1.25rem}
 .iob-card.is-empty .iob-meta{margin-top:2px}
+
+/* v4.69.0 simple setup + one sharing choice */
+.credential-hint{border:2px solid var(--accent);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--surface)}
+.credential-hint ol{margin:6px 0;padding-left:22px;line-height:1.5}.credential-hint p{margin:4px 0;color:var(--text-secondary)}
+.setup-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px}.setup-nav button{min-height:52px}.setup-nav #setupContinueBtn,.setup-nav #setupFinishBtn{grid-column:2}.setup-nav #setupBackBtn[hidden]+#setupContinueBtn{grid-column:1/-1}
+.setup-credential-steps{margin:8px 0 12px;padding-left:22px;line-height:1.55;color:var(--text)}
+.setup-card [data-setup-step]>.setup-subtitle{margin-top:4px}
+.sync-choice{min-height:64px;text-align:left}
+#settings-sharing button{width:100%;min-height:50px;margin:6px 0}
+@media(max-width:360px){.setup-nav{grid-template-columns:1fr 1.6fr}.credential-hint{padding:10px 12px}}

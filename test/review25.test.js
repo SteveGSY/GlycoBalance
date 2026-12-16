@@ -42,8 +42,8 @@ test('25 review edits present', () => {
   assert.match(html, /safety-compact/);
   assert.doesNotMatch(html, /dataEmptyImportBtn/);
   assert.match(html, /Recommended/);
-  assert.match(html, /Choose this if nobody has set up/);
-  assert.match(html, /Choose this if family sync already exists/);
+  assert.match(html, /Nobody has set this up yet/);
+  assert.match(html, /Family already uses Google sync/);
   assert.match(html, /cloudTestWrap" hidden/);
   assert.match(html, /btn-danger-outline" id="clearBtn"/);
   assert.ok(html.indexOf('resetCarbsBtn') > html.indexOf('addCarbsBtn'));

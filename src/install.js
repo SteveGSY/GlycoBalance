@@ -50,13 +50,9 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
       mode: 'app',
       title: `You are using the ${appName}`,
       setupText:
-        `You are in the ${appName}. It keeps its own settings, log and sign-ins, ` +
-        `separate from ${browserName}. If you remove it and add it again, this copy ` +
-        'may start empty and ask you to sign in to Google again — that is normal. ' +
-        'Join family cloud sync (or import a family share/backup) here to restore ' +
-        'your settings and log; you should not need to enter ratios again if the ' +
-        'restored settings are accepted. Dexcom is restored only if its login is ' +
-        'in family cloud sync or an encrypted family share; otherwise connect it again here.',
+        `This ${appName} copy is separate from ${browserName}. If you remove it and add it again, ` +
+        'sign in to Google again — that is normal. Restore above and you should not need to enter ratios again. ' +
+        'Dexcom is restored only if its login is in family sync.',
       syncText:
         `This is the ${appName} copy. Its Google and Dexcom sign-ins are separate ` +
         `from ${browserName}, so signing in there does not sign in here. Removing ` +
@@ -76,12 +72,8 @@ export function appContextGuidance({ standalone = false, platform = 'desktop' } 
     mode: 'browser',
     title: `You are using Pipsteady in ${browserName}`,
     setupText:
-      `You are in ${browserName}, not the ${appName}. On ${deviceName} they keep ` +
-      'separate settings, log and sign-ins. Best order: add Pipsteady ' +
-      `${installPlace} first, open it from that icon, then set up and sign in there. ` +
-      'Setup or sign-in done in the browser will not carry into the app. If you ' +
-      'already have family sync, use Restore below and join it in the copy you ' +
-      'will actually use; restored settings can skip ratio setup.',
+      `On ${deviceName} this is ${browserName}, not the ${appName}. They keep separate settings, log and sign-ins. ` +
+      `Next: add Pipsteady ${installPlace} first, open that icon, then set up there. Browser setup will not carry into the app.`, 
     syncText:
       `This is the ${browserName} copy, not the ${appName}. They keep separate ` +
       'settings, log, Google sign-in and Dexcom login. Signing in here will not ' +

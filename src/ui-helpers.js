@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.69.0',
+    summary:
+      'Setup is now four short steps: sharing, who it is for, insulin numbers, then check and finish. Pick Google, WhatsApp or this phone only and only that way is shown; the other way stays as a backup in Settings. Google and passphrase boxes are clearly labelled, with one clear next tap and no dead ends. Dose maths unchanged.'
+  },
+  {
     version: '4.68.1',
     summary:
       'Light theme toned down again to deeper muted cream so it is easier on the eyes. The bottom menu now sits flush with only the phone safe area under it, the greeting clears the status bar, and the insulin on board card is compact when nothing is active. Dose maths unchanged.'

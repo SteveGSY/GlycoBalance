@@ -990,6 +990,8 @@ let setupSlots = [];
 let setupMealIndex = 0;
 let setupMealsDone = false;
 let setupQuickCarbs = [];
+let setupStep = 1;
+let shareChoice = null;
 // Service worker registration, kept so the update banner can ask it
 // to check for a new worker before reloading.
 let swRegistration = null;
@@ -1202,7 +1204,7 @@ function setTextSize(size) {
  * unchanged — the whole Settings tab is gated before this shows. */
 const SETTINGS_SECTION_IDS = [
   'settings-clinical', 'settings-ratios', 'settings-presets', 'settings-modes',
-  'settings-appearance', 'settings-dexcom', 'settings-data',
+  'settings-appearance', 'settings-dexcom', 'settings-sharing', 'settings-data',
   'settings-install', 'settings-about', 'settings-updates',
   'settings-danger'
 ];
@@ -1213,6 +1215,7 @@ const SETTINGS_SECTION_TITLES = {
   'settings-modes': 'Period, exercise & sick days',
   'settings-appearance': 'Appearance, Pip & grown-up contact',
   'settings-dexcom': 'Dexcom',
+  'settings-sharing': 'Backup sharing',
   'settings-data': 'Backup & data',
   'settings-install': 'Install app',
   'settings-about': 'About & disclaimer',
@@ -1237,6 +1240,7 @@ function settingsMenuSummaries() {
     'settings-dexcom': dexcomLogin
       ? 'Logged in and syncing'
       : 'Not connected',
+    'settings-sharing': cloudState.enabled ? 'Google sync is on' : 'Google, WhatsApp or this phone only',
     'settings-data': `${state.history.length} log ${state.history.length === 1 ? 'entry' : 'entries'} on this phone`,
     'settings-install': isStandaloneDisplay() ? 'Installed as an app' : 'Add to Home Screen',
     'settings-about': `Pipsteady v${APP_VERSION} · privacy & disclaimer`,
@@ -5257,6 +5261,31 @@ function renderFamilySyncPill() {
 }
 
 /** Last-synced / unsynced indicator in the Family sync card. */
+const SHARE_CHOICE_KEY = 'glycobalance_share_choice_v1';
+function storedShareChoice() {
+  try { const v = localStorage.getItem(SHARE_CHOICE_KEY); return ['google','whatsapp','phone'].includes(v) ? v : null; } catch { return null; }
+}
+function defaultShareChoice() {
+  if (cloudState.enabled || pendingInvite) return 'google';
+  return storedShareChoice() || (syncState.lastShareAt ? 'whatsapp' : 'phone');
+}
+function applyShareChoice(choice = shareChoice || defaultShareChoice()) {
+  shareChoice = ['google','whatsapp','phone'].includes(choice) ? choice : 'phone';
+  // An active Google sync or invite must never be hidden by an old choice.
+  if (cloudState.enabled || pendingInvite) shareChoice = 'google';
+  for (const [id, value] of [['syncChoiceCloud','google'],['syncChoiceMessage','whatsapp'],['syncChoicePhone','phone']]) {
+    $(id)?.setAttribute('aria-pressed', String(shareChoice === value));
+  }
+  if ($('cloudSyncCard')) $('cloudSyncCard').hidden = shareChoice !== 'google';
+  if ($('messageSyncCard')) $('messageSyncCard').hidden = shareChoice !== 'whatsapp';
+  if ($('phoneOnlyCard')) $('phoneOnlyCard').hidden = shareChoice !== 'phone';
+  return shareChoice;
+}
+function setShareChoice(choice, { save = true } = {}) {
+  shareChoice = choice;
+  if (save) { try { localStorage.setItem(SHARE_CHOICE_KEY, choice); } catch {} }
+  return applyShareChoice(choice);
+}
 function renderSyncStatus() {
   renderFamilySyncPill();
   const node = $('syncStatus');
@@ -5302,13 +5331,7 @@ function renderSyncStatus() {
   setText('cloudLastSynced', cloudState.enabled ? cloudLine : 'Last synced (cloud): never — automatic sync is off');
   setText('messageLastShared', messageLine);
 
-  // Chooser reflects the way in use; tapping either scrolls to it.
-  const cloudChoice = $('syncChoiceCloud');
-  const messageChoice = $('syncChoiceMessage');
-  if (cloudChoice) cloudChoice.setAttribute('aria-pressed', String(cloudState.enabled));
-  if (messageChoice) {
-    messageChoice.setAttribute('aria-pressed', String(!cloudState.enabled && inUse));
-  }
+  applyShareChoice();
 
   renderCloudSync();
 
@@ -8282,16 +8305,13 @@ function bindSettings() {
   document.querySelectorAll('[data-text-size]').forEach((btn) => {
     btn.addEventListener('click', () => setTextSize(btn.dataset.textSize));
   });
-  $('syncChoiceCloud')?.addEventListener('click', () => {
-    $('syncChoiceCloud').setAttribute('aria-pressed', 'true');
-    $('syncChoiceMessage')?.setAttribute('aria-pressed', 'false');
-    $('cloudSyncCard')?.scrollIntoView({ block: 'start' });
-  });
-  $('syncChoiceMessage')?.addEventListener('click', () => {
-    $('syncChoiceMessage').setAttribute('aria-pressed', 'true');
-    $('syncChoiceCloud')?.setAttribute('aria-pressed', 'false');
-    $('messageSyncCard')?.scrollIntoView({ block: 'start' });
-  });
+  $('syncChoiceCloud')?.addEventListener('click', () => { setShareChoice('google'); $('cloudSyncCard')?.scrollIntoView({ block: 'start' }); });
+  $('syncChoiceMessage')?.addEventListener('click', () => { setShareChoice('whatsapp'); $('messageSyncCard')?.scrollIntoView({ block: 'start' }); });
+  $('syncChoicePhone')?.addEventListener('click', () => { setShareChoice('phone'); $('phoneOnlyCard')?.scrollIntoView({ block: 'start' }); });
+  $('syncBackupSettingsBtn')?.addEventListener('click', () => jumpToSettingsSection('settings-sharing'));
+  for (const [id, choice] of [['settingsShareGoogleBtn','google'],['settingsShareWhatsAppBtn','whatsapp'],['settingsSharePhoneBtn','phone']]) {
+    $(id)?.addEventListener('click', () => { setShareChoice(choice); switchTab('sync'); });
+  }
   $('logSearchText')?.addEventListener('input', (e) => {
     logSearch.query = e.target.value;
     renderHistory();
@@ -8428,7 +8448,7 @@ function renderSetupMealEditor() {
   );
   setText(
     'setupProgress',
-    `Step 1 of 2 — meal ratios (meal ${setupMealIndex + 1} of ${setupSlots.length}). Example values are shown; replace any that are not yours.`
+    `Step 3 of 4 — meal ${setupMealIndex + 1} of ${setupSlots.length}`
   );
   const back = $('setupMealBackBtn');
   if (back) back.disabled = setupMealIndex === 0;
@@ -8514,28 +8534,52 @@ function readSetupQuickCarbsFromInputs() {
   }));
 }
 
+function setupShareMode() {
+  return document.querySelector('input[name="setupShareMode"]:checked')?.value || 'phone';
+}
+function renderSetupShareChoice() {
+  const mode = setupShareMode();
+  if ($('setupGooglePanel')) $('setupGooglePanel').hidden = mode !== 'google';
+  if ($('setupWhatsAppPanel')) $('setupWhatsAppPanel').hidden = mode !== 'whatsapp';
+  if ($('setupPhoneNote')) $('setupPhoneNote').hidden = mode !== 'phone';
+  const cont = $('setupContinueBtn');
+  if (cont && setupStep === 1) cont.textContent = mode === 'phone' ? 'Continue — set up this phone' : 'Continue without restoring';
+}
+function renderSetupStep() {
+  setupStep = Math.min(4, Math.max(1, setupStep));
+  document.querySelectorAll('[data-setup-step]').forEach((node) => {
+    node.hidden = Number(node.dataset.setupStep) !== setupStep;
+  });
+  const names = ['Sharing', 'Who is it for?', 'Your insulin numbers', 'Check and finish'];
+  setText('setupProgress', `Step ${setupStep} of 4 — ${names[setupStep - 1]}`);
+  if ($('setupBackBtn')) $('setupBackBtn').hidden = setupStep === 1;
+  if ($('setupContinueBtn')) $('setupContinueBtn').hidden = setupStep === 4;
+  if ($('setupFinishBtn')) $('setupFinishBtn').hidden = setupStep !== 4;
+  renderSetupShareChoice();
+  renderSetupMode();
+  const card=document.querySelector('.setup-card'); if(card) card.scrollTop=0;
+}
+function setupStepValid() {
+  if (setupStep !== 3) return true;
+  const errors = [];
+  if (setupMode() === 'meal-times' && !setupMealsDone) errors.push('Tap “Next meal” through each meal first. That is the next tap.');
+  if (setupMode() === 'all-day') {
+    if (!num($('setupFlatIcr').value)) errors.push('Type your carb ratio in the first box.');
+    if (!num($('setupFlatIsf').value)) errors.push('Type your correction ratio in the second box.');
+  }
+  if (!num($('setupTargetBg').value)) errors.push('Type your target glucose.');
+  if (!num($('setupDia').value)) errors.push('Type your insulin action time.');
+  setText('setupError', errors.join(' '));
+  if (errors.length) $('setupError')?.scrollIntoView({ block: 'center' });
+  return !errors.length;
+}
 /** Show/hide setup sections for the chosen mode and meal-step state. */
 function renderSetupMode() {
   const mealTimes = setupMode() === 'meal-times';
-  const allDay = $('setupAllDayPanel');
-  const meals = $('setupMealTimesPanel');
-  const finalPanel = $('setupFinalPanel');
-  const finish = $('setupFinishBtn');
-  if (allDay) allDay.hidden = mealTimes;
-  if (meals) meals.hidden = !mealTimes || setupMealsDone;
-  // Meal-times users walk each meal first; target/DIA, quick carbs
-  // and confirmation come after the last meal is confirmed.
-  if (finalPanel) finalPanel.hidden = mealTimes && !setupMealsDone;
-  if (finish) finish.hidden = mealTimes && !setupMealsDone;
-  setText(
-    'setupProgress',
-    mealTimes && !setupMealsDone
-      ? `Step 1 of 2 — meal ratios (meal ${setupMealIndex + 1} of ${setupSlots.length || 1}). Example values are shown; replace any that are not yours.`
-      : mealTimes
-        ? 'Step 2 of 2 — target, insulin action, quick carbs and confirmation. Example values are labelled; replace any that are not yours.'
-        : 'One short step — ratios, target, insulin action, quick carbs and confirmation. Example values are labelled; replace any that are not yours.'
-  );
-  if (mealTimes && !setupMealsDone) renderSetupMealEditor();
+  if ($('setupAllDayPanel')) $('setupAllDayPanel').hidden = mealTimes;
+  if ($('setupMealTimesPanel')) $('setupMealTimesPanel').hidden = !mealTimes || setupMealsDone;
+  if ($('setupFinalPanel')) $('setupFinalPanel').hidden = mealTimes && !setupMealsDone;
+  if (mealTimes && !setupMealsDone && setupStep === 3) renderSetupMealEditor();
 }
 
 function showSetupOverlay() {
@@ -8550,7 +8594,8 @@ function showSetupOverlay() {
     setupMealsDone = false;
     renderSetupQuickCarbs();
   }
-  renderSetupMode();
+  setupStep = 1;
+  renderSetupStep();
   overlay.hidden = false;
   document.documentElement.classList.add('guidance-open');
   document.body.classList.add('guidance-open');
@@ -8607,6 +8652,7 @@ function finishSetup() {
   settings.roundingRule=setupAge==='child'?'down':'nearest';
   const setupPin=$('setupPin')?.value||'';
   if(setupPin && validPin(setupPin)) setPin(setupPin);
+  setShareChoice(setupShareMode() === 'phone' ? 'phone' : setupShareMode());
   markDisclaimerAcknowledged();
   saveSettingsConfirmed();
   state.settings = settings;
@@ -8694,15 +8740,30 @@ function bindSetup() {
     setupQuickCarbs.push({ label: `Preset ${setupQuickCarbs.length + 1}`, carbs: 15 });
     renderSetupQuickCarbs();
   });
-  $('setupFinishBtn')?.addEventListener('click', finishSetup);
-  $('setupImportBtn')?.addEventListener('click', () => {
-    // Family share carries settings (all ticked in the preview);
-    // merging it completes setup. Until then the calculator waits.
-    setupDeferredForImport = true;
-    hideSetupOverlay();
-    switchTab('sync');
-    toast('Join family cloud sync, paste a family message, or import a backup — restored settings skip ratio setup');
+  document.querySelectorAll('input[name="setupShareMode"]').forEach((input) => input.addEventListener('change', renderSetupShareChoice));
+  $('setupContinueBtn')?.addEventListener('click', () => {
+    if (!setupStepValid()) return;
+    setupStep += 1; renderSetupStep(); $('setupTitle')?.focus({ preventScroll: true });
   });
+  $('setupBackBtn')?.addEventListener('click', () => { setupStep -= 1; renderSetupStep(); });
+  $('setupFinishBtn')?.addEventListener('click', finishSetup);
+  const restoreVia = async (choice) => {
+    setupDeferredForImport = true;
+    setShareChoice(choice);
+    hideSetupOverlay();
+    await switchTab('sync');
+    applyShareChoice(choice);
+    const next = choice === 'google'
+      ? ($('cloudInviteJoinBtn')?.offsetParent ? $('cloudInviteJoinBtn') : $('cloudJoinBtn'))
+      : $('pasteClipboardBtn');
+    next?.scrollIntoView({ block: 'center' });
+    next?.focus({ preventScroll: true });
+    toast(choice === 'google'
+      ? 'Next tap: Joining phone. Sign in with Google, then type the family passphrase.'
+      : 'Next tap: Paste from clipboard, then check the preview.');
+  };
+  $('setupImportBtn')?.addEventListener('click', () => restoreVia('google'));
+  $('setupWhatsAppBtn')?.addEventListener('click', () => restoreVia('whatsapp'));
   document.addEventListener('keydown', (event) => {
     const overlay = $('setupOverlay');
     if (!overlay || overlay.hidden) return;

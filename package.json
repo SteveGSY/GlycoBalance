@@ -1,8 +1,8 @@
 {
   "name": "pipsteady",
-  "version": "4.68.1",
+  "version": "4.69.0",
   "private": true,
-  "description": "UK insulin bolus calculator — offline-first PWA with optional encrypted family sync",
+  "description": "UK insulin bolus calculator \u2014 offline-first PWA with optional encrypted family sync",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
