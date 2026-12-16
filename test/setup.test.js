@@ -184,7 +184,7 @@ test('setup overlay markup: all-day choice, meal walk-through, confirm tick', ()
   assert.match(html, /Same all day/);
   assert.match(html, /Different by meal/);
   assert.match(html, /agreed with your diabetes team/);
-  assert.match(html, /Grey “example” numbers/);
+  assert.match(html, /Example numbers are filled in/);
   assert.match(html, /Set each meal/);
   assert.match(html, /Already using Pipsteady\? Restore/);
   assert.match(html, /Restore from family sync \/ share/);

@@ -8557,15 +8557,28 @@ function renderSetupStep() {
 function setupStepValid() {
   if (setupStep !== 3) return true;
   const errors = [];
-  if (setupMode() === 'meal-times' && !setupMealsDone) errors.push('Tap “Next meal” through each meal first. That is the next tap.');
+  let firstBad = null;
+  const check = (id, min, max, message) => {
+    const input = $(id);
+    const value = num(input?.value);
+    const bad = value === null || value < min || value > max;
+    if (input) input.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    if (bad) { errors.push(message); if (!firstBad) firstBad = input; }
+  };
   if (setupMode() === 'all-day') {
-    if (!num($('setupFlatIcr').value)) errors.push('Type your carb ratio in the first box.');
-    if (!num($('setupFlatIsf').value)) errors.push('Type your correction ratio in the second box.');
+    check('setupFlatIcr', 1, 50, 'Carb ratio must be between 1 and 50 g.');
+    check('setupFlatIsf', 0.2, 15, 'Correction ratio must be between 0.2 and 15 mmol/L.');
   }
-  if (!num($('setupTargetBg').value)) errors.push('Type your target glucose.');
-  if (!num($('setupDia').value)) errors.push('Type your insulin action time.');
-  setText('setupError', errors.join(' '));
-  if (errors.length) $('setupError')?.scrollIntoView({ block: 'center' });
+  check('setupTargetBg', 4, 10, 'Target glucose must be between 4 and 10 mmol/L.');
+  check('setupDia', 2, 8, 'Insulin action time must be between 2 and 8 hours.');
+  // Errors must show on THIS step — setupError lives on step 4 and
+  // writing there made Continue look like a dead end.
+  setText('setupStep3Error', errors.join(' '));
+  setText('setupError', '');
+  if (errors.length) {
+    $('setupStep3Error')?.scrollIntoView({ block: 'center' });
+    firstBad?.focus({ preventScroll: true });
+  }
   return !errors.length;
 }
 /** Show/hide setup sections for the chosen mode and meal-step state. */
@@ -8589,6 +8602,12 @@ function showSetupOverlay() {
     setupMealsDone = false;
     renderSetupQuickCarbs();
   }
+  const defaults = setupDefaults();
+  for (const [id, value] of [['setupFlatIcr', defaults.flatIcr], ['setupFlatIsf', defaults.flatIsf], ['setupTargetBg', defaults.targetBg], ['setupDia', defaults.dia]]) {
+    const input = $(id);
+    if (input && !input.value) input.value = String(value);
+  }
+  setText('setupStep3Error', '');
   setupStep = 1;
   renderSetupStep();
   overlay.hidden = false;
@@ -8735,6 +8754,10 @@ function bindSetup() {
   });
   document.querySelectorAll('input[name="setupShareMode"]').forEach((input) => input.addEventListener('change', renderSetupShareChoice));
   $('setupContinueBtn')?.addEventListener('click', () => {
+    if (setupStep === 3 && setupMode() === 'meal-times' && !setupMealsDone) {
+      $('setupMealNextBtn')?.click();
+      return;
+    }
     if (!setupStepValid()) return;
     setupStep += 1; renderSetupStep(); $('setupTitle')?.focus({ preventScroll: true });
   });

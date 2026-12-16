@@ -17,3 +17,10 @@ test('sync shows only chosen way, backup in deeper Settings',()=>{
   assert.match(ui,/cloudState\.enabled \|\| pendingInvite\) shareChoice = 'google'/);
   assert.match(html,/Settings → Backup sharing/);assert.match(css,/credential-hint/);
 });
+
+test('setup step 3 cannot dead-end: defaults filled, errors on step, Continue pinned',()=>{
+  for(const v of ['id="setupFlatIcr"','value="10"','value="2.5"','value="5.5"','value="4"','id="setupStep3Error"']) assert.ok(html.includes(v),v);
+  assert.match(ui,/setText\('setupStep3Error', errors\.join/);
+  assert.match(ui,/setupMealNextBtn'\)\?\.click\(\)/);
+  assert.match(css,/\.setup-nav\{position:sticky;bottom:0/);
+});

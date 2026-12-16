@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.80.0',
+    summary:
+      'Setup step 3 is no longer a dead end: example insulin numbers are filled in ready to check or change, any problem is explained on that same step with the box highlighted, Continue stays pinned at the bottom, and in meal-times setup Continue moves through each meal. Dose maths unchanged.'
+  },
+  {
     version: '4.79.0',
     summary:
       'PINs are now for Child mode only. Parent and adult phones no longer need a PIN for Settings, Sync or deleting, unless adult PIN protection is switched on in Settings. When a PIN is needed, a tidy in-app number keypad replaces the text box, so iPhone password fill should not appear. Dose maths unchanged.'
