@@ -212,6 +212,7 @@ import {
   insulinCarbSummary,
   logEventsInWindow,
   mealRatioGuidance,
+  selfLevelCheck,
   postMealRise,
   timeBlockStats,
   weekdayHourHeatmap,
@@ -4487,8 +4488,11 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   // logs nothing. Below the level it logs with no prompt.
   if (!givenConfirmed) {
     const adjusted = Math.abs(units - result.total) > 0.001;
+    const selfLevel = selfLevelCheck({ bg, dexcom: dexcomReading || lastDexcomReading,
+      history: state.history, iobUnits: iobBreakdown(state.history, state.settings, new Date(now)).total, now });
     const ok = await confirmAction({title:`Have you given ${units} units?`,
-      body: `${autoMealLine(result)}. Check this is the right meal time before dosing. ` + (adjusted
+      body: `${autoMealLine(result)}. Check this is the right meal time before dosing. ` +
+        (selfLevel ? `Self-levelling check: ${selfLevel.text} ` : '') + (adjusted
         ? `Warning: this is an adjusted dose — ${units} units instead of the recommended ${result.total.toFixed(2)} units. ` +
           (ageMode==='child' ? 'Check with a grown-up. ' : 'Only log it if that is part of your agreed plan. ')
         : '') +

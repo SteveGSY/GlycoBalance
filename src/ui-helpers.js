@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.75.0',
+    summary:
+      'Before a dose is logged, Pipsteady now explains when Dexcom trend and recent logs suggest glucose may level out by itself: falling with insulin still active, rising after recent carbs, or in range and falling with insulin on board. It is a check only, never blocks logging, and dose maths is unchanged.'
+  },
+  {
     version: '4.74.0',
     summary:
       'Every chart can now be scrubbed with a finger or mouse: Data, typical day, day by day, daily overlay, patterns by time and insulin on board all show the value at that point. Patterns by time has a clear colour key and tidier headings. Glucose summary is shorter. The finger-prick versus Dexcom accuracy cards are gone from Data and Insights; the comparison still shows on Calc and in the Log. Insights now checks meal patterns by meal time and flags repeated highs or lows worth discussing with your diabetes team; it never changes ratios. On Sync, sharing settings are at the top and data safety and disclaimer are below them. Dose maths unchanged.'

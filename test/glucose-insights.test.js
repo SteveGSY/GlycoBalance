@@ -11,6 +11,7 @@ import {
   mealRatioGuidance,
   percentile,
   postMealRise,
+  selfLevelCheck,
   timeBlockStats,
   weekdayHourHeatmap,
   weekdayWeekendStats,
@@ -226,4 +227,16 @@ test('meal ratio guidance flags repeated patterns, needs five meals', () => {
   assert.equal(guide.length,1);assert.equal(guide[0].flag,'often-high-at-two-hours');
   assert.equal(guide[0].highAtTwoHoursPercent,100);
   assert.equal(mealRatioGuidance(rows,events.slice(0,4)).length,0);
+});
+
+test('self-level check explains trend plus recent logs, stale gives none', () => {
+  const now=at(2026,0,2,12).getTime();
+  const falling=selfLevelCheck({bg:12,dexcom:{timestamp:now-5*60000,trendLabel:'falling ↓'},
+    history:[{type:'dose',timestamp:now-60*60000,units:4}],iobUnits:2,now});
+  assert.equal(falling.kind,'falling-with-insulin-active');
+  assert.match(falling.text,/may keep coming down/);
+  const rising=selfLevelCheck({bg:4.5,dexcom:{timestamp:now,trendLabel:'rising ↑'},
+    history:[{type:'hypo-treatment',timestamp:now-15*60000,carbs:15}],now});
+  assert.equal(rising.kind,'rising-after-carbs');
+  assert.equal(selfLevelCheck({bg:12,dexcom:{timestamp:now-30*60000,trendLabel:'falling ↓'},iobUnits:2,now}),null);
 });
