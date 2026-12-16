@@ -4917,6 +4917,18 @@ input,select,textarea{max-width:100%;font-size:16px}
  .btn-primary,.btn-secondary{padding-inline:10px}
  .dexcom-compare-head{gap:6px}.dexcom-compare-dismiss{min-width:0;width:100%}
 }
+/* Period & sick-day modes: compact, readable, small-phone safe. */
+.mode-card .card-title{margin-bottom:4px}
+.mode-toggle-row{margin:10px 0}
+.mode-toggle-row .sync-setting-change{width:100%;box-sizing:border-box}
+.mode-toggle-row .share-note{margin:4px 2px 0}
+.mode-guidance-list{margin:8px 0 10px;padding-left:20px;line-height:1.45}
+.mode-guidance-list li{margin:5px 0}
+.mode-profile{margin:12px 0}
+.mode-profile h3{margin-top:0}
+.mode-profile .sync-setting-change{width:100%;box-sizing:border-box;margin:8px 0}
+.log-mode-note{font-weight:600}
+@media(max-width:380px){.mode-guidance-list{padding-left:18px}.mode-profile .grid-2{grid-template-columns:1fr}}
 
 /* Personal target range + PIN + softer light (Stephen): the confirm
    PIN field was showing when unlocking because .field{display:flex}

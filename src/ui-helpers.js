@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.66.0',
+    summary:
+      'Optional period and sick-day modes, private to this phone. Switch each on only if you want it, then turn it on when it applies. Alternative target, range, carb ratio and correction ratio boxes start blank, so usual settings apply until you enter values agreed with your diabetes team. Pipsteady never suggests values, switches a mode on, or changes a dose by itself. Sick-day mode shows ketone, fluids and recheck checks and when to get urgent help. Log tags and notes for these modes stay on this phone only and are never shared, synced or backed up. Dose maths unchanged.'
+  },
+  {
     version: '4.65.0',
     summary:
       'Your target range, between two numbers. Dose settings now has Target range low and high, for example 4.5 to 7.5, instead of only the broad 3.9 to 10.0. The range sets the colours, wording and balance band; corrections still aim at the single target glucose, so dose maths is unchanged. Light theme is toned down to deeper warm cream so it is not so bright on the eyes, with readable contrast checked. Entering Settings asks for the PIN once; setting or changing a PIN asks twice so both entries match. Family phones should update before sharing settings with a target range. Dose maths unchanged.'

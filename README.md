@@ -55,6 +55,8 @@ the Sync tab and in Settings → About & disclaimer.
 
 Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).
 
+Optional period and sick-day modes are private to one phone: profiles, tags and notes are never shared, synced or backed up. Alternative ratios/targets are blank until the user enters clinician-agreed values; the app never suggests values or changes a dose automatically.
+
 ## Copyright and trademarks
 
 © 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character
@@ -372,8 +374,6 @@ to be excluded.
     IDs) and a checksum; a truncated or damaged message fails its
     integrity check and merges nothing.
   - Settings: ALL settings travel in every share — target glucose,
-    personal target range (low/high, colours and wording only;
-    corrections still aim at the single target glucose),
     insulin-action time (DIA), dose rounding step, schedule mode,
     24-hour flat ICR/ISF, the stacking-warning level, every time slot
     (name, times, ICR, ISF) and quick-carb presets. (There are no credentials in settings;

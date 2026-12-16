@@ -279,6 +279,7 @@ import {
 import { FORGOT_PIN_TEXT, hasPin, setPin, validPin, verifyPin } from './parentlock.js';
 import { installId, verifyRecoveryCode } from './recovery.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
+import { activeModeIds, clearModeProfiles, effectiveSettings, loadModeLog, loadModeProfiles, modeLogLabel, modeProfileSummary, normalizeModeProfiles, recordModeLog, saveModeLog, saveModeProfiles } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -295,6 +296,8 @@ const el = (tag, props = {}, children = []) => {
 // upgrading (never forced through setup). See src/setup.js.
 const hadStoredStateAtLoad = hasStoredState();
 let state = loadState();
+let modeProfiles = loadModeProfiles();
+let modeLog = loadModeLog();
 let draftSlots = [];
 let draftCarbs = [];
 let toastTimer = null;
@@ -1196,7 +1199,7 @@ function setTextSize(size) {
  * time, with a back row. No sideways scrolling. Child PIN gating is
  * unchanged — the whole Settings tab is gated before this shows. */
 const SETTINGS_SECTION_IDS = [
-  'settings-clinical', 'settings-ratios', 'settings-presets',
+  'settings-clinical', 'settings-ratios', 'settings-presets', 'settings-modes',
   'settings-appearance', 'settings-dexcom', 'settings-data',
   'settings-install', 'settings-about', 'settings-updates',
   'settings-danger'
@@ -1205,6 +1208,7 @@ const SETTINGS_SECTION_TITLES = {
   'settings-clinical': 'Dose settings',
   'settings-ratios': 'Meal ratios & icons',
   'settings-presets': 'Quick carb buttons',
+  'settings-modes': 'Period & sick days',
   'settings-appearance': 'Appearance, Pip & grown-up contact',
   'settings-dexcom': 'Dexcom',
   'settings-data': 'Backup & data',
@@ -1225,6 +1229,7 @@ function settingsMenuSummaries() {
       : `${slots.map((slot) => `${slot.icon} ${slot.name}`).join(' · ')}`,
     'settings-presets':
       state.quickCarbs.map((q) => `${q.label} ${q.carbs}g`).join(' · ') || 'No quick carb buttons',
+    'settings-modes': (() => { const on = activeModeIds(modeProfiles); const enabled = ['period','sick'].filter((id) => modeProfiles[id].enabled); return on.length ? `${on.map((id) => id === 'sick' ? 'Sick day' : 'Period').join(' + ')} on now · this phone only` : enabled.length ? 'Set up · off now · this phone only' : 'Optional private profiles, this phone only'; })(),
     'settings-appearance':
       `${ageMode === 'child' ? 'Child' : 'Adult'} wording · ${theme === 'system' ? 'match phone theme' : theme + ' theme'} · Pip ${dotVisible(ageMode, adultDotEnabled) ? 'on' : 'off'}${grownupContact ? ` · call ${grownupContact.label}` : ''}`,
     'settings-dexcom': dexcomLogin
@@ -1236,6 +1241,102 @@ function settingsMenuSummaries() {
     'settings-updates': `Current version v${APP_VERSION}`,
     'settings-danger': 'Clear everything on this phone'
   };
+}
+
+function renderModeCard() {
+  const card = $('modeCard');
+  if (!card) return;
+  const anyEnabled = modeProfiles.period.enabled || modeProfiles.sick.enabled;
+  card.hidden = !anyEnabled;
+  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+    const row = $(`modeToggle${suffix}`);
+    if (row) row.hidden = !modeProfiles[id].enabled;
+    const toggle = $(`modeActive${suffix}`);
+    if (toggle) toggle.checked = Boolean(modeProfiles[id].active);
+    setText(`modeSummary${suffix}`, modeProfiles[id].active
+      ? `On now: ${modeProfileSummary(modeProfiles[id])}.${modeProfiles[id].planNote ? ` Plan: ${modeProfiles[id].planNote}` : ''}`
+      : 'Off now: usual target and ratios apply.');
+  }
+  const sick = $('sickDayGuidance');
+  if (sick) sick.hidden = !modeProfiles.sick.active;
+  const period = $('periodGuidance');
+  if (period) period.hidden = !modeProfiles.period.active;
+}
+function renderModeSettings() {
+  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+    const profile = modeProfiles[id];
+    const set = (field, value) => { const node = $(field); if (node) node.value = value === null || value === undefined ? '' : String(value); };
+    const enabled = $(`modeEnabled${suffix}`);
+    if (enabled) enabled.checked = profile.enabled;
+    const active = $(`modeSettingsActive${suffix}`);
+    if (active) active.checked = profile.active;
+    set(`modeTarget${suffix}`, profile.targetBg);
+    set(`modeLow${suffix}`, profile.targetLow);
+    set(`modeHigh${suffix}`, profile.targetHigh);
+    set(`modeIcr${suffix}`, profile.icr);
+    set(`modeIsf${suffix}`, profile.isf);
+    set(`modePlan${suffix}`, profile.planNote);
+  }
+}
+function readModeSettings() {
+  const read = (suffix) => ({
+    enabled: Boolean($(`modeEnabled${suffix}`)?.checked),
+    active: Boolean($(`modeSettingsActive${suffix}`)?.checked),
+    targetBg: num($(`modeTarget${suffix}`)?.value),
+    targetLow: num($(`modeLow${suffix}`)?.value),
+    targetHigh: num($(`modeHigh${suffix}`)?.value),
+    icr: num($(`modeIcr${suffix}`)?.value),
+    isf: num($(`modeIsf${suffix}`)?.value),
+    planNote: $(`modePlan${suffix}`)?.value || ''
+  });
+  return normalizeModeProfiles({ period: read('Period'), sick: read('Sick') });
+}
+function saveModeSettingsFromInputs() {
+  const raw = {
+    period: { targetLow: num($('modeLowPeriod')?.value), targetHigh: num($('modeHighPeriod')?.value) },
+    sick: { targetLow: num($('modeLowSick')?.value), targetHigh: num($('modeHighSick')?.value) }
+  };
+  for (const [id, label] of [['period', 'Period'], ['sick', 'Sick-day']]) {
+    const { targetLow, targetHigh } = raw[id];
+    if (targetLow !== null && targetHigh !== null && targetHigh < targetLow + 0.5) {
+      setText('modeSettingsError', `${label} range high must be at least 0.5 mmol/L above range low. Nothing saved.`);
+      return false;
+    }
+  }
+  setText('modeSettingsError', '');
+  modeProfiles = saveModeProfiles(readModeSettings());
+  renderModeCard();
+  renderSettingsMenu();
+  recalculate();
+  setText('modeSaveStatus', 'Saved on this phone only. Not shared, synced or backed up.');
+  toast('Period & sick-day profiles saved on this phone only');
+  return true;
+}
+function bindModes() {
+  for (const [id, suffix] of [['period', 'Period'], ['sick', 'Sick']]) {
+    $(`modeActive${suffix}`)?.addEventListener('change', (event) => {
+      modeProfiles = saveModeProfiles({
+        ...modeProfiles,
+        [id]: { ...modeProfiles[id], active: event.target.checked }
+      });
+      renderModeCard();
+      renderSettingsMenu();
+      recalculate();
+      toast(event.target.checked
+        ? `${id === 'sick' ? 'Sick-day' : 'Period'} mode on. Only values you entered are used.`
+        : `${id === 'sick' ? 'Sick-day' : 'Period'} mode off. Usual settings apply.`);
+    });
+  }
+  $('modeSettingsBtn')?.addEventListener('click', () => jumpToSettingsSection('settings-modes'));
+  $('modeSaveBtn')?.addEventListener('click', saveModeSettingsFromInputs);
+  renderModeCard();
+}
+function recordModeForEntry(entry) {
+  if (!entry || !entry.id) return;
+  const note = $('modeLogNote')?.value || '';
+  const before = JSON.stringify(modeLog[entry.id] || null);
+  modeLog = saveModeLog(recordModeLog(modeLog, entry.id, modeProfiles, note));
+  if (JSON.stringify(modeLog[entry.id] || null) !== before && $('modeLogNote')) $('modeLogNote').value = '';
 }
 function renderSettingsMenu() {
   const summaries = settingsMenuSummaries();
@@ -3377,8 +3478,9 @@ function renderBalanceBand(bg, cls) {
   if (!band || !dot) return;
   const pct = (v) => Math.min(100, Math.max(0, ((v - 2) / 14) * 100));
   if (tick) tick.style.left = pct(state.settings.targetBg) + '%';
-  const rangeLow = state.settings.targetLow ?? 3.9;
-  const rangeHigh = state.settings.targetHigh ?? 10;
+  const eff = effectiveSettings(state.settings, modeProfiles);
+  const rangeLow = eff.targetLow ?? 3.9;
+  const rangeHigh = eff.targetHigh ?? 10;
   const track = band.querySelector('.balance-band-track');
   if (track) {
     track.style.background =
@@ -3695,7 +3797,7 @@ function declineKetoneCheck() {
     ...dexcomCheckFieldsForLog(bg, now)
   };
   persistSync();
-  state.history.unshift(entry);
+  state.history.unshift(entry); recordModeForEntry(entry);
   ketoneRequirement = satisfyKetoneCheck(bg, result.status, entry.id, 'ketone-declined');
   persist();
   renderHistory();
@@ -3747,7 +3849,7 @@ function logKetone(fromPrompt = false) {
   }, 2500);
 
   persistSync();
-  state.history.unshift(entry);
+  state.history.unshift(entry); recordModeForEntry(entry);
   // Satisfies the forced check for this exact glucose reading, whether
   // logged from the card or from the full-screen prompt.
   ketoneRequirement = satisfyKetoneCheck(bg, result.status, entry.id, 'ketone');
@@ -3803,7 +3905,7 @@ function recalculate() {
       slotId: $('slotSelect')?.value,
       history: state.history
     },
-    state.settings,
+    effectiveSettings(state.settings, modeProfiles),
     new Date()
   );
 
@@ -4268,7 +4370,7 @@ function logHypoTreatment(){
   const now=Date.now(); const bg=num($('bgInput')?.value);
   const entry={type:'hypo-treatment',timestamp:now,carbs:HYPO_TREATMENT_CARBS_G,bg:bg===null?null:Number(bg.toFixed(1)),...dexcomCheckFieldsForLog(bg,now)};
   Object.assign(entry,nextEntryIdentity(syncState,'hypo-treatment',now)); persistSync();
-  state.history.unshift(entry); persist(); renderHistory();
+  state.history.unshift(entry); recordModeForEntry(entry); persist(); renderHistory();
   hypoTimer=saveHypoTimer(createHypoTimer(now,entry.id));
   $('bgInput').value=''; $('carbsInput').value=''; resetDoseAdjustment(); resetDexcomComparison();
   recalculate(); renderHypoTimer(); showUndo(entry,'15g hypo treatment logged — no insulin dose for this');
@@ -4411,7 +4513,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
   setLogButtonsDisabled(true);
   setTimeout(() => recalculate(), 2500);
 
-  state.history.unshift(entry);
+  state.history.unshift(entry); recordModeForEntry(entry);
   persist();
   renderHistory();
 
@@ -4466,6 +4568,7 @@ async function deleteEntry(id) {
     if (!ok) return;
     cancelShareReminderForEntry(id);
     state.history = removeHistoryEntry(state.history, id);
+    if (modeLog[id]) { const next = { ...modeLog }; delete next[id]; modeLog = saveModeLog(next); }
     // Tombstone so the permanent deletion propagates on next sync
     // share and an older share cannot resurrect the entry.
     recordTombstone(syncState, id);
@@ -4727,6 +4830,13 @@ function renderHistory() {
         textContent: dexcomComparisonNote(comparison, { includeDate: true })
       }));
     }
+    const modeLabel = modeLogLabel(modeLog[item.id]);
+    if (modeLabel) {
+      logTextChildren.push(el('div', {
+        className: 'log-sub log-mode-note',
+        textContent: `${modeLabel} · this phone only`
+      }));
+    }
     list.append(
       el(
         'div',
@@ -4788,6 +4898,7 @@ function renderSettings() {
   draftCarbs = state.quickCarbs.map((q) => ({ ...q }));
   renderCarbsEditor();
   renderInstallSettings();
+  renderModeSettings();
   renderSettingsMenu();
 }
 
@@ -7827,7 +7938,7 @@ async function clearAll() {
   if (!(await requireDestructivePin('Clearing all Pipsteady data on this phone'))) return;
   const ok = await confirmAction({
     title: 'Clear everything on this phone?',
-    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder and Pip voice choice will be permanently deleted from this phone only, and setup will show again. ` +
+    body: `${state.history.length} log entr${state.history.length === 1 ? 'y' : 'ies'} (including any marked Deleted), all settings, sync details and reminders, Dexcom login, glucose history, age wording, date of birth, parent PIN and any grown-up call contact, check-again reminder, Pip voice choice and period/sick-day profiles, tags and notes will be permanently deleted from this phone only, and setup will show again. ` +
       (cloudState.enabled
         ? 'The encrypted family cloud files and the Dexcom login in them are NOT deleted — clearing this phone cannot remove them for family. If this phone joins family sync again, the log, settings and Dexcom login will be restored from the cloud. '
         : '') +
@@ -7863,6 +7974,7 @@ async function clearAll() {
   lastDexcomReading = null;
   resetDexcomComparison();
   hypoTimer=clearHypoTimer(); renderHypoTimer();
+  clearModeProfiles(); modeProfiles = loadModeProfiles(); modeLog = {}; renderModeCard();
   clearGlucoseHistory();
   glucoseHistory = { readings: [], smbg: [], markers: [], lastFetch: null };
   pendingGlookoImport = null;
@@ -8188,8 +8300,6 @@ function bindSettings() {
     toast('Grown-up contact removed');
   });
   $('parentPinSetBtn')?.addEventListener('click', async ()=>{
-    // Setting a PIN asks twice so the two entries match; unlocking
-    // Settings asks once (see askPinDialog verify mode).
     const pin=$('parentPinInput').value;
     if(!validPin(pin)){toast('Parent PIN must be 4–8 digits','error');return;}
     if(pin!==($('parentPinConfirmInput')?.value||'')){toast('The two PINs do not match — type the same PIN twice. Nothing was saved.','error');return;}
@@ -9387,6 +9497,7 @@ function init() {
   bindRecheckReminder();
   bindBackToTop();
   bindCalculator();
+  bindModes();
   bindDataTab();
   bindInsightsTab();
   bindSettings();

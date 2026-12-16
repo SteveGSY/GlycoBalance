@@ -132,6 +132,38 @@
         </div>
       </div>
 
+      <div class="card mode-card" id="modeCard" hidden>
+        <div class="card-title"><span>Period &amp; sick days</span></div>
+        <p class="share-note">Optional and private to this phone. Nothing here is shared, synced or backed up. Pipsteady never switches a mode on or changes a dose by itself.</p>
+        <div class="mode-toggle-row" id="modeTogglePeriod" hidden>
+          <label class="sync-setting-change"><input type="checkbox" id="modeActivePeriod" /> <span>Period mode on now</span></label>
+          <p class="share-note" id="modeSummaryPeriod"></p>
+        </div>
+        <div class="mode-toggle-row" id="modeToggleSick" hidden>
+          <label class="sync-setting-change"><input type="checkbox" id="modeActiveSick" /> <span>Sick-day mode on now</span></label>
+          <p class="share-note" id="modeSummarySick"></p>
+        </div>
+        <div id="sickDayGuidance" hidden>
+          <p class="lead-note"><strong class="lead-heading">Sick-day checks</strong>Follow your own sick-day plan from your diabetes team first. This is general NHS-style guidance, not medical advice.</p>
+          <ul class="mode-guidance-list">
+            <li>Do not stop insulin, even if eating less. If unsure, contact your diabetes team.</li>
+            <li>Check glucose more often, about every 2 hours while ill, including overnight if your plan says so.</li>
+            <li>Check ketones when ill, especially if glucose is over 14 mmol/L, and log the result when Pipsteady asks.</li>
+            <li>Sip fluids little and often to avoid dehydration. If glucose is low, use sugary fluids or fast carbs as in your plan.</li>
+            <li>Recheck glucose and ketones as your plan says, often in about 2 hours.</li>
+            <li>Get urgent help for vomiting, tummy pain, fast breathing, drowsiness, ketones over 1.5 mmol/L, or if fluids will not stay down. Call NHS 111, or 999 in an emergency.</li>
+          </ul>
+        </div>
+        <div id="periodGuidance" hidden>
+          <p class="share-note">Glucose can run higher or lower around a period, and it varies a lot between people and months. Only use alternative values agreed with your diabetes team. Tagging doses here can help spot your own pattern.</p>
+        </div>
+        <div class="field">
+          <label for="modeLogNote">Note for next log entry (optional, this phone only)</label>
+          <input type="text" id="modeLogNote" maxlength="240" placeholder="e.g. vomiting, ate little, period day 1" autocomplete="off" />
+        </div>
+        <button type="button" class="btn-secondary" id="modeSettingsBtn">Set up period &amp; sick-day profiles</button>
+      </div>
+
       <div id="alertBanner" class="alert-banner" role="status" aria-live="polite">
         <div class="alert-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
@@ -436,7 +468,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.65.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.65.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.66.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.66.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -976,6 +1008,11 @@
             <span class="settings-menu-text"><span class="settings-menu-title">Quick carb buttons</span><span class="settings-menu-summary" data-summary-for="settings-presets">One-tap carb amounts on Calc</span></span>
             <span class="settings-menu-chevron" aria-hidden="true">›</span>
           </button>
+          <button type="button" class="settings-menu-row" data-settings-open="settings-modes" data-search="period sick day illness ketones profile private">
+            <span class="settings-menu-icon" aria-hidden="true">🌿</span>
+            <span class="settings-menu-text"><span class="settings-menu-title">Period &amp; sick days</span><span class="settings-menu-summary" data-summary-for="settings-modes">Optional private profiles, this phone only</span></span>
+            <span class="settings-menu-chevron" aria-hidden="true">›</span>
+          </button>
         </div>
         <div class="settings-menu-group" data-settings-group>
           <h3>Display &amp; family</h3>
@@ -1100,6 +1137,44 @@
           </select>
           <p class="share-note" id="stackingWarnHelp">Before a dose is logged, Pipsteady checks insulin still active from earlier doses. At or above this level it asks you to confirm, so doses do not stack up unnoticed and cause low glucose. Choose the level agreed with your diabetes team. Whatever you choose here, a dose that would take total active insulin over 30 U is always blocked.</p>
         </div>
+      </div>
+
+      <div class="card" id="settings-modes">
+        <div class="card-title"><span>Period &amp; sick days</span></div>
+        <p class="lead-note"><strong class="lead-heading">Private and optional</strong>These profiles, tags and notes stay on this phone only. They are never family-shared, cloud-synced or put in a backup file. Turn a mode on only when it applies. If both are on, sick-day values win where entered.</p>
+        <div class="slot-box mode-profile">
+          <h3>Period</h3>
+          <p class="share-note">Hormones around a period can make insulin work differently. Some people run higher before a period and lower during it; others notice the opposite or no change.</p>
+          <label class="sync-setting-change"><input type="checkbox" id="modeEnabledPeriod" /> <span>Use period mode on this phone</span></label>
+          <label class="sync-setting-change"><input type="checkbox" id="modeSettingsActivePeriod" /> <span>Period mode is on now</span></label>
+          <p class="share-note">Leave a box blank to keep your usual value. Only enter alternative values agreed with your diabetes team. Pipsteady does not suggest values and never applies them unless this mode is on.</p>
+          <div class="grid-2">
+            <div class="field"><label for="modeTargetPeriod">Alternative target (mmol/L)</label><input type="number" id="modeTargetPeriod" inputmode="decimal" step="0.1" min="4" max="10" placeholder="Usual" /></div>
+            <div class="field"><label for="modeIcrPeriod">Alternative carb ratio, 1 U per … g</label><input type="number" id="modeIcrPeriod" inputmode="decimal" step="0.5" min="1" max="50" placeholder="Usual" /></div>
+            <div class="field"><label for="modeLowPeriod">Alternative range low (mmol/L)</label><input type="number" id="modeLowPeriod" inputmode="decimal" step="0.1" min="3.9" max="8" placeholder="Usual" /></div>
+            <div class="field"><label for="modeHighPeriod">Alternative range high (mmol/L)</label><input type="number" id="modeHighPeriod" inputmode="decimal" step="0.1" min="5" max="10" placeholder="Usual" /></div>
+            <div class="field"><label for="modeIsfPeriod">Alternative correction, 1 U lowers … mmol/L</label><input type="number" id="modeIsfPeriod" inputmode="decimal" step="0.1" min="0.2" max="15" placeholder="Usual" /></div>
+          </div>
+          <div class="field"><label for="modePlanPeriod">My agreed plan note (optional, this phone only)</label><input type="text" id="modePlanPeriod" maxlength="240" placeholder="e.g. plan agreed with diabetes team" autocomplete="off" /></div>
+        </div>
+        <div class="slot-box mode-profile">
+          <h3>Sick day</h3>
+          <p class="share-note">Illness can push glucose up or down and raise ketone risk. Sick-day mode adds checks and reminders to follow your agreed plan; it does not work out extra insulin.</p>
+          <label class="sync-setting-change"><input type="checkbox" id="modeEnabledSick" /> <span>Use sick day mode on this phone</span></label>
+          <label class="sync-setting-change"><input type="checkbox" id="modeSettingsActiveSick" /> <span>Sick day mode is on now</span></label>
+          <p class="share-note">Leave a box blank to keep your usual value. Only enter alternative values agreed with your diabetes team. Pipsteady does not suggest values and never applies them unless this mode is on.</p>
+          <div class="grid-2">
+            <div class="field"><label for="modeTargetSick">Alternative target (mmol/L)</label><input type="number" id="modeTargetSick" inputmode="decimal" step="0.1" min="4" max="10" placeholder="Usual" /></div>
+            <div class="field"><label for="modeIcrSick">Alternative carb ratio, 1 U per … g</label><input type="number" id="modeIcrSick" inputmode="decimal" step="0.5" min="1" max="50" placeholder="Usual" /></div>
+            <div class="field"><label for="modeLowSick">Alternative range low (mmol/L)</label><input type="number" id="modeLowSick" inputmode="decimal" step="0.1" min="3.9" max="8" placeholder="Usual" /></div>
+            <div class="field"><label for="modeHighSick">Alternative range high (mmol/L)</label><input type="number" id="modeHighSick" inputmode="decimal" step="0.1" min="5" max="10" placeholder="Usual" /></div>
+            <div class="field"><label for="modeIsfSick">Alternative correction, 1 U lowers … mmol/L</label><input type="number" id="modeIsfSick" inputmode="decimal" step="0.1" min="0.2" max="15" placeholder="Usual" /></div>
+          </div>
+          <div class="field"><label for="modePlanSick">My agreed plan note (optional, this phone only)</label><input type="text" id="modePlanSick" maxlength="240" placeholder="e.g. plan agreed with diabetes team" autocomplete="off" /></div>
+        </div>
+        <p class="field-error" id="modeSettingsError" role="alert"></p>
+        <button type="button" class="btn-primary" id="modeSaveBtn">Save period &amp; sick-day profiles</button>
+        <p class="share-note" id="modeSaveStatus" role="status"></p>
       </div>
 
       <div class="card" id="settings-ratios">
@@ -1291,7 +1366,7 @@
             <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.65.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.66.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1299,7 +1374,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.65.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.66.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
