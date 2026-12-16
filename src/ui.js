@@ -289,6 +289,7 @@ import { FORGOT_PIN_TEXT, adultPinOptedIn, hasPin, pinRequired, setAdultPinOptIn
 import { installId, verifyRecoveryCode } from './recovery.js';
 import { biometricAvailable, enrolBiometric, hasBiometric, unlockWithBiometric } from './biometric.js';
 import { clinicReport, repeatLastMeal, todayStrip } from './top5.js';
+import { freshness, recentEvents, carerSummary, failClosedCheck } from './family-view.js';
 import { activeModeIds, clearModeProfiles, effectiveSettings, loadModeLog, loadModeProfiles, modeLogLabel, modeProfileSummary, normalizeModeProfiles, recordModeLog, saveModeLog, saveModeProfiles } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -3423,6 +3424,14 @@ function renderTodayCard() {
     `${t.dosesToday} dose${t.dosesToday === 1 ? '' : 's'} today · ${t.unitsToday.toFixed(2)} U · ${t.carbsToday} g carbs · ` +
     `${t.iob.toFixed(2)} U insulin on board` +
     (t.latestGlucose ? ` · latest reading ${time(t.latestGlucose.timestamp)}` : ' · connect Dexcom or log a reading to fill this in'));
+  const fresh = freshness({ latestReadingAt: t.latestGlucose?.timestamp || null,
+    lastSyncedAt: cloudState.lastSyncedAt, syncEnabled: cloudState.enabled, syncPending: cloudState.pending });
+  const events = recentEvents(state.history);
+  setText('familyFresh', fresh.reading.text);
+  setText('familySyncFresh', fresh.sync.text);
+  setText('familyEvents', `Last 24 hours: ${events.hypoTreatments24h} hypo treatment(s) · ${events.ketoneChecks24h} ketone check(s) · ${events.highReadings24h} high reading(s) logged`);
+  const summary = $('carerSummary');
+  if (summary && !summary.hidden) summary.textContent = carerSummary({ latestGlucose: t.latestGlucose, iob: t.iob, events, fresh });
 }
 function setCarbsFromMeal(carbs, label) {
   const input = $('carbsInput'); if (!input) return;
@@ -3440,6 +3449,13 @@ function bindTop5() {
   $('bigLogBtn')?.addEventListener('click', goLogDose);
   $('todayLogBtn')?.addEventListener('click', goLogDose);
   $('todayViewLogBtn')?.addEventListener('click', () => switchTab('log'));
+  $('carerViewBtn')?.addEventListener('click', () => {
+    const panel = $('carerSummary'); if (!panel) return;
+    panel.hidden = !panel.hidden;
+    $('carerViewBtn').setAttribute('aria-expanded', String(!panel.hidden));
+    $('carerViewBtn').textContent = panel.hidden ? 'School / carer view' : 'Hide school / carer view';
+    renderTodayCard();
+  });
   $('clinicReportBtn')?.addEventListener('click', () => {
     const days = Number($('clinicReportDays')?.value || 14);
     setText('clinicReportText', clinicReport({ history: state.history,
@@ -4511,6 +4527,9 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
     showKetonePrompt(bg);
     return;
   }
+  const failClosed = failClosedCheck({ glucoseSource, dexcomAt: (dexcomReading || lastDexcomReading)?.timestamp || null,
+    syncEnabled: cloudState.enabled, syncPending: cloudState.pending, lastSyncedAt: cloudState.lastSyncedAt });
+  if (failClosed.action === 'block') { toast(failClosed.text, 'error'); return; }
   const carbs = num($('carbsInput').value);
   const now = Date.now();
   const dexcomFields = dexcomCheckFieldsForLog(bg, now);
@@ -4565,7 +4584,7 @@ async function logDose({ stackingAcknowledged = false, givenConfirmed = false } 
       history: state.history, iobUnits: iobBreakdown(state.history, state.settings, new Date(now)).total, now });
     const ok = await confirmAction({title:`Have you given ${units} units?`,
       body: `${autoMealLine(result)}. Check this is the right meal time before dosing. ` +
-        (selfLevel ? `Self-levelling check: ${selfLevel.text} ` : '') + (adjusted
+        (failClosed.action === 'confirm' ? `${failClosed.text} ` : '') + (selfLevel ? `Self-levelling check: ${selfLevel.text} ` : '') + (adjusted
         ? `Warning: this is an adjusted dose — ${units} units instead of the recommended ${result.total.toFixed(2)} units. ` +
           (ageMode==='child' ? 'Check with a grown-up. ' : 'Only log it if that is part of your agreed plan. ')
         : '') +

@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.86.0',
+    summary: 'Family view on Calc: clear fresh/stale glucose and family-sync status, last-24-hours hypo/ketone/high counts, and a read-only School / carer view. New About landing page plus Safety and Security notes. Dose maths unchanged.'
+  },
+  {
     version: '4.85.0',
     summary: 'Insights now has its own “How are your meal ratios working?” card. Each meal ratio gets a plain verdict (working well, often still high, often low after, mixed, or no clear pattern), the numbers behind it, and a cautious suggestion to discuss. It always says to check with your diabetes team before changing any ratio, and Pipsteady never changes ratios by itself. Sync, once already set up, is now simple points instead of long text. Dose maths unchanged.'
   },

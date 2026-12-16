@@ -1,12 +1,12 @@
 # Pipsteady — steady days together
 
-Live app: https://stevegsy.github.io/Pipsteady/ · Source: https://github.com/SteveGSY/Pipsteady · Privacy: https://stevegsy.github.io/Pipsteady/privacy.html
+Live app: https://stevegsy.github.io/Pipsteady/ · Source: https://github.com/SteveGSY/Pipsteady · Privacy: https://stevegsy.github.io/Pipsteady/privacy.html · [About](about.html) · [Safety](SAFETY.md) · [Security](SECURITY.md)
 
 UK insulin bolus calculator (mmol/L). Offline-first PWA: local by
 default, with no Pipsteady account and no Pipsteady server, so
 there is no server cost and the app is independent of an internet
 connection when used as an installed PWA. Optional family cloud sync
-(off unless switched on) stores two passphrase-encrypted files in the
+(off unless switched on) stores one passphrase-encrypted file in the
 family's own Google Drive; see Family cloud sync below and
 [privacy.html](privacy.html). Settings, dose history,
 quick-carb presets and family-sync bookkeeping live in this browser's
