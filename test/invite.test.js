@@ -28,14 +28,14 @@ test('invite: code and link round-trip, IDs only in the fragment', () => {
   assert.ok(code.startsWith(INVITE_CODE_PREFIX));
   const parsed = parseInviteInput(code);
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.invite, invite);
+  assert.deepEqual(parsed.invite, { mainFileId: MAIN, glucoseFileId: null });
 
   const link = buildInviteLink('https://stevegsy.github.io/Pipsteady/', invite);
   assert.ok(link.startsWith('https://stevegsy.github.io/Pipsteady/#invite='));
   // Nothing before the fragment carries the code (never sent to server).
   assert.ok(!link.split('#')[0].includes(code));
-  assert.deepEqual(parseInviteInput(link).invite, invite);
-  assert.deepEqual(inviteFromHash(new URL(link).hash).invite, invite);
+  assert.deepEqual(parseInviteInput(link).invite, { mainFileId: MAIN, glucoseFileId: null });
+  assert.deepEqual(inviteFromHash(new URL(link).hash).invite, { mainFileId: MAIN, glucoseFileId: null });
   // Whitespace/line breaks from message apps are tolerated.
   assert.equal(parseInviteInput(`  ${code.slice(0, 20)}\n${code.slice(20)} `).ok, true);
   // Glucose file is optional.
@@ -54,7 +54,7 @@ test('invite: payload carries only file IDs — extra fields are ignored', () =>
   const code = encodeInviteCode(invite);
   const decoded = JSON.parse(
     Buffer.from(code.slice(INVITE_CODE_PREFIX.length), 'base64url').toString());
-  assert.deepEqual(Object.keys(decoded).sort(), ['g', 'm', 'v']);
+  assert.deepEqual(Object.keys(decoded).sort(), ['m', 'v']);
 });
 
 test('invite: malformed input explains plainly and changes nothing', () => {
@@ -96,7 +96,7 @@ test('invite: already-joined and different-family are plain no-ops', () => {
 });
 
 test('invite: picker is pre-filtered to exactly the invited file IDs', () => {
-  assert.equal(invitePickerFileIds(invite), `${MAIN},${GLUCOSE}`);
+  assert.equal(invitePickerFileIds(invite), MAIN);
   assert.equal(invitePickerFileIds({ mainFileId: MAIN }), MAIN);
   const ui = read('src/ui.js');
   assert.match(ui, /setFileIds\(fileIds\)/);
@@ -109,14 +109,14 @@ test('invite: picker is pre-filtered to exactly the invited file IDs', () => {
   assert.equal(both.missingMain, false);
   const onlyMain = identifyInvitedFiles([{ id: MAIN }], invite);
   assert.equal(onlyMain.missingMain, false);
-  assert.equal(onlyMain.missingGlucose, true);
+  assert.equal(onlyMain.missingGlucose, false);
   const none = identifyInvitedFiles([], invite);
   assert.equal(none.missingMain, true);
   const wrong = identifyInvitedFiles([{ id: '1SomeOtherFile_abcdefghijklmnop' }], invite);
   assert.equal(wrong.missingMain, true);
   // Not-shared explanation names the next step.
-  assert.match(ui, /Google showed no family files/);
-  assert.match(ui, /Share sync files with them/);
+  assert.match(ui, /Google showed no family file/);
+  assert.match(ui, /Share the sync file with them/);
 });
 
 test('invite: share-to-email validation', () => {
@@ -151,9 +151,9 @@ test('invite: Drive share uses permissions.create with drive.file scope', async 
     drive, mainFileId: MAIN, glucoseFileId: GLUCOSE,
     email: 'family@example.com', role: 'writer'
   });
-  assert.deepEqual(result.shared, ['main', 'glucose']);
+  assert.deepEqual(result.shared, ['main']);
   assert.deepEqual(result.failed, []);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   for (const call of calls) {
     assert.match(call.url, /\/drive\/v3\/files\/.+\/permissions\?sendNotificationEmail=true/);
     assert.equal(call.options.method, 'POST');
@@ -163,18 +163,15 @@ test('invite: Drive share uses permissions.create with drive.file scope', async 
   }
   // Partial failure is reported per file, never hidden.
   const flaky = {
-    shareFileWithEmail: async (fileId) => {
-      if (fileId === GLUCOSE) throw new Error('nope');
-      return { id: 'p' };
-    }
+    shareFileWithEmail: async () => { throw new Error('nope'); }
   };
   const partial = await shareCloudFilesWithEmail({
     drive: flaky, mainFileId: MAIN, glucoseFileId: GLUCOSE,
     email: 'family@example.com'
   });
-  assert.deepEqual(partial.shared, ['main']);
+  assert.deepEqual(partial.shared, []);
   assert.equal(partial.failed.length, 1);
-  assert.equal(partial.failed[0].kind, 'glucose');
+  assert.equal(partial.failed[0].kind, 'main');
 });
 
 test('invite: QR code is generated on-device as SVG, no third party', () => {
@@ -212,7 +209,7 @@ test('invite: UI wiring — owner panel, banner, paste code, launch', () => {
   assert.match(ui, /acceptInvite\(inviteParsed\)/);
   assert.match(ui, /joinCloudSync\(pendingInvite\)/);
   assert.match(ui, /shareCloudFilesWithEmail/);
-  assert.match(ui, /confirmAction\(\{\s*\n?\s*title: 'Share sync files with them\?'/);
+  assert.match(ui, /confirmAction\(\{\s*\n?\s*title: 'Share the sync file with them\?'/);
   // Invite launch lands on Sync; plain launch still lands on Calc.
   assert.equal(launchPlan({ hasInvite: true }).tab, 'sync');
   assert.equal(launchPlan({}).tab, 'calc');
@@ -269,9 +266,9 @@ test('invite: empty Picker is explained, with account check and recovery routes'
   const html = read('index.html');
   // Guidance before the Picker opens: No documents -> Cancel, not frozen.
   assert.match(html, /No documents/);
-  assert.match(html, /tap Cancel: that means the files are not shared/);
+  assert.match(html, /tap Cancel: that means the file is not shared/);
   assert.match(ui, /Signed in as \$\{cloudJoinAccountEmail\}/);
-  assert.match(ui, /tap Cancel: the files are not shared with/);
+  assert.match(ui, /tap Cancel: the file is not shared with/);
   // Invite on an account that can already see the files skips Picker.
   const join = ui.slice(ui.indexOf('async function joinCloudSync'));
   assert.ok(join.indexOf('existing.main.id === cleanInvite.mainFileId') <

@@ -124,12 +124,12 @@ test('invite instructions as numbered steps (v4.42.3)', () => {
   assert.doesNotMatch(html, /Three steps:/);
   assert.match(html, /<ol class="invite-steps">/);
   assert.equal((html.match(/class="invite-step"/g) || []).length >= 2, true);
-  assert.match(html, /Share the sync files/);
+  assert.match(html, /Share the one sync file/);
   assert.match(html, /Send the invite/);
   assert.match(html, /Tell them the passphrase/);
   assert.match(html, /id="cloudInviteStep1Done" hidden>✓ Done/);
   // Email under step 1, QR under step 2, passphrase note step 3.
-  assert.ok(html.indexOf('Share the sync files') < html.indexOf('cloudInviteEmail'));
+  assert.ok(html.indexOf('Share the one sync file') < html.indexOf('cloudInviteEmail'));
   assert.ok(html.indexOf('cloudInviteEmail') < html.indexOf('Send the invite'));
   assert.ok(html.indexOf('Send the invite') < html.indexOf('cloudInviteQr'));
   assert.ok(html.indexOf('cloudInviteQr') < html.indexOf('Tell them the passphrase'));
@@ -269,4 +269,18 @@ test('polish pass: consistent card padding every page (v4.62.0)', () => {
   assert.match(v, /\.stat, \.slot-box, \.sync-setting-change \{ padding: 12px 14px; \}/);
   assert.match(v, /#view-log \.log-item \{ padding: 14px 12px; \}/);
   assert.match(v, /html\[data-age-mode="child"\] \.card \{ padding: 20px; \}/);
+});
+
+test('PIN fields are masked non-credentials; pages clear bottom menu', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  for (const id of ['pinInput','pinConfirmInput','parentPinInput','parentPinConfirmInput','setupPin','passphraseInput','passphraseConfirmInput']) {
+    const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] || '';
+    assert.match(tag, /type="text"/, id);
+    assert.match(tag, /masked-secret/, id);
+    assert.match(tag, /autocomplete="off"/, id);
+    assert.doesNotMatch(tag, /one-time-code|current-password|new-password/, id);
+  }
+  assert.doesNotMatch(html, /autocomplete="one-time-code"/);
+  assert.match(css, /padding-bottom: calc\(124px \+ env\(safe-area-inset-bottom\)\)/);
 });

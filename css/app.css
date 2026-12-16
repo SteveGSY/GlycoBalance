@@ -5005,3 +5005,14 @@ input,select,textarea{max-width:100%;font-size:16px}
     --shadow: 0 2px 6px rgba(96,70,38,.10), 0 12px 28px rgba(96,70,38,.12);
   }
 }
+
+/* Bottom clearance (Stephen): every page must scroll fully clear of
+   the fixed bottom menu. A later compact rule had reset container
+   bottom padding to 32px, cutting content off behind the tab bar. */
+@media (max-width: 700px) {
+  .container { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  main .view, .tab-panel { padding-bottom: 24px; }
+}
+@media (min-width: 701px) {
+  .container { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+}

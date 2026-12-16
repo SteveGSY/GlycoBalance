@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.68.0',
+    summary:
+      'Google family sharing is simpler: one encrypted file, not two. Log, settings and glucose history now travel together in a single fixed-name file, Pipsteady family sync, so inviting family shares one file and joining picks one file. Older families keep working: the old separate glucose file is folded into the combined file on sync and kept updated for older phones during the changeover. Old invite links still work. Dose maths unchanged.'
+  },
+  {
     version: '4.67.0',
     summary:
       'Compact exercise mode alongside period and sick-day modes, private to this phone. Switch it on only if you want it, then turn it on for activity. Alternative target, range, carb ratio and correction boxes start blank, so usual settings apply until you enter values agreed with your diabetes team. Exercise mode shows hypo checks for before, during and after activity, including delayed lows, and tags log entries on this phone only. Tags and notes are never shared, synced or backed up. Dose maths unchanged.'

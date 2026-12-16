@@ -1,12 +1,11 @@
 /**
  * Family invite link / QR code for cloud sync joining.
  *
- * An invite carries ONLY the two Google Drive file IDs (log/settings
- * and glucose history). It never carries the family passphrase, any
+ * An invite carries ONLY the one Google Drive sync file ID. It never carries the family passphrase, any
  * health data, or any Google token: the link on its own opens
- * nothing. The receiver still needs (1) the files shared to their
+ * nothing. The receiver still needs (1) the file shared to their
  * own Google account in Drive, (2) one tap in Google's file picker
- * to grant Pipsteady access to exactly those files, and (3) the
+ * to grant Pipsteady access to exactly that file, and (3) the
  * family passphrase, shared separately.
  *
  * The IDs ride in the URL fragment (#invite=...), which browsers
@@ -50,7 +49,7 @@ function b64urlDecodeText(text) {
 }
 
 /**
- * Build the invite payload from the synced file IDs.
+ * Build the invite payload from the one synced file ID. Older invites may also carry a legacy glucose ID; it is parsed for compatibility but never put into new invites or the Picker.
  * Returns { mainFileId, glucoseFileId } or null when the main file
  * ID is missing/invalid (no invite can be made yet).
  */
@@ -68,7 +67,6 @@ export function encodeInviteCode(invite) {
   const clean = makeInvite(invite || {});
   if (!clean) return null;
   const payload = { v: 1, m: clean.mainFileId };
-  if (clean.glucoseFileId) payload.g = clean.glucoseFileId;
   return INVITE_CODE_PREFIX + b64urlEncodeText(JSON.stringify(payload));
 }
 
@@ -93,7 +91,7 @@ const MALFORMED =
  * URL fragment, or the bare invite code (with stray whitespace or
  * line breaks from a message app). Returns
  * { ok: true, invite } or { ok: false, error } in plain English.
- * Extra fields in the payload are ignored — only the two file IDs
+ * Extra fields in the payload are ignored — only the file ID (plus a legacy glucose ID in old invites)
  * are ever read, so a doctored invite cannot smuggle settings,
  * a passphrase, or anything else into the join.
  */
@@ -161,21 +159,19 @@ export function inviteJoinDecision({ invite, cloudState } = {}) {
 
 /**
  * Comma-separated file IDs for Google Picker DocsView.setFileIds,
- * which pre-navigates the picker to exactly these files. Files the
+ * which pre-navigates the picker to exactly this file. Files the
  * signed-in account cannot access are excluded by Google, which is
  * how "not shared to this account" shows up.
  */
 export function invitePickerFileIds(invite) {
   const clean = makeInvite(invite || {});
   if (!clean) return '';
-  return [clean.mainFileId, clean.glucoseFileId].filter(Boolean).join(',');
+  return clean.mainFileId;
 }
 
 /**
  * Match picker results back to the invite by exact file ID (never
- * by name — names can collide). Returns the picked docs plus which
- * invited files are missing, so the UI can say plainly whether the
- * log file, the glucose file, or both were not picked/shared.
+ * by name — names can collide). Returns the picked docs plus whether the one invited file was picked/shared. A legacy glucose doc is reported if present but is never required.
  */
 export function identifyInvitedFiles(docs, invite) {
   const clean = makeInvite(invite || {});
@@ -189,7 +185,7 @@ export function identifyInvitedFiles(docs, invite) {
     main,
     glucose,
     missingMain: !main,
-    missingGlucose: Boolean(clean.glucoseFileId) && !glucose
+    missingGlucose: false
   };
 }
 

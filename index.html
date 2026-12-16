@@ -118,7 +118,7 @@
       </div>
       <details class="safety-note safety-compact">
         <summary><strong>Check every dose.</strong> This is a dose calculator helper. It is not medical advice. <span class="safety-more">Full warning ›</span></summary>
-        <div>This is an dose calculator helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
+        <div>This is a dose calculator helper, not medical advice. Always confirm doses with your diabetes team, and never take insulin for a hypo.</div>
       </details>
 
       <div class="warm-greeting" id="warmGreeting">
@@ -482,7 +482,7 @@
         Guidance only — not a medical device. Always check all settings and every dosage yourself.
         <span class="disclaimer-footer-link">Read the full disclaimer</span>
       </button>
-      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.67.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.67.0</span></button>
+      <button type="button" class="home-version" id="homeVersionBtn" aria-label="Pipsteady version v4.68.0. Open Settings About and updates.">Pipsteady <span id="homeVersion">v4.68.0</span></button>
     </section>
 
     <!-- Data ------------------------------------------------------------- -->
@@ -689,11 +689,11 @@
         <ul class="data-safety-list">
             <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
             <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
-            <li><strong>Family sync is locked.</strong> If you switch it on, the files sit in the family owner's own Google Drive, scrambled with your family passphrase before they leave the phone. Google cannot read them.</li>
-            <li><strong>Only the sync files.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
-            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked files, never in backups or exports.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the file sits in the family owner's own Google Drive, scrambled with your family passphrase before it leaves the phone. Google cannot read it.</li>
+            <li><strong>Only the sync file.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked file, never in backups or exports.</li>
             <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
-            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <p class="share-note">UK GDPR in plain English, including your rights and the ICO, is on the privacy page. It is an explanation, not legal advice.</p>
         <a class="privacy-row" href="privacy.html"><span>Read the full privacy page</span><span aria-hidden="true">›</span></a>
@@ -705,7 +705,7 @@
         <div class="sync-chooser">
           <button type="button" class="sync-choice" id="syncChoiceCloud" aria-pressed="false">
             <span class="sync-choice-title">Automatic — Google Drive <span class="recommended-badge">Recommended</span></span>
-            <span class="sync-choice-sub">Choose this if family phones should stay up to date by themselves. Encrypted files sync automatically.</span>
+            <span class="sync-choice-sub">Choose this if family phones should stay up to date by themselves. One encrypted file syncs automatically.</span>
           </button>
           <button type="button" class="sync-choice" id="syncChoiceMessage" aria-pressed="false">
             <span class="sync-choice-title">Manual message — WhatsApp</span>
@@ -757,33 +757,33 @@
         <p class="share-note" id="cloudDiag" hidden></p>
           <div class="sync-preview" id="cloudInviteBanner" hidden>
             <div class="card-title card-title--spaced"><span>You've been invited to join family sync</span></div>
-            <p class="share-note" id="cloudInviteBannerBody">Tap Join and sign in with the Google account the family files were shared with. Google will show the family files — select both and tap Select. If Google says “No documents”, tap Cancel: that means the files are not shared with the account you signed in with, and Pipsteady will show you what to check. Then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
+            <p class="share-note" id="cloudInviteBannerBody">Tap Join and sign in with the Google account the family file was shared with. Google will show one file, “Pipsteady family sync” (older families: “GlycoBalance family sync”) — tap the one file, then Select. If Google says “No documents”, tap Cancel: that means the file is not shared with the account you signed in with, and Pipsteady will show you what to check. Then enter the family passphrase. Nothing merges until you check the preview and tap OK.</p>
             <button type="button" class="btn-primary" id="cloudInviteJoinBtn">Join family sync from this invite</button>
             <button type="button" class="btn-secondary" id="cloudInviteDismissBtn">Not now</button>
           </div>
         <div id="cloudOffPanel">
           <details class="sync-explainer">
             <summary>How automatic sync works</summary>
-            <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through two encrypted files in Google Drive — Google cannot read them, and each person signs in with their own Google account. The calculator and log keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
+            <p class="share-note">Optional and off unless you switch it on. Family phones sync automatically through one encrypted file in Google Drive — Google cannot read it, and each person signs in with their own Google account. The calculator and log keep working offline exactly as now, and message sync below still works. Sync happens when the app is opened, after logging, when a connection returns, or when you tap Sync now — it is not an instant alarm while the app is closed.</p>
           </details>
           <div class="sync-preview" id="cloudFoundPanel" hidden>
-          <div class="card-title card-title--spaced"><span>Family sync files found</span></div>
-          <p class="share-note" id="cloudFoundBody">This Google account already has Pipsteady family sync files, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
+          <div class="card-title card-title--spaced"><span>Family sync file found</span></div>
+          <p class="share-note" id="cloudFoundBody">This Google account already has a Pipsteady family sync file, so this phone should join that family sync — not start a new one. Tap Join, enter the family passphrase, and check the preview before anything merges.</p>
           <button type="button" class="btn-primary" id="cloudFoundJoinBtn">Join this family sync</button>
           <button type="button" class="btn-secondary" id="cloudStartNewBtn">Start a new family instead</button>
           <p class="share-note">Starting new creates a separate family sync. Only do that if the files found belong to a different family or an old test.</p>
         </div>
-        <p class="sync-phone-label" id="cloudSetupLabel">Choose this if nobody has set up family sync yet — this phone creates the files.</p>
+        <p class="sync-phone-label" id="cloudSetupLabel">Choose this if nobody has set up family sync yet — this phone creates one file named “Pipsteady family sync”.</p>
           <button type="button" class="btn-primary" id="cloudSetupBtn">First phone — set up cloud sync</button>
           <details class="sync-explainer">
             <summary>First phone details</summary>
-            <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). Pipsteady creates the encrypted files in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
+            <p class="share-note">Sign in with Google and choose a family passphrase (at least 10 characters). Pipsteady creates one encrypted file, “Pipsteady family sync”, in your Drive. If you forget the passphrase the cloud copy cannot be unlocked — but every phone still holds its own data, and cloud sync can be reset with a new passphrase from a phone that has the data.</p>
           </details>
           <p class="sync-phone-label" id="cloudJoinLabel">Choose this if family sync already exists and this phone is joining it.</p>
           <button type="button" class="btn-primary" id="cloudJoinBtn">Another phone — join family cloud sync</button>
           <details class="sync-explainer">
             <summary>Another phone details</summary>
-            <p class="share-note">Sign in with your own Google account. Pipsteady first checks whether sync files are already visible to that account and joins those; if not, you pick the shared Pipsteady files, then enter the family passphrase. You will see a preview before anything merges.</p>
+            <p class="share-note">Sign in with your own Google account. Pipsteady first checks whether the sync file is already visible to that account and joins those; if not, you pick the one shared Pipsteady file, then enter the family passphrase. You will see a preview before anything merges.</p>
           </details>
           <details class="sync-explainer" id="cloudInviteCodeDetails">
             <summary>Have an invite code?</summary>
@@ -809,14 +809,14 @@
             <div id="cloudSettingsList"></div>
             <button type="button" class="btn-primary" id="cloudSettingsApplyBtn">OK — apply ticked settings</button>
           </div>
-          <p class="share-note lead-note"><strong class="lead-heading">Dexcom login is part of family cloud sync</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it. There is no tick box. Anyone with the family passphrase and access to the sync files gets the full Dexcom account login (the main Dexcom password gives full control, not just glucose viewing), so keep the passphrase private and only share files with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
+          <p class="share-note lead-note"><strong class="lead-heading">Dexcom login is part of family cloud sync</strong> If Dexcom is connected on any family phone, its login is stored encrypted in the cloud sync file so every family phone can use it. There is no tick box. Anyone with the family passphrase and access to the sync file gets the full Dexcom account login (the main Dexcom password gives full control, not just glucose viewing), so keep the passphrase private and only share the file with family you trust. Disconnecting Dexcom removes it from the cloud on the next sync. It is never in backups or exports.</p>
           <div class="sync-preview" id="cloudInvitePanel">
             <div class="card-title card-title--spaced"><span>Invite a family member</span></div>
             <ol class="invite-steps">
               <li class="invite-step" id="cloudInviteStep1">
                 <div class="invite-step-head">
                   <span class="invite-step-num" aria-hidden="true">1</span>
-                  <strong>Share the sync files</strong>
+                  <strong>Share the one sync file</strong>
                   <span class="invite-step-done" id="cloudInviteStep1Done" hidden>✓ Done</span>
                 </div>
                 <p class="invite-step-note">Enter their Google account email.</p>
@@ -828,7 +828,7 @@
                   <input type="checkbox" id="cloudInviteViewOnly" />
                   <span>View-only — they can receive updates but not upload logs</span>
                 </label>
-                <button type="button" class="btn-primary" id="cloudInviteShareBtn">Share sync files with them</button>
+                <button type="button" class="btn-primary" id="cloudInviteShareBtn">Share the sync file with them</button>
                 <p class="share-note" id="cloudInviteShareStatus" role="status"></p>
               </li>
               <li class="invite-step">
@@ -864,16 +864,14 @@
                 <p class="invite-step-note">Tell them the family passphrase separately. It is never in the link or QR code.</p>
                 <details class="sync-explainer">
                   <summary>Sharing in Google Drive instead, and removing someone</summary>
-                  <p class="share-note" id="cloudShareNote">You can also share both files yourself in Google Drive (edit access to upload, view-only to just receive). To remove someone, unshare the files in Drive and change the family passphrase — they keep whatever is already on their phone.</p>
+                  <p class="share-note" id="cloudShareNote">You can also share the one sync file yourself in Google Drive (edit access to upload, view-only to just receive). To remove someone, unshare the file in Drive and change the family passphrase — they keep whatever is already on their phone.</p>
                   <div class="grid-2">
-                    <a class="btn-secondary cloud-link-btn" id="cloudShareMainLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share log file in Drive</a>
-                    <a class="btn-secondary cloud-link-btn" id="cloudShareGlucoseLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share glucose file in Drive</a>
+                    <a class="btn-secondary cloud-link-btn" id="cloudShareMainLink" href="https://drive.google.com/" target="_blank" rel="noopener">Share sync file in Drive</a>
                   </div>
                 </details>
               </li>
             </ol>
           </div>
-          <button type="button" class="btn-secondary" id="cloudPickGlucoseBtn" hidden>Pick glucose history file</button>
           <div class="grid-2">
             <button type="button" class="btn-secondary" id="cloudChangePassBtn">Change family passphrase</button>
             <button type="button" class="btn-danger-outline" id="cloudDisconnectBtn">Disconnect cloud sync</button>
@@ -1343,7 +1341,7 @@
           </div>
           <div class="field">
             <label for="dexcomPassword">Dexcom password</label>
-            <p class="share-note lead-note"><strong class="lead-heading">Warning</strong>This password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted. Anyone with the family password and sync files gets it. Only share with people you fully trust.</p>
+            <p class="share-note lead-note"><strong class="lead-heading">Warning</strong>This password gives full control of the Dexcom account. In family cloud sync it is always stored encrypted. Anyone with the family password and sync file gets it. Only share with people you fully trust.</p>
             <input type="password" id="dexcomPassword" name="dexcom-password" autocomplete="current-password" />
           </div>
           <label class="sync-setting-change dexcom-persistent-check">
@@ -1388,14 +1386,14 @@
         <ul class="data-safety-list">
             <li><strong>No Pipsteady server.</strong> There is no Pipsteady account and nowhere for us to keep your data. We cannot see it.</li>
             <li><strong>Your phone first.</strong> Settings, log and glucose history live on this phone and work offline.</li>
-            <li><strong>Family sync is locked.</strong> If you switch it on, the files sit in the family owner's own Google Drive, scrambled with your family passphrase before they leave the phone. Google cannot read them.</li>
-            <li><strong>Only the sync files.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
-            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked files, never in backups or exports.</li>
+            <li><strong>Family sync is locked.</strong> If you switch it on, the file sits in the family owner's own Google Drive, scrambled with your family passphrase before it leaves the phone. Google cannot read it.</li>
+            <li><strong>Only the sync file.</strong> Google permission covers only files Pipsteady created or you pick yourself. Pipsteady cannot browse the rest of anyone's Drive.</li>
+            <li><strong>Dexcom stays protected.</strong> The login stays on this phone. In family sync it only travels scrambled inside the locked file, never in backups or exports.</li>
             <li><strong>No tracking, no adverts, no selling.</strong> Nothing about you is collected, profiled or sold. Ever.</li>
-            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive files, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
+            <li><strong>You can delete it.</strong> Disconnect sync, unshare the Drive file, or clear all data in Settings. Deleting asks for the adult PIN first.</li>
           </ul>
         <a class="privacy-row" href="privacy.html"><span>Privacy — what stays on this phone and what optional sync sends</span><span aria-hidden="true">›</span></a>
-        <p class="share-note">Version <strong id="aboutVersion">v4.67.0</strong> — also in App updates below.</p>
+        <p class="share-note">Version <strong id="aboutVersion">v4.68.0</strong> — also in App updates below.</p>
         <p class="share-note" id="appCredit">Pipsteady was created by Stephen Vaudin, built with help from Muse (Meta's personal AI assistant).</p>
         <p class="share-note">© 2026 Stephen Vaudin. Pipsteady, Pip the balance-line character and the Pipsteady artwork are Stephen Vaudin's. All rights reserved. Free for personal and family use; see the licence in the source repository. Third-party names and trademarks belong to their owners. Pipsteady is unofficial and is not affiliated with or endorsed by Dexcom, the NHS, Google, WhatsApp or Glooko. Not an NHS app.</p>
       </div>
@@ -1403,7 +1401,7 @@
       <div class="card" id="settings-updates">
         <div class="card-title"><span>App updates</span></div>
         <div class="pwa-box" id="settingsUpdateBox">
-          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.67.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
+          <p class="note-text">Current version: <strong id="settingsCurrentVersion">v4.68.0</strong>. Pipsteady checks for a newer version when it opens, when you come back to it, and every 15 minutes while it is open. Checking sends nothing — it reads a tiny version file from the same site, with no Pipsteady server and no cost.</p>
           <p id="updateCheckStatus" role="status" aria-live="polite" class="note-text">Tap Check for updates to check now.</p>
           <p class="share-note" id="updateLastChecked">Last checked: never on this phone.</p>
           <p class="share-note" id="settingsWhatsNew"></p>
@@ -1414,7 +1412,7 @@
 
       <div class="card danger-zone" id="settings-danger">
         <div class="card-title"><span>Delete data</span></div>
-        <p class="muted note-text">Clearing deletes everything Pipsteady holds on this phone, including the Dexcom login and the family sync key. It asks for the adult PIN first. Export a backup first if you might want it back. Encrypted family files stay in the family owner's Google Drive until the owner deletes or unshares them there.</p>
+        <p class="muted note-text">Clearing deletes everything Pipsteady holds on this phone, including the Dexcom login and the family sync key. It asks for the adult PIN first. Export a backup first if you might want it back. Encrypted family files stay in the family owner's Google Drive until the owner deletes or unshares it there.</p>
         <button type="button" class="btn-danger-outline" id="clearBtn">Clear all data…</button>
       </div>
     </section>
@@ -1442,9 +1440,9 @@
     <h2 id="pinTitle">Parent PIN</h2>
     <p id="pinBody">Settings and Sync are locked in Child mode. A grown-up should enter the parent PIN.</p>
     <div class="field"><label for="pinInput">Parent PIN</label>
-    <input type="text" class="masked-secret" id="pinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+    <input type="text" class="masked-secret" id="pinInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
     <div class="field" id="pinConfirmWrap" hidden><label for="pinConfirmInput">Type the PIN again to confirm</label>
-    <input type="text" class="masked-secret" id="pinConfirmInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
+    <input type="text" class="masked-secret" id="pinConfirmInput" data-form-type="other" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" /></div>
     <button type="button" class="btn-mini" id="pinVisibilityBtn" aria-pressed="false">Show PIN</button>
     <p class="field-error" id="pinError" role="alert"></p>
     <p class="share-note" id="pinForgot"></p>
@@ -1460,7 +1458,7 @@
       <div class="field"><label for="pinRecoveryCode">One-time recovery code</label>
       <input type="text" id="pinRecoveryCode" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
       <button type="button" class="btn-secondary" id="pinRecoverCodeBtn">Use recovery code</button>
-      <p class="share-note">No Google, family passphrase or Dexcom set up? A grown-up can clear Pipsteady data in the phone settings, set up again, and rejoin family sync or import a backup. Cloud family files are not deleted by clearing this phone.</p>
+      <p class="share-note">No Google, family passphrase or Dexcom set up? A grown-up can clear Pipsteady data in the phone settings, set up again, and rejoin family sync or import a backup. The cloud family file is not deleted by clearing this phone.</p>
     </div>
     <div class="grid-2">
       <button type="button" class="btn-secondary" id="pinCancel">Cancel</button>

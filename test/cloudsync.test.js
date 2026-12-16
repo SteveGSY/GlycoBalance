@@ -334,7 +334,6 @@ test('cloud: view-only member receives but cannot upload', async () => {
     aEntries: [dose('dose_a1', NOW - 1000)]
   });
   drive.files.get(aState.mainFileId).canEdit = false;
-  drive.files.get(aState.glucoseFileId).canEdit = false;
   b.history = [dose('dose_b1', NOW - 500, 1)];
   const summary = await syncCloudOnce({
     drive, cloudState: bState, getLocal: () => b, applyLocal: applyTo(b), now: NOW + 1000
@@ -534,7 +533,7 @@ test('cloud: setup resumes into created files instead of duplicating', async () 
   const realCreate = drive.createFile.bind(drive);
   let failMain = true;
   drive.createFile = async (name, text) => {
-    if (failMain && name === 'GlycoBalance family sync') {
+    if (failMain && name === 'Pipsteady family sync') {
       failMain = false;
       const err = new Error('Could not reach Google Drive.');
       err.code = 'offline';
@@ -549,25 +548,25 @@ test('cloud: setup resumes into created files instead of duplicating', async () 
     }),
     /Could not reach/
   );
-  assert.ok(progress.glucoseFileId);
+  assert.equal(progress.glucoseFileId, null);
   assert.equal(progress.mainFileId, null);
-  assert.equal(drive.files.size, 1);
-  // Retry with the saved progress: glucose file reused, main created.
+  assert.equal(drive.files.size, 0);
+  // Retry with the saved progress: the one sync file is created.
   const state = await createCloudFiles({
     drive, passphrase: PASS, local, now: NOW + 1000,
     resume: progress, onProgress: (p) => { progress = p; }
   });
   assert.equal(state.enabled, true);
   assert.equal(state.glucoseFileId, progress.glucoseFileId);
-  assert.equal(drive.files.size, 2);
+  assert.equal(drive.files.size, 1);
   // A further resume adopts by name and still creates nothing new.
   const again = await createCloudFiles({
     drive, passphrase: PASS, local, now: NOW + 2000,
     resume: { familySalt: progress.familySalt, glucoseFileId: null, mainFileId: null }
   });
   assert.equal(again.mainFileId, state.mainFileId);
-  assert.equal(again.glucoseFileId, state.glucoseFileId);
-  assert.equal(drive.files.size, 2);
+  assert.equal(again.glucoseFileId, null);
+  assert.equal(drive.files.size, 1);
 });
 
 test('cloud: Android Chrome/PWA compatible — standard APIs, no platform sniffing', () => {
@@ -592,20 +591,45 @@ test('cloud: Android Chrome/PWA compatible — standard APIs, no platform sniffi
   assert.match(css, /\.cloud-link-btn \{[\s\S]*?min-height: 48px/);
 });
 
-test('cloud: fresh setup adopts lone glucose file from a failed attempt', async () => {
+test('cloud: fresh setup folds a lone legacy glucose file into one sync file', async () => {
   const drive = new MockDrive();
   drive.findFilesByName = async (name) =>
     [...drive.files.values()].filter((f) => f.name === name)
       .map((f) => ({ id: f.id, name: f.name, modifiedTime: '2026-12-15T19:00:00Z' }));
-  const local = makeLocal({ entries: [dose('dose_a1', NOW - 1000)] });
-  // Simulate v4.37.0 failure: glucose created server-side, main not,
-  // no progress saved on the phone.
-  const first = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW });
-  drive.files.delete(first.mainFileId);
+  const reading = { timestamp: NOW - 60000, mgdl: 123 };
+  const local = makeLocal({ entries: [dose('dose_a1', NOW - 1000)], glucose: { readings: [reading], smbg: [] } });
+  const familySalt = newFamilySalt();
+  const master = await deriveMasterSecret(PASS, familySalt);
+  const legacy = await encryptCloudEnvelope({
+    kind: 'glucose',
+    plaintext: buildCloudGlucosePlaintext(local.glucose, { now: NOW, deviceId: 'dev_old' }),
+    masterSecret: master, familySalt, deviceId: 'dev_old', now: NOW
+  });
+  const legacyFile = await drive.createFile('GlycoBalance glucose history', JSON.stringify(legacy));
+  const retry = await createCloudFiles({ drive, passphrase: PASS, local: makeLocal({}), now: NOW + 1000 });
+  assert.equal(retry.glucoseFileId, legacyFile.id);
+  assert.equal(drive.files.size, 2); // legacy kept for older phones; no new glucose file
+  const preview = await previewCloudJoin({ drive, mainFileId: retry.mainFileId, passphrase: PASS, now: NOW + 1000 });
+  assert.equal(preview.incoming.glucose.readings.length, 1);
+});
+
+test('cloud: existing two-file family migrates glucose into the one file', async () => {
+  const { drive, aState, b, bState } = await setupFamily({});
   assert.equal(drive.files.size, 1);
-  const retry = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW + 1000 });
-  assert.equal(retry.glucoseFileId, first.glucoseFileId);
-  assert.equal(drive.files.size, 2);
+  assert.equal([...drive.files.values()][0].name, 'Pipsteady family sync');
+  const reading = { timestamp: NOW - 120000, mgdl: 140 };
+  const master = await deriveMasterSecret(PASS, aState.familySalt);
+  const legacy = await encryptCloudEnvelope({
+    kind: 'glucose',
+    plaintext: buildCloudGlucosePlaintext({ readings: [reading], smbg: [] }, { now: NOW, deviceId: 'dev_old' }),
+    masterSecret: master, familySalt: aState.familySalt, deviceId: 'dev_old', now: NOW
+  });
+  const legacyFile = await drive.createFile('GlycoBalance glucose history', JSON.stringify(legacy));
+  bState.glucoseFileId = legacyFile.id;
+  await syncCloudOnce({ drive, cloudState: bState, getLocal: () => b, applyLocal: applyTo(b), now: NOW + 1000 });
+  assert.equal(b.glucose.readings.length, 1);
+  const preview = await previewCloudJoin({ drive, mainFileId: aState.mainFileId, passphrase: PASS, now: NOW + 1000 });
+  assert.equal(preview.incoming.glucose.readings.length, 1);
 });
 
 test('cloud: fresh setup refuses to overwrite existing family files', async () => {
@@ -617,13 +641,13 @@ test('cloud: fresh setup refuses to overwrite existing family files', async () =
   await createCloudFiles({ drive, passphrase: PASS, local, now: NOW });
   await assert.rejects(
     () => createCloudFiles({ drive, passphrase: 'a different passphrase', local, now: NOW + 1000 }),
-    /already exist.*Nothing was overwritten/s
+    /already exists.*Nothing was overwritten/s
   );
-  assert.equal(drive.files.size, 2);
+  assert.equal(drive.files.size, 1);
   // Same passphrase re-setup adopts and overwrites its own files.
   const again = await createCloudFiles({ drive, passphrase: PASS, local, now: NOW + 2000 });
   assert.equal(again.enabled, true);
-  assert.equal(drive.files.size, 2);
+  assert.equal(drive.files.size, 1);
 });
 
 test('cloud: sign-in failures are distinct, plain, one next tap, no settings advice', () => {
@@ -870,8 +894,8 @@ test('cloud: persistent banner, preload, synchronous token, setup avoids Picker'
   assert.match(ui, /apis\.google\.com\/js\/api\.js/);
   // Guided progress for setup and join.
   assert.match(ui, /step 1 of 3: sign in with Google/);
-  assert.match(ui, /step 3 of 3: creating your encrypted files/);
-  assert.match(ui, /step 1 of 3: sign in and check for family sync files/);
+  assert.match(ui, /step 3 of 3: creating “Pipsteady family sync”/);
+  assert.match(ui, /step 1 of 3: sign in and check for the family sync file/);
   // Dexcom disconnect only wipes the Dexcom login.
   const disconnect = ui.slice(ui.indexOf('function disconnectDexcom'),
     ui.indexOf('function onDexcomShareToggle'));
@@ -911,7 +935,7 @@ test('cloud timeout rejects plainly instead of hanging ghosted', async () => {
 test('join checks existing files before picker and picker cannot ghost', () => {
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const join = ui.slice(ui.indexOf('async function joinCloudSync'));
-  assert.ok(join.indexOf('checkExistingCloudFiles') < join.indexOf('pickDriveFiles({ multi: true })'));
+  assert.ok(join.indexOf('checkExistingCloudFiles') < join.indexOf('pickDriveFiles({ multi: false })'));
   assert.match(ui, /cleanupPickerOverlay/);
   assert.match(ui, /picker-dialog-bg/);
   assert.match(ui, /setOwnedByMe\(false\)/);

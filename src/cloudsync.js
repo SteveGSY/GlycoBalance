@@ -1,8 +1,8 @@
 /**
  * Optional encrypted Google Drive family sync.
  *
- * Off unless a family turns it on. Two small encrypted files in
- * Google Drive (log/settings, and glucose history) are the transport;
+ * Off unless a family turns it on. One encrypted file in Google
+ * Drive (log, settings and glucose history together) is the transport;
  * there is no Pipsteady server and no client secret. Google sign-in
  * uses Google Identity Services with the drive.file scope only, so the
  * app can touch only files it created or the user picked.
@@ -37,8 +37,13 @@ export const GOOGLE_CLIENT_ID =
 export const GOOGLE_API_KEY = 'AIzaSyA7MIh6ryxfvP9iavE1WxxemXTnZB4fz-s';
 export const GOOGLE_APP_ID = '572472712197';
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const CLOUD_MAIN_FILE_NAME = 'GlycoBalance family sync'; // legacy Drive filename: renaming would orphan existing family files
-export const CLOUD_GLUCOSE_FILE_NAME = 'GlycoBalance glucose history'; // legacy Drive filename, see above
+export const CLOUD_MAIN_FILE_NAME = 'Pipsteady family sync';
+export const CLOUD_LEGACY_MAIN_FILE_NAME = 'GlycoBalance family sync';
+export const CLOUD_MAIN_FILE_NAMES = [CLOUD_MAIN_FILE_NAME, CLOUD_LEGACY_MAIN_FILE_NAME];
+// Older families have a second glucose file. It is read and dual-written
+// during migration so older phones keep working, but new families and
+// new invites only ever share/pick the one main file above.
+export const CLOUD_GLUCOSE_FILE_NAME = 'GlycoBalance glucose history';
 export const CLOUD_PASSPHRASE_MIN = 10;
 export const CLOUD_KDF_ITERATIONS = 210000;
 const MAX_CLOUD_ENTRIES = 20000;
@@ -549,7 +554,10 @@ export function buildCloudMainPlaintext(local, { now = Date.now(), dexcomLogin =
       dev: local.syncState.deviceId,
       share: built.payload,
       dexcom: cleanDexcomForCloud(dexcomLogin),
-      glucoseFileId: cleanFileId(glucoseFileId)
+      glucoseFileId: cleanFileId(glucoseFileId),
+      glucose: buildCloudGlucosePlaintext(local.glucose, {
+        now, deviceId: local.syncState.deviceId
+      })
     },
     settingsHash: built.settingsHash
   };
@@ -567,7 +575,10 @@ export function validateCloudMainPlaintext(plaintext, { now = Date.now() } = {})
   return {
     share,
     dexcom: cleanDexcomForCloud(plaintext.dexcom),
-    glucoseFileId: cleanFileId(plaintext.glucoseFileId)
+    glucoseFileId: cleanFileId(plaintext.glucoseFileId),
+    glucose: plaintext.glucose
+      ? validateCloudGlucosePlaintext(plaintext.glucose, { now })
+      : null
   };
 }
 
@@ -1211,7 +1222,7 @@ function localSettingsHash(local) {
 }
 
 /**
- * One download-merge-write pass over both files.
+ * One download-merge-write pass over the single sync file (plus legacy glucose dual-write when present).
  *
  * deps:
  *  drive        DriveClient (or mock with the same methods)
@@ -1245,9 +1256,23 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       await decryptCloudEnvelope(envelope, masterSecret, cryptoImpl),
       { now }
     );
-    // Note: incoming.glucoseFileId is not adopted automatically —
-    // drive.file access to that file comes from picking it, so the
-    // join flow asks for both files and a Pick button covers the rest.
+    // Glucose now travels inside this one file. Older families may
+    // also have a separate glucose file: read it once here and fold
+    // it into the combined file below. It is dual-written afterwards
+    // only so older app versions keep receiving glucose history.
+    let legacyGlucose = null;
+    let legacyGlucoseError = null;
+    if (cloudState.glucoseFileId) {
+      try {
+        const legacyEnvelope = parseCloudEnvelopeText(
+          await drive.downloadText(cloudState.glucoseFileId), 'glucose');
+        legacyGlucose = validateCloudGlucosePlaintext(
+          await decryptCloudEnvelope(legacyEnvelope, masterSecret, cryptoImpl),
+          { now });
+      } catch (error) {
+        legacyGlucoseError = error;
+      }
+    }
 
     const local = getLocal();
     const plan = planSyncMerge(local.history, incoming.share, local.syncState.tombstones);
@@ -1271,9 +1296,13 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
       cloudState.pendingSettings = null;
     }
 
+    const mergedGlucose = mergeCloudGlucose(
+      mergeCloudGlucose(local.glucose, incoming.glucose, now),
+      legacyGlucose, now);
     const mergedLocal = {
       ...local,
       history: plan.merged,
+      glucose: mergedGlucose,
       syncState: { ...local.syncState, tombstones: plan.tombstones }
     };
     summary = {
@@ -1286,7 +1315,8 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
         cloudState.removeDexcom && !local.dexcomLogin
         ? null : incoming.dexcom,
       viewOnly: !meta.canEdit,
-      glucoseError: null,
+      glucoseError: legacyGlucoseError ? (legacyGlucoseError.message || 'Old glucose history could not be read.') : null,
+      glucoseErrorDetail: legacyGlucoseError && legacyGlucoseError.detail ? `${legacyGlucoseError.code || 'error'} · ${legacyGlucoseError.detail}` : null,
       uploaded: false
     };
     applyLocal(mergedLocal, summary);
@@ -1361,17 +1391,14 @@ export async function syncCloudOnce({ drive, cloudState, getLocal, applyLocal, n
     break;
   }
 
-  // Glucose history file: same download-merge-write, best-effort —
-  // a glucose failure never undoes a successful log sync.
+  // Legacy glucose file dual-write for older phones, best-effort.
+  // The combined file above is already complete, so a failure here
+  // never undoes a successful sync and is not shown as an error.
   if (cloudState.glucoseFileId) {
     try {
       await syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, masterSecret, now, cryptoImpl });
-    } catch (error) {
-      summary.glucoseError = error && error.message ? error.message : 'Glucose history sync failed.';
-      summary.glucoseErrorDetail = error && error.detail ? `${error.code || 'error'} · ${error.detail}` : null;
-      cloudState.pending = true;
-      cloudState.lastSyncedAt = now;
-      return summary;
+    } catch {
+      // Combined file is authoritative now; retry dual-write next sync.
     }
   }
 
@@ -1423,9 +1450,9 @@ async function syncGlucoseFile({ drive, cloudState, getLocal, applyLocal, master
 }
 
 /**
- * Create the two encrypted files for a first phone. Returns the new
- * cloud state (caller persists it). The glucose file is created
- * first so the main file can carry its ID for joining phones.
+ * Create the one encrypted sync file for a first phone. Returns the
+ * new cloud state (caller persists it). Log, settings and glucose
+ * history all live inside that single fixed-name file.
  *
  * Idempotent setup (v4.37.2): `resume` carries progress from a
  * previous attempt on this phone ({familySalt, glucoseFileId,
@@ -1468,22 +1495,26 @@ export async function createCloudFiles({
       try {
         const envelope = parseCloudEnvelopeText(await drive.downloadText(fileId), kind);
         const candidate = await deriveMasterSecret(passphrase, envelope.familySalt, cryptoImpl);
-        await decryptCloudEnvelope(envelope, candidate, cryptoImpl);
-        return { envelope, masterSecret: candidate };
+        const plaintext = await decryptCloudEnvelope(envelope, candidate, cryptoImpl);
+        return { envelope, masterSecret: candidate, plaintext };
       } catch { return null; }
     };
-    const existingMain = await drive.findFilesByName(CLOUD_MAIN_FILE_NAME);
+    const existingMain = newestFirst((await Promise.all(CLOUD_MAIN_FILE_NAMES.map((name) => drive.findFilesByName(name)))).flat());
     if (existingMain.length) {
       const unlocked = await tryUnlock(existingMain[0].id, 'main');
       if (!unlocked) {
         throw new Error(
-          'Family sync files already exist in this Google Drive, but that passphrase ' +
+          'A family sync file already exists in this Google Drive, but that passphrase ' +
           'did not unlock them. Use Join family cloud sync instead, or set up with the ' +
           'original family passphrase. Nothing was overwritten.');
       }
       progress.familySalt = unlocked.envelope.familySalt;
       masterSecret = unlocked.masterSecret;
       progress.mainFileId = existingMain[0].id;
+      try {
+        const prior = validateCloudMainPlaintext(unlocked.plaintext, { now });
+        if (prior.glucose) local.glucose = mergeCloudGlucose(local.glucose, prior.glucose, now);
+      } catch { /* local snapshot still creates a complete file */ }
       report();
     }
     if (!progress.glucoseFileId) {
@@ -1496,8 +1527,12 @@ export async function createCloudFiles({
           progress.familySalt = unlocked.envelope.familySalt;
           masterSecret = unlocked.masterSecret;
         }
-        if (unlocked || !progress.mainFileId) {
+        if (unlocked) {
           progress.glucoseFileId = existingGlucose[0].id;
+          try {
+            const priorGlucose = validateCloudGlucosePlaintext(unlocked.plaintext, { now });
+            local.glucose = mergeCloudGlucose(local.glucose, priorGlucose, now);
+          } catch { /* ignore damaged legacy glucose */ }
           report();
         }
       }
@@ -1514,7 +1549,9 @@ export async function createCloudFiles({
       }
     }
     if (resume && !forceNewFiles && typeof drive.findFilesByName === 'function') {
-      const found = await drive.findFilesByName(name);
+      const found = key === 'mainFileId'
+        ? (await Promise.all(CLOUD_MAIN_FILE_NAMES.map((n) => drive.findFilesByName(n)))).flat()
+        : await drive.findFilesByName(name);
       if (found.length) {
         const adopted = found.slice().sort((a, b) =>
           String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')))[0];
@@ -1537,24 +1574,10 @@ export async function createCloudFiles({
     }
   };
 
-  const glucoseEnvelope = await encryptCloudEnvelope(
-    {
-      kind: 'glucose',
-      plaintext: buildCloudGlucosePlaintext(local.glucose, { now, deviceId: local.syncState.deviceId }),
-      masterSecret,
-      familySalt: progress.familySalt,
-      deviceId: local.syncState.deviceId,
-      revision: 1,
-      now
-    },
-    cryptoImpl
-  );
-  const glucoseFile = await putFile(
-    CLOUD_GLUCOSE_FILE_NAME, JSON.stringify(glucoseEnvelope), 'glucoseFileId');
   const built = buildCloudMainPlaintext(local, {
     now,
     dexcomLogin: local.dexcomLogin || null,
-    glucoseFileId: glucoseFile.id
+    glucoseFileId: progress.glucoseFileId
   });
   const mainEnvelope = await encryptCloudEnvelope(
     {
@@ -1570,11 +1593,24 @@ export async function createCloudFiles({
   );
   const mainFile = await putFile(
     CLOUD_MAIN_FILE_NAME, JSON.stringify(mainEnvelope), 'mainFileId');
+  // Migration only: if an older glucose file was adopted, keep it
+  // updated for older phones. New families never create one.
+  if (progress.glucoseFileId) {
+    try {
+      const glucoseEnvelope = await encryptCloudEnvelope({
+        kind: 'glucose',
+        plaintext: buildCloudGlucosePlaintext(local.glucose, { now, deviceId: local.syncState.deviceId }),
+        masterSecret, familySalt: progress.familySalt,
+        deviceId: local.syncState.deviceId, revision: 1, now
+      }, cryptoImpl);
+      await drive.updateFile(progress.glucoseFileId, JSON.stringify(glucoseEnvelope));
+    } catch { /* combined file is complete without it */ }
+  }
   return normalizeCloudState({
     enabled: true,
     role: 'owner',
     mainFileId: mainFile.id,
-    glucoseFileId: glucoseFile.id,
+    glucoseFileId: progress.glucoseFileId,
     familySalt: progress.familySalt,
     masterKey: b64urlEncode(masterSecret),
     includeDexcom: true,
@@ -1690,7 +1726,7 @@ const newestFirst = (files) => (files || [])
  * must fall back to the Picker when this finds no main file.
  */
 export async function findExistingCloudFiles(drive) {
-  const mains = newestFirst(await drive.findFilesByName(CLOUD_MAIN_FILE_NAME));
+  const mains = newestFirst((await Promise.all(CLOUD_MAIN_FILE_NAMES.map((name) => drive.findFilesByName(name)))).flat());
   const glucoses = newestFirst(await drive.findFilesByName(CLOUD_GLUCOSE_FILE_NAME));
   return {
     main: mains[0] || null,
@@ -1749,19 +1785,14 @@ export function joinedCloudState({ mainFileId, glucoseFileId, envelope, masterSe
 }
 
 /**
- * Share both sync files with one family member's Google account.
- * Returns { shared: ['main','glucose'], failed: [{kind,error}] } so
- * the UI can report partial success plainly instead of pretending.
- * A member who only received the glucose file cannot join; a member
- * who received the main file can join and pick glucose later.
+ * Share the one sync file with one family member's Google account.
+ * glucoseFileId is accepted for older callers but deliberately not
+ * shared: everything a joining phone needs is in the main file.
  */
 export async function shareCloudFilesWithEmail({ drive, mainFileId, glucoseFileId, email, role = 'writer' }) {
   const shared = [];
   const failed = [];
-  const targets = [
-    ['main', mainFileId],
-    ['glucose', glucoseFileId]
-  ].filter(([, id]) => cleanFileId(id));
+  const targets = [['main', mainFileId]].filter(([, id]) => cleanFileId(id));
   for (const [kind, fileId] of targets) {
     try {
       await drive.shareFileWithEmail(fileId, email, { role });

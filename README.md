@@ -25,14 +25,14 @@ Plain and simple: your family's health data belongs to your family.
   for us to keep your data. We cannot see it.
 - **Your phone first.** Settings, log and glucose history live on
   the phone and work offline.
-- **Family sync is locked.** If switched on, the files sit in the
+- **Family sync is locked.** If switched on, the file sits in the
   family owner's own Google Drive, encrypted with the family
-  passphrase before they leave the phone. Google cannot read them.
-- **Only the sync files.** Google permission (`drive.file`) covers
+  passphrase before they leave the phone. Google cannot read it.
+- **Only the sync file.** Google permission (`drive.file`) covers
   only files Pipsteady created or the user picks. Pipsteady cannot
   browse the rest of anyone's Drive.
 - **Dexcom stays protected.** The login stays on the phone. In
-  family sync it only travels encrypted inside the locked files,
+  family sync it only travels encrypted inside the locked file,
   never in backups or exports.
 - **No tracking, no adverts, no selling.** Nothing about users is
   collected, profiled or sold.
@@ -285,22 +285,22 @@ to be excluded.
   opens the Sync tab, which holds all family-sync, share and
   import controls.
 - Family cloud sync (Sync tab, optional, off by default): family
-  phones sync automatically through two encrypted files in Google
-  Drive — log/settings and glucose history — encrypted on the phone
+  phones sync automatically through one encrypted file in Google
+  Drive — log, settings and glucose history together — encrypted on the phone
   with a family passphrase (AES-GCM-256, PBKDF2-SHA256) so Google
-  cannot read them. Each person signs in with their own Google
+  cannot read it. Each person signs in with their own Google
   account; the app asks only for the drive.file permission (files it
   created or the user picked). The first phone sets up, then invites
-  family from the Sync tab: share both files with their Google
+  family from the Sync tab: share the one sync file with their Google
   account by email in-app (edit or view-only, confirmed first), then
   send the invite link or show the QR code (generated on-device with
   the vendored MIT-licensed qrcode-generator by Kazuhiko Arase,
-  `src/vendor/qrcode.mjs`). The link carries only the two Drive file
-  IDs in its fragment — never the passphrase or health data — and
-  joining pre-navigates Google's picker to exactly those files for
+  `src/vendor/qrcode.mjs`). The link carries only the one Drive file
+  ID in its fragment — never the passphrase or health data — and
+  joining pre-navigates Google's picker to exactly that file for
   one Select tap, then passphrase and merge preview. An invite code
   can be pasted inside the installed app instead of tapping a link.
-  Other phones can also Join and pick the shared files manually. Log entries then
+  Other phones can also Join and pick the one shared file manually. Log entries then
   merge automatically on app open, after logging, when a connection
   returns, or via Sync now; settings changes from another phone wait
   for tick-box review, never applied silently. View-only sharing
@@ -308,7 +308,7 @@ to be excluded.
   part of cloud sync when connected on the main account, encrypted
   inside the cloud file with no tick box; joined phones receive it
   automatically and cannot change, unlink or overwrite it — only
-  the main account (the Google account owning the sync files, on
+  the main account (the Google account owning the sync file, on
   any of its devices) can unlink Dexcom, removing the cloud copy
   on the next sync. The header pill on the first page shows family
   sync state at a glance and opens Sync when tapped. The
@@ -319,7 +319,7 @@ to be excluded.
   family sync” (adult PIN first) starts the cloud copy again from a
   phone that has the log and settings, under a new passphrase;
   nothing on any phone is deleted. The owner re-locks the same
-  shared files so sharing stays in place, and every other family
+  shared file so sharing stays in place, and every other family
   phone disconnects and joins again with the new passphrase.
 - Family sync by message (Sync tab): the same continuous log on
   family phones — for example a parent tracking a child who takes
