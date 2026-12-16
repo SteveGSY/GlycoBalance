@@ -5303,3 +5303,11 @@ html[data-age-mode="child"] .settings-menu-row{min-height:62px;border-radius:0}
  .settings-menu-chevron{justify-self:end;text-align:right}
  .sync-choice{text-align:left}
 }
+
+/* Distinct accessible pattern palette: hue + lightness differ. */
+.insights-heatmap .heat-low,.pattern-key .heat-low{background:#d92d20}
+.insights-heatmap .heat-good,.pattern-key .heat-good{background:#12805c}
+.insights-heatmap .heat-ok,.pattern-key .heat-ok{background:#2e90fa}
+.insights-heatmap .heat-high,.pattern-key .heat-high{background:#f79009}
+.insights-heatmap .heat-very-high,.pattern-key .heat-very-high{background:#7a5af8}
+.insights-heatmap .heat-none,.pattern-key .heat-none{background:repeating-linear-gradient(45deg,#98a2b3 0 4px,#d0d5dd 4px 8px)}

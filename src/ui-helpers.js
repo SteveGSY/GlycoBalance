@@ -585,6 +585,11 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.76.0',
+    summary:
+      'Patterns by time colours are now clearly distinct: red for low, green for good, blue for in range, orange for high, purple for very high, and striped grey for not enough data. The key matches the chart. Dose maths unchanged.'
+  },
+  {
     version: '4.75.0',
     summary:
       'Before a dose is logged, Pipsteady now explains when Dexcom trend and recent logs suggest glucose may level out by itself: falling with insulin still active, rising after recent carbs, or in range and falling with insulin on board. It is a check only, never blocks logging, and dose maths is unchanged.'
