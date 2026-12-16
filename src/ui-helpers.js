@@ -585,6 +585,10 @@ export function updateFlowPlan({ cloudEnabled = false, online = true } = {}) {
  * entry matching the version on offer (or the newest older entry). */
 export const CHANGELOG = [
   {
+    version: '4.86.1',
+    summary: 'The School / carer button now says what it is for: a read-only summary to show school or a carer, which cannot change doses. Dose maths unchanged.'
+  },
+  {
     version: '4.86.0',
     summary: 'Family view on Calc: clear fresh/stale glucose and family-sync status, last-24-hours hypo/ketone/high counts, and a read-only School / carer view. New About landing page plus Safety and Security notes. Dose maths unchanged.'
   },

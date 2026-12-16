@@ -3453,7 +3453,7 @@ function bindTop5() {
     const panel = $('carerSummary'); if (!panel) return;
     panel.hidden = !panel.hidden;
     $('carerViewBtn').setAttribute('aria-expanded', String(!panel.hidden));
-    $('carerViewBtn').textContent = panel.hidden ? 'School / carer view' : 'Hide school / carer view';
+    $('carerViewBtn').textContent = panel.hidden ? 'Show school / carer summary' : 'Hide school / carer summary';
     renderTodayCard();
   });
   $('clinicReportBtn')?.addEventListener('click', () => {

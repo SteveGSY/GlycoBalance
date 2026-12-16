@@ -227,10 +227,10 @@ test('edit 19: one-tap Install only with a real prompt; iOS gets instructions', 
 });
 
 test('edit 20: changelog structure with v4.38.0 entry shown in the update banner', () => {
-  assert.equal(CHANGELOG[0].version, '4.86.0');
-  assert.match(CHANGELOG[1].summary, /meal ratios working/);
-  assert.match(CHANGELOG[2].summary, /Calc is tidier/);
-  assert.match(CHANGELOG[3].summary, /Latest glucose and Last dose/);
+  assert.equal(CHANGELOG[0].version, '4.86.1');
+  assert.match(CHANGELOG[1].summary, /Family view on Calc/);
+  assert.match(CHANGELOG[2].summary, /meal ratios working/);
+  assert.match(CHANGELOG[4].summary, /Latest glucose and Last dose/);
   const byVersion = Object.fromEntries(CHANGELOG.map((e) => [e.version, e.summary]));
   assert.match(byVersion['4.82.0'], /no longer takes over Sync/);
   assert.match(byVersion['4.81.1'], /New Dexcom sensor fitted\./);
@@ -336,4 +336,10 @@ test('data safety explicit: Sync, Settings, privacy, README and GDPR plain Engli
     assert.match(doc, /Pip the balance-line character/);
     assert.match(doc, /not affiliated with or endorsed by Dexcom/);
   }
+});
+
+test('school / carer button explains itself tidily', () => {
+  assert.match(html, /For school or a carer: a read-only summary to show them\. It cannot change doses\./);
+  assert.match(html, /id="carerViewBtn"[^>]*>Show school \/ carer summary</);
+  assert.match(ui, /Hide school \/ carer summary/);
 });

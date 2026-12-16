@@ -5435,4 +5435,5 @@ html[data-age-mode="child"] .big-log-btn{min-height:60px}
 
 .family-view{margin-top:8px;display:grid;gap:6px}
 .family-fresh{margin:0;font-size:.92rem;font-weight:600}
+.carer-view-note{margin:2px 0 0;color:var(--text-secondary);font-size:.88rem;line-height:1.35}
 .carer-summary{white-space:pre-wrap;font:inherit;font-size:.92rem;margin:0;padding:10px;border:1px solid var(--border,#999);border-radius:12px}
